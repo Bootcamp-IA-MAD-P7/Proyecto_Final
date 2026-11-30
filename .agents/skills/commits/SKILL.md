@@ -14,7 +14,7 @@ Las convenciones son las de [CONTRIBUTING §4 y §5](../../../CONTRIBUTING.md#5-
 5. **Pie `Refs #N`** si el commit pertenece a una historia.
 6. **Comprueba** que el hook `commit-msg` está activo (`git config core.hooksPath` devuelve `.githooks`); si no, ejecuta `make setup`. El CI repite la comprobación en el PR.
 
-El tipo decide la versión (CONTRIBUTING §9): `feat` sube MINOR, `fix` y `perf` suben PATCH, `!` sube MAJOR y el resto no la cambia. Un tipo mal elegido produce una versión equivocada.
+El tipo decide la versión (CONTRIBUTING §9): `feat` sube MINOR, `fix` y `perf` suben PATCH, `!` sube MAJOR y el resto no la cambia. Un tipo mal elegido produce una versión equivocada. El pie `Release-As: X.Y.Z` fuerza una versión: solo se usa cuando la persona decide publicar una concreta, como la `1.0.0` (skill `release`).
 
 ```text
 feat(api): add generation endpoint

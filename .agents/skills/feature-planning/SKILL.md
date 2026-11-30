@@ -15,6 +15,7 @@ El flujo y sus paradas están en [WORKFLOW §5](../../../WORKFLOW.md#5-fase-2--p
    - **una sola funcionalidad** si la épica es pequeña: hasta unas cinco historias de una o dos capacidades relacionadas;
    - **varias** si no: cada una con valor propio, que se pueda probar sola, en orden. La primera suele ser el camino mínimo de extremo a extremo.
 4. `git switch dev && git pull`, y crea la rama `docs/<épica>-<cambio>`, por ejemplo `docs/7-add-briefing-generation`. El nombre del cambio va en inglés y en kebab-case, y empieza por un verbo (`add-`, `change-`, `remove-`).
+5. Comprueba si hay una funcionalidad del ROADMAP cerrada que aún no está en `main` (skill `release`, «¿Toca release?»). Si la hay, propón la release a la persona; la planificación sigue igual, decida lo que decida.
 
 ## 2. Explorar (opcional)
 
@@ -71,7 +72,7 @@ Con el plan aprobado, sigue la skill `issues`:
 
 ## 5. Publicar el plan
 
-1. En `docs/ROADMAP.md`, añade el cambio a las «Funcionalidades» de su épica y, si faltaba, el enlace a la Issue de la épica.
+1. En `docs/ROADMAP.md`, añade el cambio a la línea «Funcionalidades» de su épica, en esa misma línea y en orden (la skill `release` la lee así), y, si faltaba, el enlace a la Issue de la épica.
 2. En la Issue de la épica, añade el cambio a su lista de «Funcionalidades».
 3. Commits con la skill `commits`: `docs(openspec): propose <cambio>` y `docs(roadmap): link <cambio>`, con `Refs #E`.
 4. Push y PR a `dev` con `Refs #E`, explicando el plan y enlazando las historias creadas. Espera al CI.

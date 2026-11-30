@@ -16,6 +16,8 @@ El flujo y sus paradas están en [WORKFLOW §6](../../../WORKFLOW.md#6-fase-3--e
 
 **Historia suelta** (sin funcionalidad): antes de implementar, crea su propio cambio con `propose` y ⏸ espera la aprobación del plan, como en la skill `feature-planning`. Con `no-spec`, la Issue hace de plan.
 
+**Release pendiente:** comprueba si hay una funcionalidad del ROADMAP cerrada que aún no está en `main` (skill `release`, «¿Toca release?»). Si la hay, propón la release a la persona; la historia sigue igual, decida lo que decida.
+
 ## 2. Implementar
 
 1. `apply` solo sobre la sección de la historia. No toques las secciones de otras historias.
