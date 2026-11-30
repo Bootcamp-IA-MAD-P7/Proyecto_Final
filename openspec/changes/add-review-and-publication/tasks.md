@@ -31,13 +31,13 @@ Plan de la funcionalidad `add-review-and-publication` (E5, épica #6). Una secci
 
 **Depende de:** 1
 
-- [ ] 2.1 Crear la migración 0004 y actualizar `app/db/tables.py` con `result_versions` y la cabecera de `results`, moviendo los resultados existentes a la versión 1 con origen `ai`; verificar con una prueba en PostgreSQL de `upgrade` y `downgrade` que conserva contenido y plazo.
-- [ ] 2.2 Adaptar las dos `JobStore` para que `complete` guarde la versión 1 de la IA y la cabecera y `get_result` componga el `Result` vigente; verificar que siguen pasando los tests del worker y de las rutas.
-- [ ] 2.3 Añadir la corrección a las dos `JobStore` (bloqueo de la cabecera, versión esperada, versión nueva con su autor, revisión `in_review` y rechazo tras publicar) con las validaciones del diseño; verificar con un test por escenario de «Corrección versionada del resultado» y «Asignación de voces a participantes».
-- [ ] 2.4 Añadir a las dos `JobStore` la transición de publicación y la aprobación (idempotente, con conflicto de versión y el trabajo a `published`); verificar con un test por escenario de «Aprobación y publicación por la docente».
-- [ ] 2.5 Conectar `PATCH .../review` y `POST .../approve` a la `JobStore`, con el acceso en una dependencia y el orden de errores del diseño; verificar con tests de rutas para la docente, el alumno participante, una persona ajena, un resultado sin terminar, uno publicado y una versión desactualizada.
-- [ ] 2.6 Probar en PostgreSQL dos correcciones desde la misma versión y una corrección frente a una aprobación; verificar en `make ci` que solo una gana y la otra recibe 409.
-- [ ] 2.7 Actualizar ARCHITECTURE §5 («Revisión y publicación», la parte de la API) y §6 (tablas de resultados y versiones); verificar que coinciden con la ficha del contrato.
+- [x] 2.1 Crear la migración 0004 y actualizar `app/db/tables.py` con `result_versions` y la cabecera de `results`, moviendo los resultados existentes a la versión 1 con origen `ai`; verificar con una prueba en PostgreSQL de `upgrade` y `downgrade` que conserva contenido y plazo.
+- [x] 2.2 Adaptar las dos `JobStore` para que `complete` guarde la versión 1 de la IA y la cabecera y `get_result` componga el `Result` vigente; verificar que siguen pasando los tests del worker y de las rutas.
+- [x] 2.3 Añadir la corrección a las dos `JobStore` (bloqueo de la cabecera, versión esperada, versión nueva con su autor, revisión `in_review` y rechazo tras publicar) con las validaciones del diseño; verificar con un test por escenario de «Corrección versionada del resultado» y «Asignación de voces a participantes».
+- [x] 2.4 Añadir a las dos `JobStore` la transición de publicación y la aprobación (idempotente, con conflicto de versión y el trabajo a `published`); verificar con un test por escenario de «Aprobación y publicación por la docente».
+- [x] 2.5 Conectar `PATCH .../review` y `POST .../approve` a la `JobStore`, con el acceso en una dependencia y el orden de errores del diseño; verificar con tests de rutas para la docente, el alumno participante, una persona ajena, un resultado sin terminar, uno publicado y una versión desactualizada.
+- [x] 2.6 Probar en PostgreSQL dos correcciones desde la misma versión y una corrección frente a una aprobación; verificar en `make ci` que solo una gana y la otra recibe 409.
+- [x] 2.7 Actualizar ARCHITECTURE §5 («Revisión y publicación», la parte de la API) y §6 (tablas de resultados y versiones); verificar que coinciden con la ficha del contrato.
 
 ## 3. Publicación automática al vencer el plazo (backend) · #102
 
