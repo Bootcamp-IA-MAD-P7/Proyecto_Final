@@ -3,7 +3,8 @@
 They declare inputs, outputs and errors of the contract and answer from the JobStore. Access to
 each class is resolved on the server (spec api-access). The audio of a class is validated and kept
 in the private AudioStorage (add-class-reception). Review and approval answer the contract
-examples without saving anything until E5.
+examples without saving anything, and the class list and detail answer the contract examples,
+until the backend stories of add-review-and-publication.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ from app.contract import (
     ApprovalResponse,
     ApproveRequest,
     ClassAccepted,
+    ClassDetail,
+    ClassList,
     ClassMetadata,
     DependencyStatus,
     ErrorCode,
@@ -227,6 +230,33 @@ def _same_submission(
 
 
 @router.get(
+    "/classes",
+    operation_id="listClasses",
+    response_model=ClassList,
+    summary="Classes visible to the caller, most recent first",
+    description=(
+        "Who submitted a class and the teacher who teaches it see it in any state; student "
+        "participants only once its result is published. Not paginated."
+    ),
+    responses=_errors(),
+)
+def list_classes() -> ClassList:
+    return ClassList.model_validate(_example("class-list.json"))
+
+
+@router.get(
+    "/classes/{class_id}",
+    operation_id="getClass",
+    response_model=ClassDetail,
+    summary="A class visible to the caller, with its participants",
+    description="Classes the caller cannot see answer 404, like unknown ones.",
+    responses=_errors(),
+)
+def get_class(class_id: ClassId) -> ClassDetail:
+    return ClassDetail.model_validate({**_example("class-detail.json"), "class_id": class_id})
+
+
+@router.get(
     "/jobs/{job_id}",
     operation_id="getJob",
     response_model=Job,
@@ -272,7 +302,8 @@ def get_class_result(class_id: ClassId, principal: CurrentPrincipal, store: Stor
     summary="Correct the result and create a new version",
     description=(
         "Each section sent replaces that whole section; absent ones are kept. 409 "
-        "`result_version_conflict` when expected_result_version is stale; 422 "
+        "`result_already_published` when the result is published, which closes it to "
+        "corrections; 409 `result_version_conflict` when expected_result_version is stale; 422 "
         "`invalid_review_changes` for an invalid change or reference."
     ),
     responses=_errors(403, 409),

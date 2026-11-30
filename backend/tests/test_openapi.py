@@ -4,6 +4,8 @@ from app.openapi_export import OPENAPI_PATH, main, render
 
 CONTRACT_OPERATIONS = {
     ("post", "/v1/classes"),
+    ("get", "/v1/classes"),
+    ("get", "/v1/classes/{class_id}"),
     ("get", "/v1/jobs/{job_id}"),
     ("get", "/v1/classes/{class_id}/result"),
     ("patch", "/v1/classes/{class_id}/review"),
@@ -24,7 +26,7 @@ def test_check_mode_reports_up_to_date():
 
 def test_contract_version_and_operations():
     spec = create_app().openapi()
-    assert spec["info"]["version"] == CONTRACT_VERSION == "0.2.0"
+    assert spec["info"]["version"] == CONTRACT_VERSION == "0.3.0"
     operations = {(method, path) for path, item in spec["paths"].items() for method in item}
     assert operations == CONTRACT_OPERATIONS | OPERATION_ROUTES
 
@@ -68,3 +70,11 @@ def test_submit_class_documents_the_duration_error():
     spec = create_app().openapi()
     assert "`invalid_audio_duration`" in spec["paths"]["/v1/classes"]["post"]["description"]
     assert "invalid_audio_duration" in spec["components"]["schemas"]["ErrorCode"]["enum"]
+
+
+def test_review_declares_the_already_published_conflict():
+    spec = create_app().openapi()
+    review = spec["paths"]["/v1/classes/{class_id}/review"]["patch"]
+    assert "result_already_published" in review["description"]
+    assert "409" in review["responses"]
+    assert "result_already_published" in spec["components"]["schemas"]["ErrorCode"]["enum"]
