@@ -668,3 +668,15 @@ def test_a_published_result_rejects_corrections(store, metadata):
         store.review(draft.class_id, 1, analysis_changes(), "demo-teacher", AT)
 
     assert store.get_result(draft.class_id) == published
+
+
+def test_publication_moves_the_job_once(store, metadata):
+    draft = finished(store, metadata)
+    job_id = store.get_class(draft.class_id).job_id
+    store.approve(draft.class_id, 1, AT)
+    published = store.get_result(draft.class_id)
+    assert store.get_job(job_id).state is JobState.PUBLISHED
+
+    # A second publication of the same result is the idempotent approval, never a new transition.
+    assert store.approve(draft.class_id, 1, AT + timedelta(hours=2)) == published.publication
+    assert store.get_job(job_id).state is JobState.PUBLISHED
