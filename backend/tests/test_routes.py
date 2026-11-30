@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.contract import (
     ApprovalResponse,
+    ClassDetail,
+    ClassList,
     ErrorResponse,
     Health,
     Job,
@@ -139,6 +141,8 @@ def test_metadata_that_is_not_json_is_an_invalid_request(client):
 @pytest.mark.parametrize(
     ("method", "path", "fixture"),
     [
+        ("get", "/v1/classes", None),
+        ("get", "/v1/classes/class-demo-01", None),
         ("get", "/v1/jobs/job-demo-01", None),
         ("get", "/v1/classes/class-demo-01/result", None),
         ("patch", "/v1/classes/class-demo-01/review", "valid/review-request.json"),
@@ -364,6 +368,37 @@ def test_invalid_review_changes(client):
     assert_error(response, 422, "invalid_review_changes")
 
 
+# --- Class list and detail: contract examples until the backend story (E5) -------------------
+
+
+@pytest.mark.parametrize("headers", [TEACHER, STUDENT])
+def test_class_list_answers_the_example(client, headers):
+    response = client.get("/v1/classes", headers=headers)
+
+    assert response.status_code == 200
+    assert ClassList.model_validate(response.json())
+    assert response.json() == load_fixture("valid/class-list.json")
+
+
+def test_class_detail_answers_the_example_with_the_requested_id(client):
+    response = client.get("/v1/classes/class-demo-07", headers=TEACHER)
+
+    assert response.status_code == 200
+    detail = ClassDetail.model_validate(response.json())
+    assert detail.class_id == "class-demo-07"
+    assert response.json() == {
+        **load_fixture("valid/class-detail.json"),
+        "class_id": "class-demo-07",
+    }
+
+
+def test_class_examples_served_by_the_api_are_the_contract_fixtures():
+    from app.api.routes import _example
+
+    assert _example("class-list.json") == load_fixture("valid/class-list.json")
+    assert _example("class-detail.json") == load_fixture("valid/class-detail.json")
+
+
 # --- Errors and operation ---------------------------------------------------------------------
 
 
@@ -371,7 +406,9 @@ def test_unknown_route_uses_the_error_envelope(client):
     assert_error(client.get("/v1/unknown", headers=TEACHER), 404, "resource_not_available")
 
 
-@pytest.mark.parametrize("path", ["/v1/jobs/bad%20id", "/v1/jobs/" + "a" * 200])
+@pytest.mark.parametrize(
+    "path", ["/v1/jobs/bad%20id", "/v1/jobs/" + "a" * 200, "/v1/classes/bad%20id"]
+)
 def test_malformed_ids_answer_like_unknown_resources(client, path):
     assert_error(client.get(path, headers=TEACHER), 404, "resource_not_available")
 
