@@ -51,13 +51,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Classes visible to the caller, most recent first
+         * @description Who submitted a class and the teacher who teaches it see it in any state; student participants only once its result is published. Not paginated.
+         */
+        get: operations["listClasses"];
         put?: never;
         /**
          * Submit the audio and metadata of a class
          * @description Creates the class and its processing job and answers without waiting for the processing. Allowed to a teacher or to the CoTeach service credential. 409 `idempotency_conflict` when the Idempotency-Key was used with other content; 413 `audio_too_large` above the configured size; 415 `unsupported_audio` when the content is not Opus, MP3 or AAC audio; 422 `invalid_participants`, `invalid_consent_reference` or `invalid_request` for the metadata, and `invalid_audio_duration` when the audio is shorter or longer than the configured limits.
          */
         post: operations["submitClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/classes/{class_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A class visible to the caller, with its participants
+         * @description Classes the caller cannot see answer 404, like unknown ones.
+         */
+        get: operations["getClass"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -116,7 +140,7 @@ export interface paths {
         head?: never;
         /**
          * Correct the result and create a new version
-         * @description Each section sent replaces that whole section; absent ones are kept. 409 `result_version_conflict` when expected_result_version is stale; 422 `invalid_review_changes` for an invalid change or reference.
+         * @description Each section sent replaces that whole section; absent ones are kept. 409 `result_already_published` when the result is published, which closes it to corrections; 409 `result_version_conflict` when expected_result_version is stale; 422 `invalid_review_changes` for an invalid change or reference.
          */
         patch: operations["reviewClassResult"];
         trace?: never;
@@ -201,6 +225,43 @@ export interface components {
             state: components["schemas"]["JobState"];
         };
         /**
+         * ClassDetail
+         * @description Response of GET /v1/classes/{class_id}: the summary plus the participants of the class.
+         */
+        ClassDetail: {
+            /** Class Id */
+            class_id: string;
+            /** Job Id */
+            job_id: string;
+            /** External Class Id */
+            external_class_id: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            job_state: components["schemas"]["JobState"];
+            /**
+             * Result Version
+             * @description Current version; null without result
+             */
+            result_version: number | null;
+            /** @description Null without result */
+            review: components["schemas"]["Review"] | null;
+            /** @description Null without result */
+            publication: components["schemas"]["Publication"] | null;
+            /** Participants */
+            participants: components["schemas"]["Participant"][];
+        };
+        /**
+         * ClassList
+         * @description Response of GET /v1/classes: the visible classes, most recent first.
+         */
+        ClassList: {
+            /** Classes */
+            classes: components["schemas"]["ClassSummary"][];
+        };
+        /**
          * ClassMetadata
          * @description Metadata sent with the audio of a class (`metadata` part of POST /v1/classes).
          */
@@ -215,6 +276,33 @@ export interface components {
             consent_reference: string;
         };
         /**
+         * ClassSummary
+         * @description A class visible to the caller, with the state of its job and, if any, of its result.
+         */
+        ClassSummary: {
+            /** Class Id */
+            class_id: string;
+            /** Job Id */
+            job_id: string;
+            /** External Class Id */
+            external_class_id: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            job_state: components["schemas"]["JobState"];
+            /**
+             * Result Version
+             * @description Current version; null without result
+             */
+            result_version: number | null;
+            /** @description Null without result */
+            review: components["schemas"]["Review"] | null;
+            /** @description Null without result */
+            publication: components["schemas"]["Publication"] | null;
+        };
+        /**
          * DependencyStatus
          * @enum {string}
          */
@@ -223,7 +311,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "unauthenticated" | "forbidden" | "resource_not_available" | "invalid_request" | "invalid_participants" | "invalid_consent_reference" | "invalid_review_changes" | "idempotency_conflict" | "result_not_ready" | "result_version_conflict" | "audio_too_large" | "unsupported_audio" | "invalid_audio_duration" | "service_unavailable" | "internal_error";
+        ErrorCode: "unauthenticated" | "forbidden" | "resource_not_available" | "invalid_request" | "invalid_participants" | "invalid_consent_reference" | "invalid_review_changes" | "idempotency_conflict" | "result_not_ready" | "result_version_conflict" | "result_already_published" | "audio_too_large" | "unsupported_audio" | "invalid_audio_duration" | "service_unavailable" | "internal_error";
         /** ErrorDetail */
         ErrorDetail: {
             code: components["schemas"]["ErrorCode"];
@@ -476,6 +564,80 @@ export interface operations {
             };
         };
     };
+    listClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassList"];
+                };
+            };
+            /** @description Missing, expired or invalid credential (`unauthenticated`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Operation not allowed on a class the caller can see (`forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unknown resource or one the caller cannot see (`resource_not_available`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Transient unavailability (`service_unavailable`, retryable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     submitClass: {
         parameters: {
             query?: never;
@@ -548,6 +710,83 @@ export interface operations {
             };
             /** @description Audio format not supported (`unsupported_audio`) */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Transient unavailability (`service_unavailable`, retryable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unknown or malformed ids answer 404 */
+                class_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassDetail"];
+                };
+            };
+            /** @description Missing, expired or invalid credential (`unauthenticated`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Operation not allowed on a class the caller can see (`forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unknown resource or one the caller cannot see (`resource_not_available`) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
