@@ -1,0 +1,12 @@
+{
+  "model": "ErrorResponse",
+  "reason": "Código de error fuera del contrato",
+  "payload": {
+    "error": {
+      "code": "unexpected_failure",
+      "message": "Error",
+      "retryable": false
+    },
+    "request_id": "request-demo-05"
+  }
+}

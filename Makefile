@@ -11,10 +11,16 @@ SHELL := bash
 .DEFAULT_GOAL := help
 
 SERVICES := $(patsubst %/Makefile,%,$(wildcard */Makefile))
+# Ports of the root .env (the same ones Compose publishes), for make e2e. Only these two are read,
+# and the shell wins: `FRONTEND_PORT=8080 make e2e`.
+BACKEND_PORT ?= $(shell sed -n 's/^BACKEND_PORT=//p' .env 2>/dev/null)
+FRONTEND_PORT ?= $(shell sed -n 's/^FRONTEND_PORT=//p' .env 2>/dev/null)
+export BACKEND_PORT FRONTEND_PORT
+
 COMPOSE := docker compose
 COMPOSE_PROD := docker compose -f compose.yaml -f compose.production.yaml
 
-.PHONY: help setup env hooks install dev test lint ci up down logs ps up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression e2e e2e-install models measure-stages up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -61,12 +67,50 @@ lint: $(addsuffix -lint,$(SERVICES)) ## Run every service linter
 
 # --- CI: the same checks as the Servicios job, in Docker ---
 
-ci: env ## Run every service lint and tests in its dev image, then build the production images
+ci: env ci-auth-secret-regression ci-version-regression ci-startup-order-regression ## Run every service lint and tests in its dev image, then build the production images
 	@if [ -z "$(SERVICES)" ]; then echo "No services yet."; exit 0; fi; \
 	for service in $(SERVICES); do \
-		$(COMPOSE) run --rm --build $$service make lint test || exit 1; \
+		$(COMPOSE) --progress quiet run --rm --build $$service make lint test || exit 1; \
 	done; \
-	$(COMPOSE_PROD) build
+	$(MAKE) ci-production-build COMPOSE_PROD='$(COMPOSE_PROD)'
+
+ci-production-build: ## Build production images with an ephemeral Compose authentication secret
+	@# AUTH_SECRET exists only while Compose interpolates this build; make up-prod still requires one.
+	@AUTH_SECRET="$$(openssl rand -hex 32)" $(COMPOSE_PROD) --progress quiet build
+
+ci-auth-secret-regression: ## Verify the CI-only authentication secret is ephemeral and generated per build
+	@bash .github/scripts/test-ci-auth-secret.sh
+
+ci-version-regression: ## Verify the beta tags the CI computes from the commit types and the Release-As footer
+	@bash .github/scripts/test-version.sh
+
+ci-startup-order-regression: env ## Verify worker and maintenance start after backend applies the migrations (#87)
+	@bash .github/scripts/test-compose-startup-order.sh
+
+# --- End-to-end: Playwright on this machine against the running stack ---
+
+e2e-install: ## Install the browser of the end-to-end tests (once per machine)
+	$(MAKE) -C frontend e2e-install
+
+e2e: ## Run the end-to-end tests against `make up` with the models (first time: make e2e-install)
+	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up first."; exit 1; }
+	@curl -fsS -o /dev/null "http://localhost:$${FRONTEND_PORT:-5173}/" || { echo "The web is not up: run make up first."; exit 1; }
+	@$(COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check \
+		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (README, Modelos de inferencia)."; exit 1; }
+	@mkdir -p frontend/e2e/generated
+	$(COMPOSE) run --rm --no-deps -T worker sh scripts/two-voices.sh > frontend/e2e/generated/two-voices.ogg
+	$(MAKE) -C frontend e2e
+
+# --- Models: download once into the private volume of the worker ---
+
+models: env ## Download the fixed model revisions into the worker volume (needs HF_TOKEN in backend/.env)
+	$(COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 worker python -m app.inference.models download
+
+measure-stages: ## Print seconds per audio minute and peak memory of each stage on AUDIO=<file> (never versioned)
+	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file>"; exit 1; }
+	@folder=$$(cd "$(dir $(AUDIO))" && { pwd -W 2>/dev/null || pwd; }); \
+	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T -v "$$folder:/measure:ro" worker \
+		python scripts/measure-stages.py "/measure/$(notdir $(AUDIO))"
 
 # --- Docker: development ---
 
@@ -81,6 +125,25 @@ logs: ## Follow every service log in Docker
 
 ps: ## List the running containers
 	$(COMPOSE) ps
+
+# worker and maintenance share backend/, so make help does not list them under <service>-up, -down and -logs.
+worker-up: ## Run only the worker with Docker
+	$(COMPOSE) up -d --build worker
+
+worker-down: ## Stop the worker in Docker
+	$(COMPOSE) stop worker
+
+worker-logs: ## Follow the worker log in Docker
+	$(COMPOSE) logs -f worker
+
+maintenance-up: ## Run only maintenance with Docker
+	$(COMPOSE) up -d --build maintenance
+
+maintenance-down: ## Stop maintenance in Docker
+	$(COMPOSE) stop maintenance
+
+maintenance-logs: ## Follow the maintenance log in Docker
+	$(COMPOSE) logs -f maintenance
 
 # --- Docker: production configuration ---
 

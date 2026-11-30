@@ -1,6 +1,6 @@
 <!--
 PR de historia → dev. Para el plan de una funcionalidad, rellena solo «Qué y por qué», «Issue» (Refs #E) y «OpenSpec».
-Para la promoción dev → main, sustituye este contenido por la versión y la lista de `Refs #N` (CONTRIBUTING §7).
+Para la promoción dev → main, sustituye este contenido por la versión, la lista de `Refs #N` y las épicas o el hito que completa (CONTRIBUTING §7).
 -->
 
 ## Qué y por qué
@@ -26,6 +26,7 @@ Cambio: `nombre-del-cambio` · Sección de `tasks.md`: N <!-- o «no-spec» si l
 - [ ] `openspec validate`
 - [ ] Tests:
 - [ ] Otros checks del proyecto:
+- [ ] E2E (`make e2e`, solo en la sección de integración; CONTRIBUTING §8):
 
 ## Documentación conciliada
 

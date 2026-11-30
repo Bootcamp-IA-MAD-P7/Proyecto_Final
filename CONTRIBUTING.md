@@ -102,6 +102,7 @@ type(scope): description
 - `scope`: opcional; el componente de [ARCHITECTURE §3](docs/ARCHITECTURE.md#3-componentes), el módulo o la capacidad afectada.
 - `description`: en imperativo, en minúscula y sin punto final.
 - Cambio incompatible: `!` tras el tipo (`feat(api)!: …`) y pie `BREAKING CHANGE: …`.
+- Versión forzada: pie `Release-As: X.Y.Z`, solo cuando la persona decide publicar una versión concreta, como la `1.0.0` ([§9](#versión-forzada-release-as)).
 - Pie `Refs #N` cuando el commit pertenece a una historia.
 - En inglés, también la descripción.
 
@@ -127,7 +128,7 @@ Cada commit es un bloque lógico que se entiende y se revisa por sí solo. No me
 
 ### Plan de una funcionalidad → `dev`
 
-- Un PR por funcionalidad, desde la rama `docs/<épica>-<cambio>`, con el cambio de OpenSpec recién propuesto y su enlace en el ROADMAP ([WORKFLOW §5](WORKFLOW.md#5-fase-2--planificación-de-una-funcionalidad)).
+- Un PR por funcionalidad, desde la rama `docs/<épica>-<cambio>`, con el cambio de OpenSpec recién propuesto y su enlace en el ROADMAP ([WORKFLOW §5](WORKFLOW.md#trabajo-por-capas)).
 - Lleva `Refs #E`: la épica sigue abierta hasta el PR de integración de su última funcionalidad. La revisión del plan ya se hizo en la Parada 2; la persona lo mergea con el CI en verde.
 
 ### Historia → `dev`
@@ -138,7 +139,7 @@ Cada commit es un bloque lógico que se entiende y se revisa por sí solo. No me
 
 ### Promoción `dev` → `main`
 
-- Indica la versión y lista las historias incluidas con `Refs #N`.
+- Indica la versión, lista las historias incluidas con `Refs #N` y nombra las épicas o el hito del ROADMAP que completa (§9).
 - Merge con **Create a merge commit**, para que `main` y `dev` no diverjan.
 
 ### Correcciones urgentes
@@ -151,9 +152,13 @@ La persona revisa el PR y lo mergea con el CI en verde. Los agentes de IA no mer
 
 ## 8. Calidad y CI
 
-El CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) comprueba en cada PR a `dev` la rama, los commits y la referencia a la Issue (`Convenciones`) y comenta la versión prevista (§9). En los PRs a `dev` y a `main`, valida OpenSpec (`OpenSpec`) y ejecuta `make ci` (`Servicios`): el lint y los tests de cada servicio en su imagen de desarrollo y la construcción de las imágenes de producción. Mientras no hay servicios, `Servicios` pasa sin hacer nada; cada servicio fija sus herramientas en su `Makefile` y su `Dockerfile` ([ARCHITECTURE §8](docs/ARCHITECTURE.md#8-calidad-tests-ci-y-observabilidad)).
+El CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) comprueba en cada PR a `dev` la rama, los commits y la referencia a la Issue (`Convenciones`) y comenta la versión prevista (§9). En los PRs a `dev` y a `main`, valida OpenSpec (`OpenSpec`) y ejecuta `make ci` (`Servicios`): el lint y los tests de cada servicio en su imagen de desarrollo y la construcción de las imágenes de producción. Mientras no hay servicios, `Servicios` solo ejecuta las pruebas de los scripts del CI, como `ci-version-regression` (§9); cada servicio fija sus herramientas en su `Makefile` y su `Dockerfile` ([ARCHITECTURE §8](docs/ARCHITECTURE.md#8-calidad-tests-ci-y-observabilidad)).
 
 La versión de OpenSpec está fijada en `ci.yml` (`OPENSPEC_VERSION`) y en el [README](README.md#herramientas). Se sube a propósito, en un PR `chore` propio, nunca con `@latest`: cambia las dos, ejecuta `openspec update` con el perfil del README y sube las skills que regenera en `.agents/skills/`.
+
+### Prueba de extremo a extremo
+
+La prueba E2E (Playwright contra lo levantado, con los modelos reales) no corre en el CI: necesita los modelos, un navegador y varios minutos de CPU por clase. Por eso la sección de integración de cada cambio ([WORKFLOW §5](WORKFLOW.md#trabajo-por-capas)) la ejecuta en local antes de abrir su PR: `make up`, `make e2e-install` una vez por equipo y `make e2e`. El resultado va en la «Validación» del PR. Cómo prepararla (modelos, audio sintético y puertos): [README](README.md#prueba-de-extremo-a-extremo).
 
 ## 9. Versiones y releases
 
@@ -164,18 +169,60 @@ Las versiones siguen [Semantic Versioning](https://semver.org/lang/es/) según l
 - `PATCH`: `fix` y `perf`.
 - `docs`, `refactor`, `test`, `chore`, `ci` y `build` no cambian la versión.
 
-La primera versión es `0.1.0`; la persona decide cuándo se publica `1.0.0`.
+La versión se calcula por release, no por commit: se compara con la release anterior y sube una sola vez, según el commit de más nivel. Diez `feat` entre dos releases suben `MINOR` en uno.
+
+La primera versión es `0.1.0`. La `1.0.0` la decide la persona, normalmente para la primera entrega que alguien usa de verdad, y se publica con el pie `Release-As` ([abajo](#versión-forzada-release-as)).
+
+### Cuándo se publica
+
+- **Una release por funcionalidad.** Al mergearse en `dev` el PR de integración de una funcionalidad del ROADMAP (un cambio de la lista «Funcionalidades» de su épica), la IA propone la release con la skill `release`, y la persona la aprueba y mergea la promoción ([WORKFLOW §7](WORKFLOW.md#7-fase-4--release)). Así, cada `MINOR` publicado es, por lo general, una funcionalidad terminada y probada.
+- **A petición de la persona:** puede pedir una release en cualquier momento; se prepara igual.
+- **Épicas e hitos** no tienen release propia: se cierran con la de su última funcionalidad, y el PR de promoción lo dice.
+- **Historias sueltas** (bugs, mejoras, documentación) salen en la siguiente release, aunque archiven su propio cambio. Las correcciones urgentes se promocionan enseguida (§7).
+- La promoción lleva todo lo que haya en `dev`: si hay funcionalidades a medias, la IA lo avisa y la persona decide (§7).
+
+### Tags
 
 | Al mergear | Tag | Dónde | Release de GitHub |
 |---|---|---|---|
-| En `dev`, un PR que cambia la versión | `vX.Y.Z-beta.N` | Último commit de `dev` | No |
+| En `dev`, un PR que cambia la versión o la sube con `Release-As` | `vX.Y.Z-beta.N` | Último commit de `dev` | No |
 | En `main`, una promoción | `vX.Y.Z` | Commit de merge en `main` | Sí, con notas generadas desde el último tag estable |
 
 - Los tags y las releases los crea el CI ([`.github/workflows/tags.yml`](.github/workflows/tags.yml)); no se crean a mano.
-- **Revisión humana:** en cada PR a `dev`, el CI comenta el tag beta previsto y los commits que lo causan; la persona lo aprueba en la Parada 3 ([WORKFLOW §6](WORKFLOW.md#6-fase-3--ejecución-de-una-historia)). Si no es el esperado, se corrigen los tipos de commit antes del merge.
-- **`X.Y.Z` del tag beta:** la siguiente versión estable según los commits desde el último tag estable, o `0.1.0` si no hay ninguno. **`N`** empieza en 1, sube con cada beta y vuelve a 1 cuando cambia `X.Y.Z`.
+- **Revisión humana:** en cada PR a `dev`, el CI comenta el tag beta previsto y los commits que lo causan; la persona lo aprueba en la Parada 3 ([WORKFLOW §6](WORKFLOW.md#6-fase-3--ejecución-de-una-historia)). Si no es el esperado, se corrigen los tipos de commit, o el pie `Release-As`, antes del merge.
+- **`X.Y.Z` del tag beta:** la versión que saldría si se publicara en ese momento: la siguiente estable según los commits desde el último tag estable, o `0.1.0` si no hay ninguno, salvo que un pie `Release-As` la suba. **`N`** empieza en 1, sube con cada beta y vuelve a 1 cuando cambia `X.Y.Z`.
 - **El tag estable** es el último tag beta sin el sufijo.
 - No hay CHANGELOG manual: las notas de versión son las GitHub Releases.
+
+Ejemplo:
+
+```text
+Qué se mergea                          Tag que crea el CI
+─────────────────────────────────────  ──────────────────
+historia con feat                      v0.1.0-beta.1
+historia solo con docs                 (ninguno)
+historia con fix                       v0.1.0-beta.2
+★ promoción a main                     v0.1.0
+historia con feat                      v0.2.0-beta.1
+historia con fix                       v0.2.0-beta.2
+★ promoción a main                     v0.2.0
+corrección urgente con fix             v0.2.1-beta.1
+★ promoción a main                     v0.2.1
+commit con el pie Release-As: 1.0.0    v1.0.0-beta.1
+★ promoción a main                     v1.0.0
+```
+
+### Versión forzada (`Release-As`)
+
+Ningún tipo de commit lleva a `1.0.0`: mientras `MAJOR` es 0, hasta un cambio incompatible sube `MINOR`. Para publicarla, o cualquier otra versión que decida la persona, se mergea en `dev` un commit con el pie `Release-As: X.Y.Z`, con tres números y sin `v` (skill `release`):
+
+```text
+chore: release 1.0.0
+
+Release-As: 1.0.0
+```
+
+El pie solo sube la versión. Si `X.Y.Z` es mayor que la que darían los tipos de commit desde la última versión estable (o que esa versión estable, si los tipos no dan ninguna), el CI crea `vX.Y.Z-beta.N` aunque el tipo del commit no cambie la versión, y las betas siguientes y la promoción usan `X.Y.Z`, salvo que los tipos den después una mayor. Si no es mayor, se ignora, y con varios pies cuenta el mayor. Un pie mergeado no se puede retirar, porque `dev` no se reescribe: rige hasta la siguiente versión estable. Lo comprueba `make ci-version-regression`, dentro de `make ci`.
 
 ## 10. Entorno de ejecución: Makefile, Docker y variables
 
@@ -183,8 +230,8 @@ La primera versión es `0.1.0`; la persona decide cuándo se publica `1.0.0`.
 
 - El `Makefile` de la raíz es la única entrada para los comandos del proyecto. `make help` los lista con su descripción, así que el README no los repite.
 - Cada objetivo lleva un comentario `## descripción` en su línea para que aparezca en `make help`.
-- Objetivos generales: `setup` (prepara el clon: hooks, `.env` e instalación de todo), `up`, `down` y `logs` (todo con Docker, en desarrollo), `up-prod` (todo con la configuración de producción), `test` y `lint` (en local) y `ci` (lo que ejecuta el CI, en Docker). Los de configuración de GitHub y de las herramientas de IA también están en `make help`.
-- Objetivos por servicio, con el nombre del servicio como prefijo: `<servicio>-install`, `<servicio>-dev` (solo ese servicio, en local sin Docker), `<servicio>-test`, `<servicio>-lint`, y `<servicio>-up`, `<servicio>-down` y `<servicio>-logs` (solo ese servicio, con Docker).
+- Objetivos generales: `setup` (prepara el clon: hooks, `.env` e instalación de todo), `up`, `down` y `logs` (todo con Docker, en desarrollo), `up-prod` (todo con la configuración de producción), `test` y `lint` (en local), `ci` (lo que ejecuta el CI, en Docker), y `e2e-install` y `e2e` (la prueba de extremo a extremo en el equipo, contra lo levantado; §8). Los de configuración de GitHub y de las herramientas de IA también están en `make help`.
+- Objetivos por servicio, con el nombre del servicio como prefijo: `<servicio>-install`, `<servicio>-dev` (solo ese servicio, en local sin Docker), `<servicio>-test`, `<servicio>-lint`, y `<servicio>-up`, `<servicio>-down` y `<servicio>-logs` (solo ese servicio, con Docker). `worker` y `maintenance` comparten `backend/`, así que tienen objetivos propios con Docker: `worker-up`, `worker-down`, `worker-logs`, `maintenance-up`, `maintenance-down` y `maintenance-logs`.
 - Cada servicio vive en su carpeta con su propio `Makefile`, que define `install`, `dev`, `test` y `lint` para trabajar en local. El `Makefile` de la raíz detecta esas carpetas y genera los objetivos por servicio; no hay que tocarlo al añadir un servicio.
 - Los nombres de los objetivos van en inglés y en kebab-case.
 

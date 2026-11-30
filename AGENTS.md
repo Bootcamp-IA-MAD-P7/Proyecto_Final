@@ -12,7 +12,7 @@ Instrucciones para cualquier agente de IA (OpenCode, Codex, Claude Code…). Est
 | Ejecutar una historia (fase 3) | `story` | [WORKFLOW §6](WORKFLOW.md#6-fase-3--ejecución-de-una-historia) y el contexto de la historia (abajo) |
 | Hacer commits | `commits` | — |
 | Publicar el PR, esperar al CI y cerrar | `pull-requests` | — |
-| Preparar una versión (fase 4) | `release` | [WORKFLOW §7](WORKFLOW.md#7-fase-4--release) |
+| Preparar una versión (fase 4): al cerrarse una funcionalidad del ROADMAP, tras una corrección urgente o cuando lo pida la persona | `release` | [WORKFLOW §7](WORKFLOW.md#7-fase-4--release) y [CONTRIBUTING §9](CONTRIBUTING.md#9-versiones-y-releases) |
 | Registrar una decisión técnica | `adr` | [`docs/ADR/README.md`](docs/ADR/README.md) |
 | Crear o cambiar una interfaz entre componentes | `contracts` | [`docs/CONTRACTS/README.md`](docs/CONTRACTS/README.md) |
 | Añadir un servicio (walking skeleton o nuevo) | `add-service` | [CONTRIBUTING §10](CONTRIBUTING.md#10-entorno-de-ejecución-makefile-docker-y-variables) |
@@ -86,3 +86,5 @@ El agente principal es el responsable de cada paso: decide qué hallazgos del re
 - `make up` / `make down`: levanta o para todo con Docker.
 - `make test` y `make lint`: los checks de cada servicio, en local.
 - `make ci`: lo mismo que el job `Servicios` del CI, en Docker.
+
+**Ahorro de contexto:** la IA ejecuta `make test` y `make lint` en local. `make ci` lo ejecuta en el equipo de la persona (o en una sesión con Docker de verdad), nunca reintentándolo en un entorno sin red para Docker. Al ejecutar comandos, filtra la salida (`tail`, `grep`) y no vuelques logs de builds enteros.
