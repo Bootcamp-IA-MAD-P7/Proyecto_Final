@@ -20,7 +20,7 @@ export BACKEND_PORT FRONTEND_PORT
 COMPOSE := docker compose
 COMPOSE_PROD := docker compose -f compose.yaml -f compose.production.yaml
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression e2e e2e-install models measure-stages up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression e2e e2e-install models measure-stages up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -67,7 +67,7 @@ lint: $(addsuffix -lint,$(SERVICES)) ## Run every service linter
 
 # --- CI: the same checks as the Servicios job, in Docker ---
 
-ci: env ci-auth-secret-regression ci-version-regression ## Run every service lint and tests in its dev image, then build the production images
+ci: env ci-auth-secret-regression ci-version-regression ci-startup-order-regression ## Run every service lint and tests in its dev image, then build the production images
 	@if [ -z "$(SERVICES)" ]; then echo "No services yet."; exit 0; fi; \
 	for service in $(SERVICES); do \
 		$(COMPOSE) --progress quiet run --rm --build $$service make lint test || exit 1; \
@@ -83,6 +83,9 @@ ci-auth-secret-regression: ## Verify the CI-only authentication secret is epheme
 
 ci-version-regression: ## Verify the beta tags the CI computes from the commit types and the Release-As footer
 	@bash .github/scripts/test-version.sh
+
+ci-startup-order-regression: env ## Verify worker and maintenance start after backend applies the migrations (#87)
+	@bash .github/scripts/test-compose-startup-order.sh
 
 # --- End-to-end: Playwright on this machine against the running stack ---
 
