@@ -10,15 +10,32 @@ from sqlalchemy import Connection, Engine, Row, and_, func, insert, or_, select,
 from sqlalchemy.exc import IntegrityError
 
 from app.contract import (
+    Analysis,
     ClassMetadata,
     Job,
     JobError,
     JobStage,
     JobState,
     Participant,
+    Publication,
+    PublicationMode,
     Result,
+    ReviewChanges,
+    ReviewStatus,
+    Transcript,
 )
-from app.db.tables import audio_assets, classes, jobs, participants, results
+from app.db.tables import audio_assets, classes, jobs, participants, result_versions, results
+from app.jobs.review import (
+    ORIGIN_AI,
+    ORIGIN_TEACHER,
+    ResultHeader,
+    ResultVersion,
+    apply_changes,
+    check_approvable,
+    check_reviewable,
+    compose,
+    header_of,
+)
 from app.jobs.store import (
     EXHAUSTED_ERROR,
     IN_PROGRESS_STATES,
@@ -145,18 +162,21 @@ class PostgresJobStore:
 
     def get_class(self, class_id: str) -> StoredClass | None:
         with self._engine.connect() as connection:
-            row = connection.execute(
-                select(classes, jobs.c.job_id)
-                .join(jobs, jobs.c.class_id == classes.c.class_id)
-                .where(classes.c.class_id == class_id)
-            ).first()
-            if row is None:
-                return None
-            people = connection.execute(
-                select(participants)
-                .where(participants.c.class_id == class_id)
-                .order_by(participants.c.position)
-            ).all()
+            return self._class(connection, class_id)
+
+    def _class(self, connection: Connection, class_id: str) -> StoredClass | None:
+        row = connection.execute(
+            select(classes, jobs.c.job_id)
+            .join(jobs, jobs.c.class_id == classes.c.class_id)
+            .where(classes.c.class_id == class_id)
+        ).first()
+        if row is None:
+            return None
+        people = connection.execute(
+            select(participants)
+            .where(participants.c.class_id == class_id)
+            .order_by(participants.c.position)
+        ).all()
         metadata = ClassMetadata(
             external_class_id=row.external_class_id,
             participant_count=row.participant_count,
@@ -184,10 +204,128 @@ class PostgresJobStore:
 
     def get_result(self, class_id: str) -> Result | None:
         with self._engine.connect() as connection:
-            body = connection.execute(
-                select(results.c.body).where(results.c.class_id == class_id)
-            ).scalar_one_or_none()
-        return Result.model_validate(body) if body is not None else None
+            header = self._header(connection, class_id)
+            if header is None:
+                return None
+            return compose(header, self._version(connection, class_id, header.result_version))
+
+    def review(
+        self,
+        class_id: str,
+        expected_version: int,
+        changes: ReviewChanges,
+        reviewed_by: str,
+        now: datetime,
+    ) -> Result:
+        # Short transaction (ADR-0002): lock the header, check, add the version, move the header.
+        with self._engine.begin() as connection:
+            header = check_reviewable(
+                self._header(connection, class_id, lock=True), expected_version
+            )
+            current = self._version(connection, class_id, header.result_version)
+            stored = self._class(connection, class_id)
+            transcript, analysis = apply_changes(current, changes, stored.metadata)
+            version = ResultVersion(
+                result_version=header.result_version + 1,
+                transcript=transcript,
+                analysis=analysis,
+                origin=ORIGIN_TEACHER,
+                created_by=reviewed_by,
+                created_at=now,
+            )
+            self._insert_version(connection, class_id, version)
+            header = self._save_header(
+                connection,
+                class_id,
+                result_version=version.result_version,
+                review_status=ReviewStatus.IN_REVIEW.value,
+            )
+            return compose(header, version)
+
+    def approve(self, class_id: str, expected_version: int, now: datetime) -> Publication:
+        with self._engine.begin() as connection:
+            header = self._header(connection, class_id, lock=True)
+            if check_approvable(header, expected_version):
+                return header.publication()
+            return self._publish(
+                connection, header, now, PublicationMode.TEACHER_APPROVED, ReviewStatus.APPROVED
+            ).publication()
+
+    def _publish(
+        self,
+        connection: Connection,
+        header: ResultHeader,
+        now: datetime,
+        mode: PublicationMode,
+        review_status: ReviewStatus,
+    ) -> ResultHeader:
+        """The publication transition shared by the approval and maintenance, on a locked header."""
+        published = self._save_header(
+            connection,
+            header.class_id,
+            review_status=review_status.value,
+            published_version=header.result_version,
+            published_at=now,
+            publication_mode=mode.value,
+        )
+        connection.execute(
+            update(jobs)
+            .where(
+                jobs.c.class_id == header.class_id,
+                jobs.c.state == JobState.READY_FOR_REVIEW.value,
+            )
+            .values(state=JobState.PUBLISHED.value, updated_at=func.now())
+        )
+        return published
+
+    def _header(
+        self, connection: Connection, class_id: str, lock: bool = False
+    ) -> ResultHeader | None:
+        query = select(results).where(results.c.class_id == class_id)
+        if lock:
+            query = query.with_for_update()
+        row = connection.execute(query).first()
+        return _header(row) if row is not None else None
+
+    def _save_header(self, connection: Connection, class_id: str, **changes: Any) -> ResultHeader:
+        row = connection.execute(
+            update(results)
+            .where(results.c.class_id == class_id)
+            .values(**changes)
+            .returning(*results.c)
+        ).one()
+        return _header(row)
+
+    def _version(self, connection: Connection, class_id: str, result_version: int) -> ResultVersion:
+        row = connection.execute(
+            select(result_versions).where(
+                result_versions.c.class_id == class_id,
+                result_versions.c.result_version == result_version,
+            )
+        ).one()
+        return ResultVersion(
+            result_version=row.result_version,
+            transcript=Transcript.model_validate(row.transcript),
+            analysis=Analysis.model_validate(row.analysis),
+            origin=row.origin,
+            created_by=row.created_by,
+            created_at=row.created_at,
+        )
+
+    def _insert_version(
+        self, connection: Connection, class_id: str, version: ResultVersion
+    ) -> None:
+        connection.execute(
+            insert(result_versions).values(
+                class_id=class_id,
+                result_version=version.result_version,
+                transcript=version.transcript.model_dump(mode="json"),
+                analysis=version.analysis.model_dump(mode="json"),
+                origin=version.origin,
+                created_by=version.created_by,
+                created_at=version.created_at,
+            )
+        )
 
     def claim_next(self, now: datetime | None = None) -> Job | None:
         first = STAGE_ORDER[0]
@@ -236,11 +374,28 @@ class PostgresJobStore:
                 raise InvalidJobTransitionError(
                     f"The result belongs to another class than {job_id}"
                 )
+            # Version 1 of the ai, then the header that points to it.
             connection.execute(
-                insert(results).values(
+                insert(result_versions).values(
                     class_id=job.class_id,
                     result_version=result.result_version,
-                    body=result.model_dump(mode="json"),
+                    transcript=result.transcript.model_dump(mode="json"),
+                    analysis=result.analysis.model_dump(mode="json"),
+                    origin=ORIGIN_AI,
+                    created_by=None,
+                )
+            )
+            header = header_of(result)
+            connection.execute(
+                insert(results).values(
+                    class_id=header.class_id,
+                    result_version=header.result_version,
+                    schema_version=header.schema_version,
+                    review_status=header.review_status.value,
+                    review_due_at=header.review_due_at,
+                    published_version=header.published_version,
+                    published_at=header.published_at,
+                    publication_mode=header.publication_mode,
                 )
             )
             return self._save(connection, job_id, state=JobState.READY_FOR_REVIEW.value, stage=None)
@@ -371,6 +526,19 @@ def _audio(row: Row) -> AudioAsset:
         received_at=row.received_at,
         expires_at=row.expires_at,
         deleted_at=row.deleted_at,
+    )
+
+
+def _header(row: Row) -> ResultHeader:
+    return ResultHeader(
+        class_id=row.class_id,
+        schema_version=row.schema_version,
+        result_version=row.result_version,
+        review_status=ReviewStatus(row.review_status),
+        review_due_at=row.review_due_at,
+        published_version=row.published_version,
+        published_at=row.published_at,
+        publication_mode=PublicationMode(row.publication_mode) if row.publication_mode else None,
     )
 
 

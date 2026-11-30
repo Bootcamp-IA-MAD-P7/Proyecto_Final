@@ -1,16 +1,37 @@
-"""Integration with PostgreSQL: migrations, claims with SKIP LOCKED, readiness and the API."""
+"""Integration with PostgreSQL: migrations, locks, readiness and the API."""
 
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
+from threading import Thread
+from time import monotonic, sleep
+
+import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import create_engine, select, text
 
-from app.contract import ClassMetadata, JobState, Result
+from app.contract import (
+    Analysis,
+    ClassMetadata,
+    JobState,
+    Publication,
+    PublicationStatus,
+    Result,
+    ReviewChanges,
+)
 from app.db import make_engine, metadata
-from app.db.tables import jobs
-from app.jobs import PostgresJobStore
+from app.db.migrate import ALEMBIC_INI
+from app.db.tables import jobs, result_versions, results
+from app.jobs import (
+    PostgresJobStore,
+    ResultAlreadyPublishedError,
+    ResultVersionConflictError,
+)
 from app.main import create_app
-from tests.conftest import SETTINGS, auth, load_fixture
+from tests.conftest import SETTINGS, _create_database, auth, load_fixture
 from tests.test_routes import submit
 
 
@@ -86,3 +107,222 @@ def test_submitted_class_is_followed_and_read_from_postgres(pg, audio_storage, p
     assert job.json()["state"] == "queued"
     assert read.status_code == 200
     assert Result.model_validate(read.json()) == result
+
+
+# --- Versions of a result (add-review-and-publication) ----------------------------------------
+
+AT = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+
+
+def finished(store: PostgresJobStore) -> Result:
+    stored = store.create_class(class_metadata(), "demo-teacher")
+    job = store.claim_next()
+    result = Result.model_validate(
+        {**load_fixture("valid/result-draft.json"), "class_id": stored.class_id}
+    )
+    store.complete(job.job_id, result)
+    return result
+
+
+def analysis(summary: str) -> ReviewChanges:
+    return ReviewChanges(analysis=Analysis(general_summary=summary, items=[]))
+
+
+def race(pg, class_id: str, *operations: Callable[[], object]) -> list[object]:
+    """Run the operations at once, all waiting on the header lock until it is released."""
+    outcomes: list[object] = [None] * len(operations)
+
+    def run(index: int, operation: Callable[[], object]) -> None:
+        try:
+            outcomes[index] = operation()
+        except Exception as error:  # the outcome under test
+            outcomes[index] = error
+
+    with pg.begin() as holder:
+        holder.execute(select(results).where(results.c.class_id == class_id).with_for_update())
+        threads = [
+            Thread(target=run, args=(index, operation))
+            for index, operation in enumerate(operations)
+        ]
+        for thread in threads:
+            thread.start()
+        _wait_for_lock_waiters(pg, len(operations))
+    for thread in threads:
+        thread.join(timeout=10)
+    return outcomes
+
+
+def _wait_for_lock_waiters(pg, count: int) -> None:
+    query = text(
+        "SELECT count(*) FROM pg_stat_activity "
+        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    deadline = monotonic() + 10
+    while monotonic() < deadline:
+        with pg.connect() as connection:
+            if connection.execute(query).scalar_one() >= count:
+                return
+        sleep(0.01)
+    raise AssertionError("The operations never waited on the header lock")
+
+
+def test_two_corrections_from_the_same_version_keep_one(pg):
+    store = PostgresJobStore(pg)
+    draft = finished(store)
+
+    outcomes = race(
+        pg,
+        draft.class_id,
+        lambda: store.review(draft.class_id, 1, analysis("Primera"), "demo-teacher", AT),
+        lambda: store.review(draft.class_id, 1, analysis("Segunda"), "other-teacher", AT),
+    )
+
+    saved = [outcome for outcome in outcomes if isinstance(outcome, Result)]
+    conflicts = [o for o in outcomes if isinstance(o, ResultVersionConflictError)]
+    assert (len(saved), len(conflicts)) == (1, 1)
+    assert store.get_result(draft.class_id) == saved[0]
+    assert saved[0].result_version == 2
+
+
+def test_a_correction_and_an_approval_at_once_leave_one_winner(pg):
+    store = PostgresJobStore(pg)
+    draft = finished(store)
+
+    reviewed, approved = race(
+        pg,
+        draft.class_id,
+        lambda: store.review(draft.class_id, 1, analysis("Corregido"), "demo-teacher", AT),
+        lambda: store.approve(draft.class_id, 1, AT),
+    )
+
+    current = store.get_result(draft.class_id)
+    if isinstance(reviewed, Result):
+        # The correction won: the approval of version 1 is stale and publishes nothing.
+        assert isinstance(approved, ResultVersionConflictError)
+        assert current == reviewed
+        assert current.publication.status is PublicationStatus.UNPUBLISHED
+    else:
+        # The approval won: the result is closed and the correction creates no version.
+        assert isinstance(reviewed, ResultAlreadyPublishedError)
+        assert isinstance(approved, Publication)
+        assert current.result_version == 1
+        assert current.publication == approved
+
+
+def test_versions_keep_the_ai_original_and_who_corrected(pg):
+    store = PostgresJobStore(pg)
+    draft = finished(store)
+    store.review(draft.class_id, 1, analysis("Corregido"), "demo-teacher", AT)
+
+    with pg.connect() as connection:
+        rows = connection.execute(
+            select(result_versions)
+            .where(result_versions.c.class_id == draft.class_id)
+            .order_by(result_versions.c.result_version)
+        ).all()
+
+    assert [(row.result_version, row.origin, row.created_by) for row in rows] == [
+        (1, "ai", None),
+        (2, "teacher", "demo-teacher"),
+    ]
+    assert Analysis.model_validate(rows[0].analysis) == draft.analysis
+    assert rows[1].created_at == AT
+
+
+# --- Migration 0004 ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def migration_url(pg_engine) -> Iterator[str]:
+    """An empty database of its own, so going up and down does not touch the shared one."""
+    url = pg_engine.url.set(database=f"{pg_engine.url.database}_migration")
+    rendered = url.render_as_string(hide_password=False)
+    _drop_database(url)
+    _create_database(rendered)
+    yield rendered
+    _drop_database(url)
+
+
+def _drop_database(url) -> None:
+    server = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with server.connect() as connection:
+        connection.execute(text(f'DROP DATABASE IF EXISTS "{url.database}" WITH (FORCE)'))
+    server.dispose()
+
+
+def _alembic(url: str) -> Config:
+    config = Config(str(ALEMBIC_INI))
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    config.attributes["configure_logger"] = False
+    return config
+
+
+def test_migration_0004_moves_results_to_version_1_and_back(migration_url):
+    config = _alembic(migration_url)
+    command.upgrade(config, "0003")
+    published = Result.model_validate(
+        {
+            **load_fixture("valid/result-draft.json"),
+            "class_id": "class-published",
+            "publication": {
+                "status": "published",
+                "result_version": 1,
+                "published_at": "2026-12-11T09:00:00Z",
+                "mode": "automatic",
+            },
+        }
+    )
+    draft = Result.model_validate(
+        {**load_fixture("valid/result-draft.json"), "class_id": "class-draft"}
+    )
+    engine = make_engine(migration_url)
+    try:
+        with engine.begin() as connection:
+            for result in (draft, published):
+                _insert_v3_result(connection, result)
+
+        command.upgrade(config, "0004")
+        store = PostgresJobStore(engine)
+        assert store.get_result("class-draft") == draft
+        assert store.get_result("class-published") == published
+        with engine.connect() as connection:
+            origins = connection.execute(select(result_versions.c.origin)).scalars().all()
+        assert origins == ["ai", "ai"]
+
+        command.downgrade(config, "0003")
+        with engine.connect() as connection:
+            bodies = connection.execute(
+                text("SELECT body FROM results ORDER BY class_id")
+            ).scalars()
+            assert [Result.model_validate(body) for body in bodies] == [draft, published]
+    finally:
+        engine.dispose()
+
+
+def _insert_v3_result(connection, result: Result) -> None:
+    """A class with its result as migration 0003 left it: the whole Result in `body`."""
+    connection.execute(
+        text(
+            "INSERT INTO classes (class_id, external_class_id, participant_count, "
+            "consent_reference, submitted_by) VALUES (:id, 'demo', 1, 'consent', 'demo-teacher')"
+        ),
+        {"id": result.class_id},
+    )
+    connection.execute(
+        text(
+            "INSERT INTO jobs (job_id, class_id, state, attempt) "
+            "VALUES (:job, :id, 'ready_for_review', 1)"
+        ),
+        {"job": f"job-{result.class_id}", "id": result.class_id},
+    )
+    connection.execute(
+        text(
+            "INSERT INTO results (class_id, result_version, body) "
+            "VALUES (:id, :version, CAST(:body AS jsonb))"
+        ),
+        {
+            "id": result.class_id,
+            "version": result.result_version,
+            "body": result.model_dump_json(),
+        },
+    )
