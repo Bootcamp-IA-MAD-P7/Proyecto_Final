@@ -22,6 +22,7 @@ class ErrorCode(StrEnum):
     IDEMPOTENCY_CONFLICT = "idempotency_conflict"
     RESULT_NOT_READY = "result_not_ready"
     RESULT_VERSION_CONFLICT = "result_version_conflict"
+    RESULT_ALREADY_PUBLISHED = "result_already_published"
     AUDIO_TOO_LARGE = "audio_too_large"
     UNSUPPORTED_AUDIO = "unsupported_audio"
     INVALID_AUDIO_DURATION = "invalid_audio_duration"
@@ -40,6 +41,7 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.IDEMPOTENCY_CONFLICT: "La clave de idempotencia ya se usó con otro contenido",
     ErrorCode.RESULT_NOT_READY: "El resultado todavía no está listo",
     ErrorCode.RESULT_VERSION_CONFLICT: "La versión del resultado ha cambiado",
+    ErrorCode.RESULT_ALREADY_PUBLISHED: "El resultado ya está publicado y no se puede corregir",
     ErrorCode.AUDIO_TOO_LARGE: "El audio supera el tamaño permitido",
     ErrorCode.UNSUPPORTED_AUDIO: "El formato del audio no está admitido",
     ErrorCode.INVALID_AUDIO_DURATION: "La duración del audio está fuera de los límites permitidos",

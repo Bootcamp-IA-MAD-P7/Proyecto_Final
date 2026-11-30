@@ -1,0 +1,48 @@
+{
+  "model": "ClassList",
+  "reason": "La lista no lleva participantes: solo el detalle",
+  "payload": {
+    "classes": [
+      {
+        "class_id": "class-demo-02",
+        "job_id": "job-demo-02",
+        "external_class_id": "demo-class-02",
+        "submitted_at": "2026-12-10T09:00:00Z",
+        "job_state": "analyzing",
+        "result_version": null,
+        "review": null,
+        "publication": null,
+        "participants": [
+          {
+            "participant_id": "demo-teacher",
+            "role": "teacher",
+            "display_name": "Docente de prueba"
+          },
+          {
+            "participant_id": "demo-student",
+            "role": "student",
+            "display_name": "Estudiante de prueba"
+          }
+        ]
+      },
+      {
+        "class_id": "class-demo-01",
+        "job_id": "job-demo-01",
+        "external_class_id": "demo-class-01",
+        "submitted_at": "2026-12-09T09:00:00Z",
+        "job_state": "ready_for_review",
+        "result_version": 2,
+        "review": {
+          "status": "in_review",
+          "review_due_at": "2026-12-11T10:00:00Z"
+        },
+        "publication": {
+          "status": "unpublished",
+          "result_version": null,
+          "published_at": null,
+          "mode": null
+        }
+      }
+    ]
+  }
+}

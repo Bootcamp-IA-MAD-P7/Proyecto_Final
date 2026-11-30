@@ -1,4 +1,4 @@
-"""CoTeach AI API contract v0.1: the models that `openapi.json` is exported from."""
+"""CoTeach AI API contract: the models that `openapi.json` is exported from."""
 
 from app.contract.errors import (
     DEFAULT_MESSAGES,
@@ -16,7 +16,10 @@ from app.contract.models import (
     ApprovalResponse,
     ApproveRequest,
     ClassAccepted,
+    ClassDetail,
+    ClassList,
     ClassMetadata,
+    ClassSummary,
     DependencyStatus,
     Health,
     Identifier,
@@ -52,7 +55,10 @@ __all__ = [
     "ApprovalResponse",
     "ApproveRequest",
     "ClassAccepted",
+    "ClassDetail",
+    "ClassList",
     "ClassMetadata",
+    "ClassSummary",
     "DependencyStatus",
     "ErrorCode",
     "ErrorDetail",
