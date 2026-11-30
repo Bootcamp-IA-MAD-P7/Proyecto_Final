@@ -56,7 +56,7 @@ Primero, un esqueleto que se levanta en local con Docker, con el contrato v0.1, 
 - **Resultado:** el profesorado corrige y aprueba el resultado, o este se publica solo al vencer el plazo configurado; el alumnado autorizado consulta únicamente lo publicado de su clase.
 - **Requisitos:** RF-05, RNF-01
 - **Depende de:** E1, porque trabaja sobre el contrato y el resultado de ejemplo; puede empezar antes del 11 en paralelo a E3 y E4. Su integración final necesita E4.
-- **Funcionalidades:** pendiente
+- **Funcionalidades:** [`add-review-and-publication`](../openspec/changes/add-review-and-publication/)
 
 ### E6 — Ensayo con un lote de clases y entrega · Issue: [#8](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/8)
 
