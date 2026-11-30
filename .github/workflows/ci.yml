@@ -85,7 +85,7 @@ jobs:
           if [ -n "$tag" ]; then
             body="**Versión prevista al mergear:** \`$tag\`"$'\n\n'"Motivo: $reason"
           else
-            body="**Versión prevista al mergear:** sin tag; no hay commits \`feat\`, \`fix\`, \`perf\` ni incompatibles."
+            body="**Versión prevista al mergear:** sin tag; no hay commits \`feat\`, \`fix\`, \`perf\` ni incompatibles, ni un pie \`Release-As\` que suba la versión."
           fi
           gh pr comment "$PR" --edit-last --create-if-none --body "$body"
 
