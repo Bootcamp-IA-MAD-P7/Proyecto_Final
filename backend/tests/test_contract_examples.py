@@ -4,7 +4,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from app import contract
-from app.contract import ClassMetadata, ErrorCode, metadata_error_code
+from app.contract import DEFAULT_MESSAGES, ClassMetadata, ErrorCode, metadata_error_code
 from tests.conftest import FIXTURES, load_fixture
 
 VALID = {
@@ -24,6 +24,9 @@ VALID = {
     "error-audio-too-large.json": contract.ErrorResponse,
     "error-unsupported-audio.json": contract.ErrorResponse,
     "error-invalid-audio-duration.json": contract.ErrorResponse,
+    "class-list.json": contract.ClassList,
+    "class-detail.json": contract.ClassDetail,
+    "error-result-already-published.json": contract.ErrorResponse,
 }
 INVALID = sorted(path.name for path in (FIXTURES / "invalid").glob("*.json"))
 
@@ -60,12 +63,32 @@ def test_reviewed_result_applies_the_review_request():
     assert reviewed.transcript == draft.transcript
 
 
+def test_class_detail_is_its_list_entry_with_the_participants():
+    classes = contract.ClassList.model_validate(load_fixture("valid/class-list.json")).classes
+    detail = contract.ClassDetail.model_validate(load_fixture("valid/class-detail.json"))
+    entry = next(item for item in classes if item.class_id == detail.class_id)
+    assert detail.model_dump(exclude={"participants"}) == entry.model_dump()
+    metadata = contract.ClassMetadata.model_validate(load_fixture("valid/class-metadata.json"))
+    assert detail.participants == metadata.participants
+
+
+def test_class_list_is_most_recent_first():
+    classes = contract.ClassList.model_validate(load_fixture("valid/class-list.json")).classes
+    submitted = [item.submitted_at for item in classes]
+    assert submitted == sorted(submitted, reverse=True)
+
+
 def test_metadata_without_problems_on_participants_or_consent_is_an_invalid_request():
     with pytest.raises(ValidationError) as raised:
         ClassMetadata.model_validate({})
     assert metadata_error_code(raised.value.errors()) is ErrorCode.INVALID_CONSENT_REFERENCE
     errors = [{"type": "string_too_long", "loc": ("external_class_id",)}]
     assert metadata_error_code(errors) is ErrorCode.INVALID_REQUEST
+
+
+def test_every_error_code_has_a_default_message():
+    assert set(DEFAULT_MESSAGES) == set(ErrorCode)
+    assert DEFAULT_MESSAGES[ErrorCode.RESULT_ALREADY_PUBLISHED]
 
 
 def test_readiness_names_dependencies_only():
