@@ -106,11 +106,11 @@ Estados candidatos: queued → normalizing → transcribing → diarizing → an
 
 ### Revisión y publicación
 
-Propuesta: contar el plazo desde ready_for_review, almacenar review_due_at en UTC y capturar el valor de configuración al crear la revisión. Las 24 horas son provisionales según PRD DEC-05, pendientes de Lay. Cambiar configuración afecta a nuevos resultados; no altera silenciosamente vencimientos existentes.
+Actual: el worker guarda el plazo (`review_due_at`, en UTC) al pasar a `ready_for_review`, como el fin del trabajo más `REVIEW_PERIOD_HOURS`. Las 24 horas son provisionales según PRD DEC-05, pendientes de Lay. Cambiar la configuración afecta a los nuevos resultados; no altera los plazos guardados.
 
-El docente edita con control de versión y aprueba; la API publica la versión aprobada. Maintenance publica solo resultados válidos con revisión pending y plazo vencido. Ambas rutas bloquean la misma fila y efectúan una transición atómica e idempotente. La API del alumno solo devuelve la versión publicada de su clase.
+Actual: el resultado se guarda como una cabecera por clase y versiones inmutables ([diseño de add-review-and-publication](../openspec/changes/add-review-and-publication/design.md#cabecera-y-versiones-inmutables)); la versión 1 es la de la IA. La docente que imparte la clase corrige con control de versión: en una transacción corta, la API bloquea la cabecera, comprueba que el resultado no esté publicado y que la versión leída sea la vigente, valida los cambios contra las reglas de la clase y crea la versión siguiente con su autor, con la revisión en `in_review`. Al aprobar, la API publica la versión vigente en la misma transacción que pasa la revisión a `approved` y el trabajo a `published`; aprobar de nuevo la versión publicada devuelve esa publicación. Un resultado publicado queda cerrado a correcciones (regla provisional, PRD DEC-08). La API del alumno solo devuelve la versión publicada de su clase.
 
-Pendiente de producto: qué hacer con una revisión iniciada pero no aprobada al vencer. Propuesta conservadora para consenso: mantener in_review sin publicación automática y avisar al docente. Tampoco se decide aquí la política de edición posterior a publicación. Publicar significa habilitar consulta; correo y notificaciones externas no se presuponen.
+Objetivo: `maintenance` publica con la misma transición, en modo `automatic`, los resultados sin publicar con el plazo vencido, también los que están en `in_review` (regla provisional, PRD DEC-07), bloqueando las cabeceras con `FOR UPDATE SKIP LOCKED`. Publicar significa habilitar consulta; correo y notificaciones externas no se presuponen.
 
 ### Fallos y recuperación
 
@@ -129,7 +129,7 @@ Los campos, estados y errores solo se describen en el contrato. Los formatos y l
 
 ## 6. Datos, configuración y secretos
 
-PostgreSQL independiente de la base de Odoo: classes, participants, class_access, audio_assets, jobs, result_versions, reviews, audit_events. Identidades externas referenciadas, sin duplicar gestión administrativa. Texto/JSON validado para resultados; índices relacionales para estados y vencimientos. Migraciones versionadas; originales de IA y correcciones docentes diferenciados.
+PostgreSQL independiente de la base de Odoo. Actual: classes, participants, jobs, audio_assets, results y result_versions, con migraciones versionadas de Alembic. `results` es la cabecera del resultado de una clase (versión vigente, revisión con su plazo y publicación), con un índice parcial de las que siguen sin publicar por su plazo; `result_versions` guarda la transcripción y el análisis de cada versión como JSON validado por el contrato, con su origen (`ai` o `teacher`) y su autor, de modo que el original de la IA y las correcciones docentes quedan diferenciados. Identidades externas referenciadas, sin duplicar gestión administrativa. Las tablas `class_access`, `reviews` y `audit_events` quedan como evolución: en el MVP la revisión es un estado de la cabecera y la trazabilidad se reduce al autor y la fecha de cada versión y a los datos de la publicación.
 
 Audio en volumen privado del servidor propio, con abstracción de almacenamiento para evolución; no en PostgreSQL ni en una carpeta servida por web. Cifrado de disco y transporte TLS; permisos mínimos por proceso. Capacidad inicial: diez clases × catorce días × tamaño medio medido, más espacio temporal y modelos. No se infiere tamaño del audio sin bitrate real.
 
