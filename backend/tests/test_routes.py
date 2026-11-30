@@ -305,64 +305,168 @@ def test_student_sees_a_published_result(client, store):
     assert response.status_code == 200
 
 
-# --- Review and approval: contract examples without saving (E5) ------------------------------
+# --- Review and approval (specs result-review and result-publication) ------------------------
 
 
-def test_review_answers_the_example_without_saving(client, store):
+def review(client, class_id, changes, version=1, headers=TEACHER):
+    body = {"expected_result_version": version, "changes": changes}
+    return client.patch(f"/v1/classes/{class_id}/review", json=body, headers=headers)
+
+
+def approve(client, class_id, version, headers=TEACHER):
+    body = {"expected_result_version": version}
+    return client.post(f"/v1/classes/{class_id}/approve", json=body, headers=headers)
+
+
+def corrected_analysis() -> dict:
+    return load_fixture("valid/review-request.json")["changes"]["analysis"]
+
+
+def test_teacher_corrects_a_section_into_a_new_version(client, store):
     accepted = submitted(client)
     draft = finish(store, accepted["class_id"])
-    path = f"/v1/classes/{accepted['class_id']}/review"
 
-    response = client.patch(path, json=load_fixture("valid/review-request.json"), headers=TEACHER)
+    response = review(client, accepted["class_id"], {"analysis": corrected_analysis()})
 
     assert response.status_code == 200
     reviewed = Result.model_validate(response.json())
-    assert (reviewed.class_id, reviewed.result_version) == (accepted["class_id"], 2)
-    assert store.get_result(accepted["class_id"]) == draft
+    assert reviewed.result_version == 2
+    assert reviewed.analysis.model_dump() == corrected_analysis()
+    assert reviewed.transcript == draft.transcript
+    assert reviewed.review.status == "in_review"
+    assert reviewed.review.review_due_at == draft.review.review_due_at
+    assert reviewed.publication.status == "unpublished"
+    assert store.get_result(accepted["class_id"]) == reviewed
 
 
-def test_approve_answers_the_example_without_saving(client, store):
+def test_teacher_approves_and_publishes_for_the_participants(client, store):
     accepted = submitted(client)
-    draft = finish(store, accepted["class_id"])
-    path = f"/v1/classes/{accepted['class_id']}/approve"
+    class_id = accepted["class_id"]
+    finish(store, class_id)
+    review(client, class_id, {"analysis": corrected_analysis()})
 
-    response = client.post(path, json=load_fixture("valid/approve-request.json"), headers=TEACHER)
+    response = approve(client, class_id, 2)
 
     assert response.status_code == 200
     approval = ApprovalResponse.model_validate(response.json())
-    assert approval.class_id == accepted["class_id"]
-    assert store.get_result(accepted["class_id"]) == draft
-
-
-@pytest.mark.parametrize(
-    ("action", "method", "fixture"),
-    [("review", "patch", "review-request"), ("approve", "post", "approve-request")],
-)
-def test_review_and_approval_need_a_teacher_and_a_result(client, store, action, method, fixture):
-    accepted = submitted(client)
-    path = f"/v1/classes/{accepted['class_id']}/{action}"
-    body = load_fixture(f"valid/{fixture}.json")
-
-    assert_error(client.request(method, path, json=body, headers=TEACHER), 409, "result_not_ready")
-    finish(store, accepted["class_id"])
-    assert_error(client.request(method, path, json=body, headers=STUDENT), 403, "forbidden")
-    assert_error(
-        client.request(method, path, json=body, headers=STRANGER), 404, "resource_not_available"
+    assert approval.class_id == class_id
+    assert approval.publication.status == "published"
+    assert approval.publication.result_version == 2
+    assert approval.publication.mode == "teacher_approved"
+    student_view = client.get(f"/v1/classes/{class_id}/result", headers=STUDENT)
+    assert student_view.status_code == 200
+    published = Result.model_validate(student_view.json())
+    assert published.result_version == 2
+    assert published.analysis.model_dump() == corrected_analysis()
+    assert published.review.status == "approved"
+    assert client.get(f"/v1/jobs/{accepted['job_id']}", headers=TEACHER).json()["state"] == (
+        "published"
     )
 
 
-def test_examples_served_by_the_api_are_the_contract_fixtures():
-    from app.api.routes import _example
+def test_repeated_approval_returns_the_same_publication(client, store):
+    accepted = submitted(client)
+    finish(store, accepted["class_id"])
 
-    assert _example("result-reviewed.json") == load_fixture("valid/result-reviewed.json")
-    assert _example("approval-response.json") == load_fixture("valid/approval-response.json")
+    first = approve(client, accepted["class_id"], 1).json()
+    second = approve(client, accepted["class_id"], 1)
+
+    assert second.status_code == 200
+    assert second.json() == first
 
 
-def test_invalid_review_changes(client):
+def test_a_published_result_is_closed_to_corrections(client, store):
+    accepted = submitted(client)
+    finish(store, accepted["class_id"])
+    approve(client, accepted["class_id"], 1)
+
+    response = review(client, accepted["class_id"], {"analysis": corrected_analysis()})
+
+    assert_error(response, 409, "result_already_published")
+    assert store.get_result(accepted["class_id"]).result_version == 1
+
+
+@pytest.mark.parametrize("action", ["review", "approve"])
+def test_a_stale_version_is_a_conflict(client, store, action):
+    accepted = submitted(client)
+    finish(store, accepted["class_id"])
+    current = Result.model_validate(
+        review(client, accepted["class_id"], {"analysis": corrected_analysis()}).json()
+    )
+
+    if action == "review":
+        response = review(client, accepted["class_id"], {"analysis": corrected_analysis()})
+    else:
+        response = approve(client, accepted["class_id"], 1)
+
+    assert_error(response, 409, "result_version_conflict")
+    assert store.get_result(accepted["class_id"]) == current
+
+
+def test_invalid_changes_for_the_class_create_no_version(client, store):
+    accepted = submitted(client)
+    draft = finish(store, accepted["class_id"])
+    assignment = [{"speaker_id": "speaker-01", "participant_id": "someone-else"}]
+
+    response = review(client, accepted["class_id"], {"speaker_assignments": assignment})
+
+    assert_error(response, 422, "invalid_review_changes")
+    assert store.get_result(accepted["class_id"]) == draft
+
+
+def test_teacher_assigns_a_voice_to_a_participant(client, store):
+    accepted = submitted(client)
+    finish(store, accepted["class_id"])
+    assignment = [{"speaker_id": "speaker-01", "participant_id": "demo-student"}]
+
+    response = review(client, accepted["class_id"], {"speaker_assignments": assignment})
+
+    assert response.status_code == 200
+    assert response.json()["transcript"]["speakers"] == [
+        {"speaker_id": "speaker-01", "participant_id": "demo-student"}
+    ]
+
+
+@pytest.mark.parametrize("action", ["review", "approve"])
+def test_review_and_approval_need_a_teacher_and_a_result(client, store, action):
+    accepted = submitted(client)
+    class_id = accepted["class_id"]
+
+    def send(headers):
+        if action == "review":
+            return review(client, class_id, {"analysis": corrected_analysis()}, headers=headers)
+        return approve(client, class_id, 1, headers=headers)
+
+    assert_error(send(TEACHER), 409, "result_not_ready")
+    finish(store, class_id)
+    assert_error(send(STUDENT), 403, "forbidden")
+    assert_error(send(STRANGER), 404, "resource_not_available")
+    assert store.get_result(class_id).result_version == 1
+    assert store.get_result(class_id).publication.status == "unpublished"
+
+
+def test_access_errors_come_before_the_shape_of_the_request(client, store):
+    accepted = submitted(client)
+    finish(store, accepted["class_id"])
+    path = f"/v1/classes/{accepted['class_id']}/review"
+    empty = {"expected_result_version": 1, "changes": {}}
+
+    assert_error(client.patch(path, json=empty, headers=STRANGER), 404, "resource_not_available")
+    assert_error(client.patch(path, json=empty, headers=STUDENT), 403, "forbidden")
+    assert_error(client.patch(path, json=empty, headers=TEACHER), 422, "invalid_review_changes")
+    assert_error(
+        client.patch("/v1/classes/class-unknown/review", json=empty, headers=TEACHER),
+        404,
+        "resource_not_available",
+    )
+
+
+def test_the_shape_of_the_request_comes_before_a_missing_result(client):
+    accepted = submitted(client)
+    empty = {"expected_result_version": 1, "changes": {}}
+
     response = client.patch(
-        "/v1/classes/class-demo-01/review",
-        json={"expected_result_version": 1, "changes": {}},
-        headers=TEACHER,
+        f"/v1/classes/{accepted['class_id']}/review", json=empty, headers=TEACHER
     )
 
     assert_error(response, 422, "invalid_review_changes")
