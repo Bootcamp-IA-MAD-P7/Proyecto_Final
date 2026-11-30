@@ -12,7 +12,7 @@
 
 **Depende de:** —
 
-- [ ] 1.1 Escribir `.github/scripts/test-compose-startup-order.sh` sobre `docker compose config` de desarrollo y producción, más las comprobaciones de `backend/Makefile` y del `Dockerfile`.
-- [ ] 1.2 Comprobar que la prueba falla con la configuración anterior a `5c19367` y pasa con la actual.
-- [ ] 1.3 Añadir el objetivo `ci-startup-order-regression` al `Makefile` y a `make ci`.
+- [x] 1.1 Escribir `.github/scripts/test-compose-startup-order.sh` sobre `docker compose config` de desarrollo y producción, más las comprobaciones de `backend/Makefile` y del `Dockerfile`.
+- [x] 1.2 Comprobar que la prueba falla con la configuración anterior a `5c19367` y pasa con la actual.
+- [x] 1.3 Añadir el objetivo `ci-startup-order-regression` al `Makefile` y a `make ci`.
 - [ ] 1.4 Ejecutar `openspec validate fix-maintenance-startup-order --strict`, `make test`, `make lint` y `git diff --check`.
