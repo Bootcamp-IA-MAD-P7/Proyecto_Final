@@ -14,11 +14,11 @@ Plan de la funcionalidad `add-review-and-publication` (E5, épica #6). Una secci
 
 **Depende de:** —
 
-- [ ] 1.1 Añadir a `app/contract/` los modelos de la lista y el detalle de clases y `ErrorCode.RESULT_ALREADY_PUBLISHED` con su mensaje seguro; verificar con tests de modelos que rechazan campos desconocidos.
-- [ ] 1.2 Declarar `GET /v1/classes` y `GET /v1/classes/{class_id}` respondiendo con los ejemplos del contrato, y el 409 `result_already_published` en la corrección; verificar con tests de rutas que exigen token y devuelven el ejemplo.
-- [ ] 1.3 Subir `CONTRACT_VERSION` a 0.3.0, regenerar `backend/openapi.json` con `make -C backend openapi` y añadir los ejemplos a `backend/tests/fixtures/contract/`; verificar que pasan el test de desviación y los de ejemplos.
-- [ ] 1.4 Actualizar la ficha del contrato (skill `contracts`): versiones y reemplazo por secciones, transiciones de la revisión, plazo y publicación automática, idempotencia de la aprobación, resultado publicado cerrado, estado `published` del trabajo, visibilidad de la lista y del detalle, orden de los errores, estado por versión e historial 0.3.0; verificar que no copia campos del artefacto.
-- [ ] 1.5 Registrar en el PRD §13 como propuestas pendientes de Lay la publicación automática de una revisión empezada (DEC-07) y el resultado publicado cerrado (DEC-08), y enlazar DEC-07 desde su pregunta de §14; verificar que DEC-05 y las 24 h no cambian.
+- [x] 1.1 Añadir a `app/contract/` los modelos de la lista y el detalle de clases y `ErrorCode.RESULT_ALREADY_PUBLISHED` con su mensaje seguro; verificar con tests de modelos que rechazan campos desconocidos.
+- [x] 1.2 Declarar `GET /v1/classes` y `GET /v1/classes/{class_id}` respondiendo con los ejemplos del contrato, y el 409 `result_already_published` en la corrección; verificar con tests de rutas que exigen token y devuelven el ejemplo.
+- [x] 1.3 Subir `CONTRACT_VERSION` a 0.3.0, regenerar `backend/openapi.json` con `make -C backend openapi` y añadir los ejemplos a `backend/tests/fixtures/contract/`; verificar que pasan el test de desviación y los de ejemplos.
+- [x] 1.4 Actualizar la ficha del contrato (skill `contracts`): versiones y reemplazo por secciones, transiciones de la revisión, plazo y publicación automática, idempotencia de la aprobación, resultado publicado cerrado, estado `published` del trabajo, visibilidad de la lista y del detalle, orden de los errores, estado por versión e historial 0.3.0; verificar que no copia campos del artefacto.
+- [x] 1.5 Registrar en el PRD §13 como propuestas pendientes de Lay la publicación automática de una revisión empezada (DEC-07) y el resultado publicado cerrado (DEC-08), y enlazar DEC-07 desde su pregunta de §14; verificar que DEC-05 y las 24 h no cambian.
 
 ## 2. Corrección versionada y aprobación en la API (backend) · #101
 
