@@ -6,7 +6,7 @@ Que una clase enviada a la API se procese de forma diferida, por etapas, y su re
 ## Requirements
 
 ### Requirement: Envío de una clase
-La API SHALL aceptar el envío de una clase con audio y metadatos válidos según el [contrato](../../../docs/CONTRACTS/coteach-ai-api.md), de una persona docente o de la credencial de servicio. Antes de responder, SHALL comprobar que el audio está en un formato admitido por su contenido y no solo por su nombre, y que su tamaño y su duración están dentro de los límites configurados, y SHALL guardarlo de forma privada junto con la clase y el trabajo. Después SHALL responder 202 con los identificadores de la clase y del trabajo sin esperar al procesamiento. Un envío rechazado no deja ni clase, ni trabajo, ni audio guardado (RF-01, RNF-05).
+La API SHALL aceptar el envío de una clase con audio y metadatos válidos según el [contrato](../../../docs/CONTRACTS/coteach-ai-api.md), de una docente o de la credencial de servicio. Antes de responder SHALL validar el audio por su contenido —formato, tamaño y duración— y guardarlo de forma privada con la clase y el trabajo. SHALL responder 202 con los identificadores de clase y trabajo sin esperar al procesamiento. Un envío rechazado no deja clase, trabajo ni audio (RF-01, RNF-05).
 
 #### Scenario: Envío válido
 - **WHEN** una docente autenticada envía un audio admitido dentro de los límites y metadatos válidos
