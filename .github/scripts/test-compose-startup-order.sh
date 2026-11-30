@@ -13,9 +13,11 @@ fail() {
 }
 
 # backend answers /ready only after `migrate`: in development `make dev` and in production the CMD.
-# Compose keeps these image commands: the resolved backend service must have no `command`.
+# Compose keeps these image commands: the resolved backend service builds that stage and has no
+# `command` or `entrypoint` of its own.
 stage_cmd() {
-  awk -v stage="$1" '/^FROM / { inside = ($NF == stage) } inside && /^CMD / { print }' backend/Dockerfile
+  # Docker uses the last CMD of the stage.
+  awk -v stage="$1" '/^FROM / { inside = ($NF == stage) } inside && /^CMD / { cmd = $0 } END { print cmd }' backend/Dockerfile
 }
 grep -qE '^dev:.*\bmigrate\b' backend/Makefile \
   || fail "backend/Makefile: dev must apply the migrations (dev: migrate) before serving"
@@ -27,8 +29,8 @@ grep -qE 'app\.db\.migrate &&.*uvicorn' <<< "$(stage_cmd prod)" \
 # The resolved configuration of each environment, as make up and make up-prod see it.
 # AUTH_SECRET only satisfies the interpolation of compose.production.yaml; nothing is started.
 check_environment() {
-  local name=$1
-  shift
+  local name=$1 target=$2
+  shift 2
   local config
   config=$(AUTH_SECRET=startup-order-regression docker compose "$@" config --format json) \
     || { fail "$name: docker compose config failed"; return; }
@@ -36,11 +38,15 @@ check_environment() {
 import json
 import sys
 
-name = sys.argv[1]
+name, target = sys.argv[1], sys.argv[2]
 services = json.load(sys.stdin)["services"]
+backend = services["backend"]
 errors = []
-if services["backend"].get("command"):
-    errors.append("backend must keep the image command, which applies the migrations first")
+if backend.get("build", {}).get("target") != target:
+    errors.append(f"backend must build the {target} stage, whose CMD is checked above")
+for key in ("command", "entrypoint"):
+    if backend.get(key):
+        errors.append(f"backend must keep the image {key}, which applies the migrations first")
 test = services["backend"].get("healthcheck", {}).get("test", [])
 if "/ready" not in " ".join(test):
     errors.append("backend healthcheck must query /ready")
@@ -51,10 +57,10 @@ for service in ("worker", "maintenance"):
 for error in errors:
     print(f"{name}: {error}", file=sys.stderr)
 sys.exit(1 if errors else 0)
-' "$name" <<< "$config" || failed=1
+' "$name" "$target" <<< "$config" || failed=1
 }
 
-check_environment development -f compose.yaml -f compose.override.yaml
-check_environment production -f compose.yaml -f compose.production.yaml
+check_environment development dev -f compose.yaml -f compose.override.yaml
+check_environment production prod -f compose.yaml -f compose.production.yaml
 
 exit "$failed"
