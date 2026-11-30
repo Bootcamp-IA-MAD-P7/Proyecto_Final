@@ -174,11 +174,11 @@ class InMemoryJobStore:
             published_at=now,
             publication_mode=mode,
         )
+        job = self._jobs[self._classes[header.class_id].job_id]
+        if job.state is not JobState.READY_FOR_REVIEW:
+            raise InvalidJobTransitionError(f"{job.job_id} is not ready for review: {job.state}")
         self._headers[header.class_id] = header
-        job_id = self._classes[header.class_id].job_id
-        job = self._jobs[job_id]
-        if job.state is JobState.READY_FOR_REVIEW:
-            self._save(job, state=JobState.PUBLISHED)
+        self._save(job, state=JobState.PUBLISHED)
         return header
 
     def claim_next(self, now: datetime | None = None) -> Job | None:

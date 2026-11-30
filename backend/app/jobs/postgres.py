@@ -268,7 +268,7 @@ class PostgresJobStore:
             published_at=now,
             publication_mode=mode.value,
         )
-        connection.execute(
+        moved = connection.execute(
             update(jobs)
             .where(
                 jobs.c.class_id == header.class_id,
@@ -276,6 +276,9 @@ class PostgresJobStore:
             )
             .values(state=JobState.PUBLISHED.value, updated_at=func.now())
         )
+        if moved.rowcount != 1:
+            # Raising rolls back the header too: the result and its job publish together or not.
+            raise InvalidJobTransitionError(f"The job of {header.class_id} is not ready for review")
         return published
 
     def _header(
@@ -395,7 +398,9 @@ class PostgresJobStore:
                     review_due_at=header.review_due_at,
                     published_version=header.published_version,
                     published_at=header.published_at,
-                    publication_mode=header.publication_mode,
+                    publication_mode=(
+                        header.publication_mode.value if header.publication_mode else None
+                    ),
                 )
             )
             return self._save(connection, job_id, state=JobState.READY_FOR_REVIEW.value, stage=None)

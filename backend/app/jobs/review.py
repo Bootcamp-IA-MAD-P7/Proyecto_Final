@@ -173,7 +173,7 @@ def _check_transcript(transcript: Transcript, metadata: ClassMetadata) -> None:
         for speaker in transcript.speakers
     ):
         raise InvalidReviewChangesError("A speaker is assigned to someone outside the class")
-    previous_end = 0
+    previous_end = 0  # start_ms is never negative (contract)
     for segment in transcript.segments:
         if segment.start_ms < previous_end:
             raise InvalidReviewChangesError("Segments out of order or overlapping")
