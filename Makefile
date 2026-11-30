@@ -20,7 +20,7 @@ export BACKEND_PORT FRONTEND_PORT
 COMPOSE := docker compose
 COMPOSE_PROD := docker compose -f compose.yaml -f compose.production.yaml
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression e2e e2e-install models measure-stages up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression e2e e2e-install models measure-stages up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -67,7 +67,7 @@ lint: $(addsuffix -lint,$(SERVICES)) ## Run every service linter
 
 # --- CI: the same checks as the Servicios job, in Docker ---
 
-ci: env ci-auth-secret-regression ## Run every service lint and tests in its dev image, then build the production images
+ci: env ci-auth-secret-regression ci-version-regression ## Run every service lint and tests in its dev image, then build the production images
 	@if [ -z "$(SERVICES)" ]; then echo "No services yet."; exit 0; fi; \
 	for service in $(SERVICES); do \
 		$(COMPOSE) --progress quiet run --rm --build $$service make lint test || exit 1; \
@@ -80,6 +80,9 @@ ci-production-build: ## Build production images with an ephemeral Compose authen
 
 ci-auth-secret-regression: ## Verify the CI-only authentication secret is ephemeral and generated per build
 	@bash .github/scripts/test-ci-auth-secret.sh
+
+ci-version-regression: ## Verify the beta tags the CI computes from the commit types and the Release-As footer
+	@bash .github/scripts/test-version.sh
 
 # --- End-to-end: Playwright on this machine against the running stack ---
 
