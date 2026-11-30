@@ -13,6 +13,6 @@
 
 **Depende de:** —
 
-- [ ] 1.1 Reducir el párrafo del requisito «Envío de una clase» en `openspec/specs/class-processing/spec.md` a 500 caracteres o menos, manteniendo su significado y apoyándose en los escenarios existentes para los casos límite.
-- [ ] 1.2 Comprobar que los escenarios del requisito siguen cubriendo formatos por contenido, tamaño, duración, metadatos, identificadores y ausencia de efectos tras un rechazo, sin añadir ni borrar ninguno.
-- [ ] 1.3 Ejecutar `openspec validate --specs --strict`, `openspec validate fix-class-processing-spec-validation --strict` y `git diff --check`; verificar que no cambian el contrato API ni ningún archivo de código.
+- [x] 1.1 Reducir el párrafo del requisito «Envío de una clase» en `openspec/specs/class-processing/spec.md` a 500 caracteres o menos, manteniendo su significado y apoyándose en los escenarios existentes para los casos límite.
+- [x] 1.2 Comprobar que los escenarios del requisito siguen cubriendo formatos por contenido, tamaño, duración, metadatos, identificadores y ausencia de efectos tras un rechazo, sin añadir ni borrar ninguno.
+- [x] 1.3 Ejecutar `openspec validate --specs --strict`, `openspec validate fix-class-processing-spec-validation --strict` y `git diff --check`; verificar que no cambian el contrato API ni ningún archivo de código.
