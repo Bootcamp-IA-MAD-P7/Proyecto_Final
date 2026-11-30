@@ -1,13 +1,13 @@
 # API de CoTeach AI
 
 - **Estado:** Propuesto
-- **Versión:** 0.2.0
+- **Versión:** 0.3.0
 - **Productor → consumidores:** backend (componente api) → frontend y CoTeach
 - **Artefacto ejecutable:** [`backend/openapi.json`](../../backend/openapi.json)
 
 ## Propósito
 
-Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está vivo y disponible, enviar una clase con su audio y sus metadatos, seguir su trabajo de procesamiento, consultar el resultado (transcripción y repaso pedagógico por separado), corregirlo y aprobarlo. Permite que la API, el procesamiento y la web avancen en paralelo desde el walking skeleton ([add-walking-skeleton](../../openspec/changes/archive/2026-11-25-add-walking-skeleton/design.md)).
+Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está vivo y disponible, enviar una clase con su audio y sus metadatos, listar las clases visibles, seguir su trabajo de procesamiento, consultar el resultado (transcripción y repaso pedagógico por separado), corregirlo y aprobarlo. Permite que la API, el procesamiento y la web avancen en paralelo desde el walking skeleton ([add-walking-skeleton](../../openspec/changes/archive/2026-11-25-add-walking-skeleton/design.md)).
 
 ## Fuente de verdad
 
@@ -23,6 +23,7 @@ Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está 
 - Toda petición a `/v1` lleva `Authorization: Bearer <token>`, firmado por el emisor configurado. El rol y el sujeto salen del token, nunca del cuerpo: los objetos de petición rechazan campos desconocidos ([spec api-access](../../openspec/specs/api-access/spec.md), [ADR-0004](../ADR/0004-access-and-retention.md)).
 - El servidor resuelve el acceso a cada clase: la crea una docente o la credencial de servicio de CoTeach, y la consultan las personas cuyo `participant_id` coincide con el sujeto del token. Una clase o un trabajo ajenos, inexistentes o con un identificador mal formado responden 404 `resource_not_available`, para no revelar que existen; 403 `forbidden` es solo para una operación no permitida sobre una clase que sí se ve.
 - El alumnado solo ve la versión publicada de un resultado; ante un borrador recibe 404.
+- Corregir y aprobar exige el rol docente en el token y ser quien envió la clase o su docente participante. El alumnado participante recibe 403; la credencial de CoTeach crea clases, pero no las corrige ni las aprueba.
 - Mientras CoTeach no defina su emisor, la demo usa un emisor de pruebas aislado que no forma parte del contrato (PRD §14).
 
 ### Errores
@@ -32,6 +33,7 @@ Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está 
 - Solo los errores transitorios (`service_unavailable`) llevan `retryable=true`. Los 409 de corrección y aprobación piden releer el resultado y resolver, no repetir a ciegas.
 - En un 422 de metadatos de `POST /v1/classes`, `invalid_consent_reference` prevalece sobre `invalid_participants`, y ambos sobre `invalid_request`.
 - Un envío de `POST /v1/classes` con varios problemas recibe siempre el primero de este orden: 401 y 403; 413 `audio_too_large` si el cuerpo multipart declarado o recibido excede el límite temprano; 422 de metadatos; 413 `audio_too_large` del archivo; 415 `unsupported_audio`; 422 `invalid_audio_duration`; 409 `idempotency_conflict`.
+- `PATCH .../review` y `POST .../approve` devuelven siempre el primero de este orden: 401; 404 si no se ve la clase; 403 si no se imparte; 422 de forma de la petición; 409 `result_not_ready`; 409 `result_already_published` (solo la corrección); 409 `result_version_conflict`; 422 `invalid_review_changes` de las reglas que dependen de la clase, comprobadas contra la versión vigente.
 - Un trabajo fallido o en espera de reintento se consulta con 200 y lleva su propio `error` con un código de `JobErrorCode`.
 
 ### Audio de la clase
@@ -46,9 +48,26 @@ Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está 
 ### Comportamiento
 
 - `POST /v1/classes` responde 202 sin esperar al procesamiento. Recibir `consent_reference` y validar su forma no prueba que exista el consentimiento; cómo se verifica sigue pendiente (PRD §14).
-- Estados del trabajo: `queued` → `normalizing` → `transcribing` → `diarizing` → `analyzing` → `ready_for_review`, con `failed` como salida. Desde v0.2, un trabajo sin terminar cuyo audio vence pasa a `expired`: no se procesa más, se consulta con ese estado y no lleva `error`. Un trabajo terminado conserva su resultado aunque se purgue el audio. Desde E3, un fallo transitorio (como un modelo que no está disponible) deja el trabajo en `retry_wait`, con la etapa que falló y `error.retryable` verdadero, y se reintenta solo desde `normalizing` tras una espera que crece con cada intento; `attempt` cuenta los intentos; una caída de la base de datos no cuenta como fallo del trabajo, así que tras una puede superar el máximo configurado. El último intento fallido, o un fallo que no es transitorio, lo deja en `failed` con `error.retryable` falso. Un trabajo en `retry_wait` también caduca con su audio. `published` (E5) está declarado, pero todavía no se produce.
-- En `PATCH .../review`, cada sección enviada reemplaza la sección completa y las ausentes se conservan; la respuesta es la nueva versión del resultado. No se editan la identidad de la clase, los permisos, la publicación ni el plazo.
-- Fechas en UTC con zona horaria (ISO 8601). El plazo de revisión no se fija en el contrato: lo calcula el servicio (PRD DEC-05, pendiente de Lay).
+- Estados del trabajo: `queued` → `normalizing` → `transcribing` → `diarizing` → `analyzing` → `ready_for_review`, con `failed` como salida. Desde v0.2, un trabajo sin terminar cuyo audio vence pasa a `expired`: no se procesa más, se consulta con ese estado y no lleva `error`. Un trabajo terminado conserva su resultado aunque se purgue el audio. Desde E3, un fallo transitorio (como un modelo que no está disponible) deja el trabajo en `retry_wait`, con la etapa que falló y `error.retryable` verdadero, y se reintenta solo desde `normalizing` tras una espera que crece con cada intento; `attempt` cuenta los intentos; una caída de la base de datos no cuenta como fallo del trabajo, así que tras una puede superar el máximo configurado. El último intento fallido, o un fallo que no es transitorio, lo deja en `failed` con `error.retryable` falso. Un trabajo en `retry_wait` también caduca con su audio. Desde v0.3, un trabajo en `ready_for_review` pasa a `published` cuando se publica su resultado, por aprobación o al vencer el plazo; ese estado también es final.
+- Fechas en UTC con zona horaria (ISO 8601).
+
+### Revisión y publicación
+
+- **Versiones:** el worker produce la versión 1 del resultado. Cada corrección aceptada crea la versión siguiente, guarda quién la hizo y conserva el original de la IA; `result_version` del resultado es la versión vigente. El historial de versiones no se consulta por la API.
+- **Reemplazo por secciones:** en `PATCH .../review`, `transcript` y `analysis` reemplazan la sección completa y las ausentes se conservan; `speaker_assignments` se aplica después sobre la transcripción resultante. La respuesta es la nueva versión. No se editan la identidad de la clase, los permisos, la publicación ni el plazo. La API no compara contenidos: toda corrección aceptada crea una versión, así que el cliente no debe enviar correcciones sin cambios.
+- **Reglas de la clase** (`invalid_review_changes`): cada voz asignada existe en la transcripción resultante, cada participante asignado es de la clase, una voz no se asigna dos veces en la misma petición, no hay más voces que participantes y los segmentos siguen en orden y sin solaparse. Varias voces sí pueden ir al mismo participante.
+- **Concurrencia optimista:** la corrección y la aprobación llevan `expected_result_version`, la versión leída. Si ya no es la vigente, 409 `result_version_conflict`: el cliente relee el resultado y resuelve, sin sobrescribir.
+- **Transiciones de la revisión:** `pending` (versión de la IA) → `in_review` (tras la primera corrección) → `approved` (al aprobar). Se puede aprobar desde `pending` o `in_review`.
+- **Plazo:** `review.review_due_at` se fija cuando termina el trabajo, con la duración configurada en ese momento (`REVIEW_PERIOD_HOURS`, 24 h por defecto, PRD DEC-05 pendiente de Lay); cambiarla solo afecta a los resultados nuevos. El contrato no fija el plazo.
+- **Publicación por la docente:** aprobar publica la versión vigente con el modo `teacher_approved`, la revisión pasa a `approved` y el trabajo a `published`. Es idempotente: aprobar otra vez la versión ya publicada devuelve esa misma publicación sin cambiarla.
+- **Publicación automática:** al vencer el plazo, el servicio publica la versión vigente sin publicar con el modo `automatic`, haya correcciones o no, y deja la revisión como estaba (`pending` o `in_review`). Cada resultado se publica una sola vez, aunque el servicio estuviera parado al vencer el plazo o la docente apruebe a la vez (regla provisional, PRD DEC-07).
+- **Resultado publicado cerrado:** una vez publicado, la corrección responde 409 `result_already_published` y no crea versión. La versión vigente y la publicada coinciden siempre, y el alumnado recibe exactamente esa (regla provisional, PRD DEC-08).
+
+### Lista y detalle de clases
+
+- `GET /v1/classes` devuelve las clases visibles, de la más reciente a la más antigua por fecha de envío, sin paginar ni filtrar. Va dentro de un objeto para poder añadir un cursor después sin romper a los consumidores.
+- Cada clase lleva el estado de su trabajo y, si ya tiene resultado, su versión vigente, su revisión con el plazo y su publicación; sin resultado, los tres son nulos a la vez. `GET /v1/classes/{class_id}` añade los participantes, que solo salen en el detalle para no enviar más datos personales de los necesarios.
+- **Visibilidad:** quien envió la clase y la docente que la imparte la ven en cualquier estado; el alumnado participante, solo cuando su resultado está publicado. Ante una clase que no se ve, el detalle responde 404 `resource_not_available`, igual que ante una inexistente.
 
 ### Transcripción y personas hablantes
 
@@ -56,7 +75,7 @@ Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está 
 - Los segmentos van en orden temporal, no se solapan y llevan marcas en milisegundos desde el inicio de la grabación original; normalizar el audio no desplaza esas marcas. Solo se declaran las voces que tienen algún segmento, y nunca más que el número de participantes.
 - La diarización es exclusiva: el texto dicho a la vez se atribuye a la voz dominante y no se marca como solapamiento. Alternativa descartada para el 11 de diciembre: un campo opcional en `Segment`, que subiría el contrato a 0.3.0.
 - Una grabación sin voz produce una transcripción vacía, sin inventar texto ni hablantes. Hasta E4, el análisis sale vacío (resumen vacío y sin elementos), aunque la etapa de análisis se recorre.
-- Estas aclaraciones no cambian campos: el contrato sigue en 0.2.0 y `backend/openapi.json` no cambia.
+- Estas aclaraciones no cambiaron campos de la 0.2.0.
 
 ### Estado por versión
 
@@ -64,8 +83,11 @@ En v0.1 (walking skeleton) todas las rutas responden ([tasks.md](../../openspec/
 
 v0.2 (cambio `add-class-reception`) documenta la recepción real: los formatos y límites del audio, el error nuevo `invalid_audio_duration`, el orden de los errores de la recepción y el estado `expired`. La API los aplica a partir de la historia de backend del mismo cambio.
 
+v0.3 (cambio `add-review-and-publication`) declara la lista y el detalle de clases y `result_already_published`, y documenta la revisión y la publicación. Hasta las historias de backend del mismo cambio, la lista y el detalle responden los ejemplos del contrato a cualquier persona autenticada, y la corrección y la aprobación siguen devolviendo los ejemplos sin guardar nada ni publicar.
+
 ## Historial
 
+- **0.3.0** (MINOR, compatible): añade `GET /v1/classes` y `GET /v1/classes/{class_id}` con `ClassList`, `ClassSummary` y `ClassDetail`, y `ErrorCode.result_already_published` (409) en `PATCH .../review`. Documenta las versiones del resultado, la publicación automática y el resultado publicado cerrado, y empieza a producir el estado `published` del trabajo. Ningún campo existente cambia: un cliente de 0.2.0 sigue funcionando si trata los códigos y estados desconocidos como genéricos. Los consumidores regeneran sus tipos. Los resultados nuevos llevan `schema_version` 0.3.0 y los anteriores conservan el suyo.
 - **0.2.0** (MINOR, compatible): añade `ErrorCode.invalid_audio_duration` (422) en `POST /v1/classes` y documenta los formatos y límites del audio y el estado `expired`. Ningún campo cambia. Los consumidores regeneran sus tipos; un cliente de v0.1 que trate los códigos desconocidos como genéricos sigue funcionando. Los resultados producidos antes conservan `schema_version` 0.1.0.
 - **0.1.0**: versión inicial del walking skeleton.
 
