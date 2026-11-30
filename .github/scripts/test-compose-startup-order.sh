@@ -13,10 +13,16 @@ fail() {
 }
 
 # backend answers /ready only after `migrate`: in development `make dev` and in production the CMD.
+# Compose keeps these image commands: the resolved backend service must have no `command`.
+stage_cmd() {
+  awk -v stage="$1" '/^FROM / { inside = ($NF == stage) } inside && /^CMD / { print }' backend/Dockerfile
+}
 grep -qE '^dev:.*\bmigrate\b' backend/Makefile \
   || fail "backend/Makefile: dev must apply the migrations (dev: migrate) before serving"
-grep -qE '^CMD .*app\.db\.migrate &&.*uvicorn' backend/Dockerfile \
-  || fail "backend/Dockerfile: the production CMD must run app.db.migrate before uvicorn"
+grep -qF 'CMD ["make", "dev"]' <<< "$(stage_cmd dev)" \
+  || fail "backend/Dockerfile: the dev CMD must run make dev"
+grep -qE 'app\.db\.migrate &&.*uvicorn' <<< "$(stage_cmd prod)" \
+  || fail "backend/Dockerfile: the prod CMD must run app.db.migrate before uvicorn"
 
 # The resolved configuration of each environment, as make up and make up-prod see it.
 # AUTH_SECRET only satisfies the interpolation of compose.production.yaml; nothing is started.
@@ -33,6 +39,8 @@ import sys
 name = sys.argv[1]
 services = json.load(sys.stdin)["services"]
 errors = []
+if services["backend"].get("command"):
+    errors.append("backend must keep the image command, which applies the migrations first")
 test = services["backend"].get("healthcheck", {}).get("test", [])
 if "/ready" not in " ".join(test):
     errors.append("backend healthcheck must query /ready")
