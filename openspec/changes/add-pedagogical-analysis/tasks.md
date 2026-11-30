@@ -1,6 +1,6 @@
 # Tasks
 
-Plan de la funcionalidad `add-pedagogical-analysis` (E4, épica #4). La evaluación preliminar y la web pueden empezar sin esperar a E3; el adaptador del worker espera la interfaz de #55 y una selección explícita basada en la evaluación. La última sección integra E4 solo después de E3.
+Plan de la funcionalidad `add-pedagogical-analysis` (E4, épica #4). La evaluación preliminar y la web pueden empezar sin esperar a E3; la interfaz `Analyzer` que entregó #55 ya está integrada en `dev`. La responsable delegada de #74 seleccionó Qwen3-8B Q4_K_M para el MVP a partir de evidencia sintética y revisión asistida por IA. La última sección integra E4 solo después de E3.
 
 ## 1. Evaluación preliminar de candidatos de análisis (inferencia) · #74
 
@@ -8,13 +8,13 @@ Plan de la funcionalidad `add-pedagogical-analysis` (E4, épica #4). La evaluaci
 
 - Existe un conjunto versionado de transcripciones exclusivamente sintéticas y una rúbrica humana que cubren resumen, las seis categorías, omisiones y afirmaciones inventadas, sin datos personales ni contenido de clases.
 - Se pueden ejecutar candidatos intercambiables sobre ese conjunto y registrar versión/revisión, configuración, estructura contractual, latencia y memoria.
-- La evidencia compara candidatos y solicita una decisión del equipo; no fija ni selecciona automáticamente modelo, hardware, idioma ni umbral pedagógico.
+- La evidencia compara candidatos y deja trazable una decisión explícita de la persona responsable; no selecciona automáticamente modelo, hardware, idioma ni umbral pedagógico.
 
 **Depende de:** —
 
-- [ ] 1.1 Definir las transcripciones sintéticas y la rúbrica de revisión humana para resumen y las seis categorías, y verificar mediante tests que no contienen datos de clase ni valores fuera del contrato.
-- [ ] 1.2 Implementar el ejecutor de evaluación de candidatos desacoplado del worker, con dobles para tests y captura de versión, configuración, validez, latencia y memoria; verificar sus pruebas unitarias sin descargar modelos.
-- [ ] 1.3 Documentar un formato de informe reproducible, ejecutar al menos una evaluación preliminar permitida y registrar sus limitaciones y la decisión requerida, verificando que no versiona textos ni audio reales.
+- [x] 1.1 Definir las transcripciones sintéticas y la rúbrica de revisión humana para resumen y las seis categorías, y verificar mediante tests que no contienen datos de clase ni valores fuera del contrato.
+- [x] 1.2 Implementar el ejecutor de evaluación de candidatos desacoplado del worker, con dobles para tests y captura de versión, configuración, validez, latencia y memoria; verificar sus pruebas unitarias sin descargar modelos.
+- [x] 1.3 Documentar un formato de informe reproducible y un perfil pedagógico versionado con huella; conservar el baseline exploratorio externo, ejecutar y registrar tres repeticiones formales por candidato con parámetros y recursos comparables, limitaciones y diagnóstico seguro de arranque, sin versionar textos ni audio reales. La responsable delegada de #74 seleccionó Qwen3-8B Q4_K_M para el MVP mediante revisión asistida por IA; la revisión docente de cada resultado sigue siendo obligatoria antes de publicarlo y queda pendiente validar los recursos del servidor del cliente.
 
 ## 2. Generación y validación del análisis en el worker (backend) · #75
 
@@ -24,11 +24,11 @@ Plan de la funcionalidad `add-pedagogical-analysis` (E4, épica #4). La evaluaci
 - Las categorías sin hallazgos permanecen vacías; no hay fallback silencioso, contenido fijo ni resultado parcial si el modelo falla o entrega una estructura inválida.
 - Los errores se integran con el procesamiento y reintentos de E3 sin publicar un resultado inválido.
 
-**Depende de:** #74 y la historia #55 de E3; la integración de errores se coordina con #58.
+**Depende de:** selección documentada de #74; #55 ya entregó la interfaz `Analyzer` y el `StagedPipeline` (PR #80, integrada en `dev`), y #58 ya entregó la política de reintentos y fallos (PR #84, integrada en `dev`).
 
 - [ ] 2.1 Tras la decisión aprobada del equipo, incorporar la dependencia y configuración local del candidato seleccionado siguiendo ADR-0003 o actualizar/crear el ADR si la elección lo exige; verificar carga sin red durante el procesamiento.
-- [ ] 2.2 Implementar el adaptador de análisis sobre la interfaz `Analyzer` de #55, fragmentando transcripciones que excedan el contexto, consolidando todos los fragmentos sin duplicados y tratando las instrucciones maliciosas de la transcripción como datos; validar su salida como `Analysis` y verificar con transcripciones sintéticas los seis valores contractuales, listas vacías, identificadores únicos, cobertura de fragmentos e inyección de instrucciones.
-- [ ] 2.3 **Depende de:** #58. Conectar el adaptador a la etapa `analyzing` sin modificar adaptadores de ASR o diarización, y cubrir con tests los fallos de modelo, salida inválida y ausencia de resultado persistido/publicable conforme a la política de #58.
+- [ ] 2.2 Implementar el adaptador de análisis sobre la interfaz `Analyzer` entregada por #55, fragmentando transcripciones que excedan el contexto, consolidando todos los fragmentos sin duplicados y tratando las instrucciones maliciosas de la transcripción como datos; validar su salida como `Analysis` y verificar con transcripciones sintéticas los seis valores contractuales, listas vacías, identificadores únicos, cobertura de fragmentos e inyección de instrucciones.
+- [ ] 2.3 Conectar el adaptador a la etapa `analyzing` sin modificar adaptadores de ASR o diarización, y cubrir con tests los fallos de modelo, salida inválida y ausencia de resultado persistido/publicable conforme a la política entregada por #58.
 - [ ] 2.4 Documentar la configuración, licencia/revisión del modelo seleccionado y la medición técnica correspondiente sin incluir datos de clases; verificar los comandos documentados en el equipo autorizado.
 
 ## 3. Presentación del repaso pedagógico (frontend) · #76
@@ -63,5 +63,5 @@ Plan de la funcionalidad `add-pedagogical-analysis` (E4, épica #4). La evaluaci
 
 ## Workflow follow-up
 
-- Historias creadas y vinculadas a la épica #4: #74 (lista), #75 (bloqueada por #74 y #55; #58 solo bloquea 2.3), #76 (lista) y #77 (bloqueada por #74, #75, #76, #55, #56, #57, #58 y #60).
+- Historias creadas y vinculadas a la épica #4: #74 (evaluación concluida y modelo seleccionado; pendiente de cierre administrativo), #75 (las dependencias #55 y #58 están satisfechas por las PR #80 y #84, respectivamente), #76 (lista) y #77 (bloqueada por #75, #76 y las dependencias de integración de E3). Sigue pendiente validar los recursos del servidor del cliente antes de configurar el modelo para un despliegue.
 - El PR de la sección 4 sincroniza las specs y archiva el cambio después de la revisión humana y del CI; no se archiva durante las historias 1 a 3.
