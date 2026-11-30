@@ -10,6 +10,11 @@ Lifecycle of a job, with a single worker:
     <stage> --retry_later--> retry_wait --claim_next (once next_attempt_at passes)--> normalizing
     <stage> --requeue_in_progress (worker start)--> queued, or failed with no attempts left
     queued | <stage> | retry_wait --expire_jobs--> expired
+    ready_for_review --approve--> published
+
+A result is a header and immutable versions (design of add-review-and-publication): `complete`
+saves version 1 of the ai, `review` adds the next ones while it is unpublished and `approve`
+publishes the current one. Corrections and publications lock the header.
 """
 
 from __future__ import annotations
@@ -19,7 +24,17 @@ from datetime import datetime
 from typing import Protocol, runtime_checkable
 from uuid import uuid4
 
-from app.contract import ClassMetadata, Job, JobError, JobErrorCode, JobStage, JobState, Result
+from app.contract import (
+    ClassMetadata,
+    Job,
+    JobError,
+    JobErrorCode,
+    JobStage,
+    JobState,
+    Publication,
+    Result,
+    ReviewChanges,
+)
 
 IN_PROGRESS_STATES = frozenset(JobState(stage.value) for stage in JobStage)
 """States of a job that a worker is processing: one per stage."""
@@ -127,7 +142,30 @@ class JobStore(Protocol):
     def get_job(self, job_id: str) -> Job | None: ...
 
     def get_result(self, class_id: str) -> Result | None:
-        """The result saved by the worker, or None while there is none."""
+        """The current version of the result with its review and publication, or None."""
+        ...
+
+    def review(
+        self,
+        class_id: str,
+        expected_version: int,
+        changes: ReviewChanges,
+        reviewed_by: str,
+        now: datetime,
+    ) -> Result:
+        """Save the next version of an unpublished result, in review, and return it.
+
+        With the header locked, raises in this order and saving nothing: ResultNotReadyError,
+        ResultAlreadyPublishedError, ResultVersionConflictError and InvalidReviewChangesError
+        (rules of the class, checked against the current version; app.jobs.review).
+        """
+        ...
+
+    def approve(self, class_id: str, expected_version: int, now: datetime) -> Publication:
+        """Publish the current version as `teacher_approved`, approve the review and move the job
+        to `published`, in one transaction. Approving the published version again returns that
+        publication unchanged. Raises ResultNotReadyError or ResultVersionConflictError.
+        """
         ...
 
     def claim_next(self, now: datetime | None = None) -> Job | None:

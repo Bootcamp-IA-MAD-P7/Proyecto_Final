@@ -5,16 +5,34 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.contract import ClassMetadata, JobError, JobErrorCode, JobStage, JobState, Result
+from app.contract import (
+    Analysis,
+    ClassMetadata,
+    JobError,
+    JobErrorCode,
+    JobStage,
+    JobState,
+    PublicationMode,
+    PublicationStatus,
+    Result,
+    ReviewChanges,
+    ReviewStatus,
+    SpeakerAssignment,
+    Transcript,
+)
 from app.jobs import (
     AudioAsset,
     Idempotency,
     IdempotencyKeyTakenError,
     InMemoryJobStore,
     InvalidJobTransitionError,
+    InvalidReviewChangesError,
     JobNotFoundError,
     JobStore,
     PostgresJobStore,
+    ResultAlreadyPublishedError,
+    ResultNotReadyError,
+    ResultVersionConflictError,
     Submission,
 )
 from tests.conftest import load_fixture
@@ -415,3 +433,238 @@ def test_a_job_waiting_for_a_retry_expires_with_its_audio(store, metadata):
     expired = store.get_job(stored.job_id)
     assert (expired.state, expired.stage, expired.error) == (JobState.EXPIRED, None, None)
     assert store.claim_next(NOW + timedelta(hours=1)) is None
+
+
+# --- Versioned review and approval (add-review-and-publication) -------------------------------
+
+AT = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+
+
+def finished(store, metadata) -> Result:
+    stored = store.create_class(metadata, "demo-teacher")
+    job = store.claim_next()
+    result = result_for(stored.class_id)
+    store.complete(job.job_id, result)
+    return result
+
+
+def analysis_changes(summary: str = "Resumen corregido") -> ReviewChanges:
+    return ReviewChanges(analysis=Analysis(general_summary=summary, items=[]))
+
+
+def transcript(*segments: tuple[int, int, str], speakers: int = 1) -> Transcript:
+    return Transcript.model_validate(
+        {
+            "speakers": [
+                {"speaker_id": f"speaker-{n:02d}", "participant_id": None}
+                for n in range(1, speakers + 1)
+            ],
+            "segments": [
+                {
+                    "segment_id": f"segment-{n:02d}",
+                    "start_ms": start,
+                    "end_ms": end,
+                    "speaker_id": speaker,
+                    "text": "Texto",
+                }
+                for n, (start, end, speaker) in enumerate(segments, start=1)
+            ],
+        }
+    )
+
+
+def test_an_unreviewed_result_is_version_1_pending(store, metadata):
+    draft = finished(store, metadata)
+
+    result = store.get_result(draft.class_id)
+
+    assert result == draft
+    assert (result.result_version, result.review.status) == (1, ReviewStatus.PENDING)
+    assert result.publication.status is PublicationStatus.UNPUBLISHED
+
+
+def test_a_correction_replaces_a_section_into_the_next_version(store, metadata):
+    draft = finished(store, metadata)
+
+    reviewed = store.review(draft.class_id, 1, analysis_changes(), "demo-teacher", AT)
+
+    assert reviewed.result_version == 2
+    assert reviewed.analysis.general_summary == "Resumen corregido"
+    assert reviewed.transcript == draft.transcript
+    assert reviewed.review.status is ReviewStatus.IN_REVIEW
+    assert reviewed.review.review_due_at == draft.review.review_due_at
+    assert reviewed.publication.status is PublicationStatus.UNPUBLISHED
+    assert store.get_result(draft.class_id) == reviewed
+
+
+def test_a_stale_correction_keeps_the_saved_version(store, metadata):
+    draft = finished(store, metadata)
+    first = store.review(draft.class_id, 1, analysis_changes("Primera"), "demo-teacher", AT)
+
+    with pytest.raises(ResultVersionConflictError):
+        store.review(draft.class_id, 1, analysis_changes("Segunda"), "other-teacher", AT)
+
+    assert store.get_result(draft.class_id) == first
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param(
+            ReviewChanges(transcript=transcript((0, 1000, "speaker-01"), speakers=3)),
+            id="more-speakers-than-participants",
+        ),
+        pytest.param(
+            ReviewChanges(
+                transcript=transcript(
+                    (2000, 3000, "speaker-01"), (0, 1000, "speaker-02"), speakers=2
+                )
+            ),
+            id="unordered-segments",
+        ),
+        pytest.param(
+            ReviewChanges(
+                transcript=transcript(
+                    (0, 2000, "speaker-01"), (1500, 3000, "speaker-02"), speakers=2
+                )
+            ),
+            id="overlapping-segments",
+        ),
+        pytest.param(
+            ReviewChanges(
+                speaker_assignments=[
+                    SpeakerAssignment(speaker_id="speaker-09", participant_id="demo-student")
+                ]
+            ),
+            id="unknown-speaker",
+        ),
+        pytest.param(
+            ReviewChanges(
+                speaker_assignments=[
+                    SpeakerAssignment(speaker_id="speaker-01", participant_id="someone-else")
+                ]
+            ),
+            id="foreign-participant",
+        ),
+        pytest.param(
+            ReviewChanges(
+                speaker_assignments=[
+                    SpeakerAssignment(speaker_id="speaker-01", participant_id="demo-student"),
+                    SpeakerAssignment(speaker_id="speaker-01", participant_id=None),
+                ]
+            ),
+            id="speaker-assigned-twice",
+        ),
+    ],
+)
+def test_invalid_changes_create_no_version(store, metadata, changes):
+    draft = finished(store, metadata)
+
+    with pytest.raises(InvalidReviewChangesError):
+        store.review(draft.class_id, 1, changes, "demo-teacher", AT)
+
+    assert store.get_result(draft.class_id) == draft
+
+
+def test_a_class_without_result_is_not_ready(store, metadata):
+    stored = store.create_class(metadata, "demo-teacher")
+
+    with pytest.raises(ResultNotReadyError):
+        store.review(stored.class_id, 1, analysis_changes(), "demo-teacher", AT)
+    with pytest.raises(ResultNotReadyError):
+        store.approve(stored.class_id, 1, AT)
+
+
+def assign(store, class_id, version, *pairs) -> Result:
+    changes = ReviewChanges(
+        speaker_assignments=[
+            SpeakerAssignment(speaker_id=speaker, participant_id=participant)
+            for speaker, participant in pairs
+        ]
+    )
+    return store.review(class_id, version, changes, "demo-teacher", AT)
+
+
+def two_voices(store, metadata) -> Result:
+    draft = finished(store, metadata)
+    changes = ReviewChanges(
+        transcript=transcript((0, 1000, "speaker-01"), (1000, 2000, "speaker-02"), speakers=2)
+    )
+    return store.review(draft.class_id, 1, changes, "demo-teacher", AT)
+
+
+def test_a_voice_is_assigned_and_the_others_do_not_change(store, metadata):
+    current = two_voices(store, metadata)
+
+    assigned = assign(store, current.class_id, 2, ("speaker-01", "demo-student"))
+
+    assert [speaker.participant_id for speaker in assigned.transcript.speakers] == [
+        "demo-student",
+        None,
+    ]
+
+
+def test_two_voices_go_to_the_same_participant(store, metadata):
+    current = two_voices(store, metadata)
+
+    assigned = assign(
+        store, current.class_id, 2, ("speaker-01", "demo-student"), ("speaker-02", "demo-student")
+    )
+
+    assert {speaker.participant_id for speaker in assigned.transcript.speakers} == {"demo-student"}
+
+
+def test_an_assignment_is_removed(store, metadata):
+    draft = finished(store, metadata)
+    assign(store, draft.class_id, 1, ("speaker-01", "demo-student"))
+
+    removed = assign(store, draft.class_id, 2, ("speaker-01", None))
+
+    assert removed.transcript.speakers[0].participant_id is None
+
+
+def test_approval_publishes_the_current_version(store, metadata):
+    draft = finished(store, metadata)
+    reviewed = store.review(draft.class_id, 1, analysis_changes(), "demo-teacher", AT)
+
+    publication = store.approve(draft.class_id, 2, AT)
+
+    assert publication.status is PublicationStatus.PUBLISHED
+    assert (publication.result_version, publication.published_at) == (2, AT)
+    assert publication.mode is PublicationMode.TEACHER_APPROVED
+    published = store.get_result(draft.class_id)
+    assert published.analysis == reviewed.analysis
+    assert published.review.status is ReviewStatus.APPROVED
+    assert published.publication == publication
+    job_id = store.get_class(draft.class_id).job_id
+    assert store.get_job(job_id).state is JobState.PUBLISHED
+
+
+def test_approval_of_a_stale_version_publishes_nothing(store, metadata):
+    draft = finished(store, metadata)
+    reviewed = store.review(draft.class_id, 1, analysis_changes(), "demo-teacher", AT)
+
+    with pytest.raises(ResultVersionConflictError):
+        store.approve(draft.class_id, 1, AT)
+
+    assert store.get_result(draft.class_id) == reviewed
+
+
+def test_repeated_approval_returns_the_same_publication(store, metadata):
+    draft = finished(store, metadata)
+    first = store.approve(draft.class_id, 1, AT)
+
+    again = store.approve(draft.class_id, 1, AT + timedelta(hours=1))
+
+    assert again == first
+
+
+def test_a_published_result_rejects_corrections(store, metadata):
+    draft = finished(store, metadata)
+    store.approve(draft.class_id, 1, AT)
+    published = store.get_result(draft.class_id)
+
+    with pytest.raises(ResultAlreadyPublishedError):
+        store.review(draft.class_id, 1, analysis_changes(), "demo-teacher", AT)
+
+    assert store.get_result(draft.class_id) == published
