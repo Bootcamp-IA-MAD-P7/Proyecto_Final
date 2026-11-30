@@ -147,16 +147,16 @@ Skills `story` y `pull-requests`. Pueden estar en curso a la vez las historias s
    ⏸ **Parada 3 — PR revisado.** Revisión conforme, CI en verde y versión prevista aprobada.
 
 5. **Archivar, solo en la sección de integración.** La IA hace `verify` del cambio completo, añade `sync` y `archive` como últimos commits y `Closes #E` si es la última funcionalidad de la épica, y espera al CI. Si falla, las correcciones entran en este mismo PR.
-6. **Merge.** 👤 La persona hace el merge a `dev`. GitHub cierra la historia (y la épica) y el CI crea el tag beta si el cambio afecta a la versión ([CONTRIBUTING §9](CONTRIBUTING.md#9-versiones-y-releases)).
+6. **Merge.** 👤 La persona hace el merge a `dev`. GitHub cierra la historia (y la épica) y el CI crea el tag beta si el cambio afecta a la versión ([CONTRIBUTING §9](CONTRIBUTING.md#9-versiones-y-releases)). Si era la sección de integración de una funcionalidad del ROADMAP, sigue la fase 4: la IA propone la release.
 
 ## 7. Fase 4 — Release
 
-Skill `release`. Cuando la persona decide publicar una versión:
+Skill `release`. Se publica una versión por cada funcionalidad del ROADMAP que se cierra en `dev`, tras una corrección urgente o cuando la persona lo pide ([CONTRIBUTING §9](CONTRIBUTING.md#cuándo-se-publica)). La IA la propone al mergearse el PR de integración de la funcionalidad o, si no estaba activa en ese momento, al empezar la siguiente historia o planificación:
 
-1. La IA propone la versión, que es la del último tag beta sin el sufijo, lista las historias incluidas y avisa si en `dev` hay funcionalidades a medias, que también llegarían a producción. Si no hay un tag beta posterior a la última versión estable, no hay versión nueva que publicar.
+1. La IA propone la versión, que es la del último tag beta sin el sufijo, lista las historias incluidas y, si las hay, las épicas o el hito del ROADMAP que completa, y avisa si en `dev` hay funcionalidades a medias, que también llegarían a producción. Si no hay un tag beta posterior a la última versión estable, no hay versión nueva que publicar.
 2. ⏸ La persona aprueba la versión.
-3. La IA abre el PR `dev` → `main` con la versión y `Refs #N` de cada historia incluida.
+3. La IA abre el PR `dev` → `main` con la versión, `Refs #N` de cada historia incluida y las épicas o el hito que completa.
 4. 👤 La persona hace el merge a `main`.
 5. El CI crea el tag `vX.Y.Z` y la GitHub Release, con notas generadas desde el último tag estable.
 
-Las correcciones urgentes siguen el mismo camino ([CONTRIBUTING §7](CONTRIBUTING.md#correcciones-urgentes)).
+Las correcciones urgentes siguen el mismo camino ([CONTRIBUTING §7](CONTRIBUTING.md#correcciones-urgentes)). Para publicar la `1.0.0` u otra versión que decida la persona, antes se mergea en `dev` un commit con el pie `Release-As` ([CONTRIBUTING §9](CONTRIBUTING.md#versión-forzada-release-as)).
