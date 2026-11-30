@@ -2,9 +2,9 @@
 
 They declare inputs, outputs and errors of the contract and answer from the JobStore. Access to
 each class is resolved on the server (spec api-access). The audio of a class is validated and kept
-in the private AudioStorage (add-class-reception). Review and approval answer the contract
-examples without saving anything, and the class list and detail answer the contract examples,
-until the backend stories of add-review-and-publication.
+in the private AudioStorage (add-class-reception). Review and approval save versions and publish
+through the JobStore (add-review-and-publication); the class list and detail answer the contract
+examples until its backend story.
 """
 
 from __future__ import annotations
@@ -48,7 +48,11 @@ from app.jobs import (
     AudioAsset,
     Idempotency,
     IdempotencyKeyTakenError,
+    InvalidReviewChangesError,
     JobStore,
+    ResultAlreadyPublishedError,
+    ResultNotReadyError,
+    ResultVersionConflictError,
     StoredClass,
     Submission,
 )
@@ -93,6 +97,18 @@ operation_router = APIRouter(tags=["operation"])
 
 ClassId = Annotated[Identifier, Path(description="Unknown or malformed ids answer 404")]
 JobId = Annotated[Identifier, Path(description="Unknown or malformed ids answer 404")]
+
+
+def get_reviewer(class_id: ClassId, principal: CurrentPrincipal, store: Store) -> Principal:
+    """A teacher who teaches the class. As a dependency, 404 and 403 come before a 422 of the body.
+
+    Who cannot see the class gets 404, like an unknown class; a participant who does not teach it,
+    such as a student, 403.
+    """
+    stored = _visible_class(store, principal, class_id)
+    if not teaches(principal, stored):
+        raise ApiError(403, ErrorCode.FORBIDDEN)
+    return principal
 
 
 def _errors(*statuses: int) -> dict[int | str, dict[str, Any]]:
@@ -309,10 +325,27 @@ def get_class_result(class_id: ClassId, principal: CurrentPrincipal, store: Stor
     responses=_errors(403, 409),
 )
 def review_class_result(
-    class_id: ClassId, request: ReviewRequest, principal: CurrentPrincipal, store: Store
+    class_id: ClassId,
+    request: ReviewRequest,
+    principal: Annotated[Principal, Depends(get_reviewer)],
+    store: Store,
 ) -> Result:
-    _reviewable_class(store, principal, class_id)
-    return Result.model_validate({**_example("result-reviewed.json"), "class_id": class_id})
+    try:
+        return store.review(
+            class_id,
+            request.expected_result_version,
+            request.changes,
+            reviewed_by=principal.subject,
+            now=datetime.now(UTC),
+        )
+    except ResultNotReadyError as error:
+        raise ApiError(409, ErrorCode.RESULT_NOT_READY) from error
+    except ResultAlreadyPublishedError as error:
+        raise ApiError(409, ErrorCode.RESULT_ALREADY_PUBLISHED) from error
+    except ResultVersionConflictError as error:
+        raise ApiError(409, ErrorCode.RESULT_VERSION_CONFLICT) from error
+    except InvalidReviewChangesError as error:
+        raise ApiError(422, ErrorCode.INVALID_REVIEW_CHANGES) from error
 
 
 @router.post(
@@ -324,11 +357,18 @@ def review_class_result(
     responses=_errors(403, 409),
 )
 def approve_class_result(
-    class_id: ClassId, request: ApproveRequest, principal: CurrentPrincipal, store: Store
+    class_id: ClassId,
+    request: ApproveRequest,
+    principal: Annotated[Principal, Depends(get_reviewer)],
+    store: Store,
 ) -> ApprovalResponse:
-    _reviewable_class(store, principal, class_id)
-    example = _example("approval-response.json")
-    return ApprovalResponse.model_validate({**example, "class_id": class_id})
+    try:
+        publication = store.approve(class_id, request.expected_result_version, datetime.now(UTC))
+    except ResultNotReadyError as error:
+        raise ApiError(409, ErrorCode.RESULT_NOT_READY) from error
+    except ResultVersionConflictError as error:
+        raise ApiError(409, ErrorCode.RESULT_VERSION_CONFLICT) from error
+    return ApprovalResponse(class_id=class_id, publication=publication)
 
 
 @operation_router.get(
@@ -371,15 +411,6 @@ def _visible_class(store: JobStore, principal: Principal, class_id: str) -> Stor
     stored = store.get_class(class_id)
     if stored is None or not can_see(principal, stored):
         raise _not_available()
-    return stored
-
-
-def _reviewable_class(store: JobStore, principal: Principal, class_id: str) -> StoredClass:
-    stored = _visible_class(store, principal, class_id)
-    if not teaches(principal, stored):
-        raise ApiError(403, ErrorCode.FORBIDDEN)
-    if store.get_result(class_id) is None:
-        raise ApiError(409, ErrorCode.RESULT_NOT_READY)
     return stored
 
 
