@@ -1,6 +1,7 @@
 import type { components } from "./api/schema";
 
 type AnalysisCategory = components["schemas"]["AnalysisCategory"];
+type ClassSummary = components["schemas"]["ClassSummary"];
 type JobStage = components["schemas"]["JobStage"];
 type Participant = components["schemas"]["Participant"];
 type PublicationMode = components["schemas"]["PublicationMode"];
@@ -61,6 +62,22 @@ export function formatDateTime(instant: string, timeZone?: string) {
 /** Name of a participant of the class, or its identifier when the API has no name for it. */
 export function formatParticipant(participant: Participant) {
   return participant.display_name ?? participant.participant_id;
+}
+
+export type ClassStatus = { label: string; tone: "success" | "warning" | "danger" | "info" };
+
+const classStates: Partial<Record<ClassSummary["job_state"], ClassStatus>> = {
+  retry_wait: { label: "En espera de reintento", tone: "warning" },
+  failed: { label: "Fallida", tone: "danger" },
+  expired: { label: "Caducada", tone: "danger" }
+};
+
+/** State of a class of the list, from its job, its review and its publication as the API returns them. */
+export function describeClassStatus(summary: Pick<ClassSummary, "job_state" | "result_version" | "review" | "publication">): ClassStatus {
+  if (summary.publication?.status === "published" || summary.job_state === "published") return { label: "Publicada", tone: "success" };
+  if (summary.review?.status === "in_review") return { label: formatReviewStatus("in_review"), tone: "info" };
+  if (summary.review) return { label: formatReviewStatus("pending"), tone: "warning" };
+  return classStates[summary.job_state] ?? { label: "En proceso", tone: "info" };
 }
 
 export function formatProcessingStage(stage: JobStage | null | undefined) {
