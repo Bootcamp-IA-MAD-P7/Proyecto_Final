@@ -83,7 +83,7 @@ En v0.1 (walking skeleton) todas las rutas responden ([tasks.md](../../openspec/
 
 v0.2 (cambio `add-class-reception`) documenta la recepción real: los formatos y límites del audio, el error nuevo `invalid_audio_duration`, el orden de los errores de la recepción y el estado `expired`. La API los aplica a partir de la historia de backend del mismo cambio.
 
-v0.3 (cambio `add-review-and-publication`) declara la lista y el detalle de clases y `result_already_published`, y documenta la revisión y la publicación. La corrección y la aprobación guardan versiones y publican desde su historia de backend (sección 2), y la lista y el detalle leen de PostgreSQL con la regla de visibilidad desde la suya (sección 4). Antes respondían los ejemplos del contrato a cualquier persona autenticada; ya ninguna ruta responde con ejemplos.
+v0.3 (cambio `add-review-and-publication`) declara la lista y el detalle de clases y `result_already_published`, y documenta la revisión y la publicación. La corrección y la aprobación guardan versiones y publican desde su historia de backend (sección 2), y la lista y el detalle leen de PostgreSQL con la regla de visibilidad desde la suya (sección 4). Antes respondían los ejemplos del contrato a cualquier persona autenticada; ya ninguna ruta responde con ejemplos. La web corrige, aprueba y lista las clases con estas rutas (secciones 5 y 6), y `make e2e` recorre de extremo a extremo, sin mocks y con los modelos, la corrección, la asignación de una voz, la aprobación y la publicación automática al vencer el plazo, con lo que ven el alumno participante y uno ajeno (sección 7).
 
 ## Historial
 
