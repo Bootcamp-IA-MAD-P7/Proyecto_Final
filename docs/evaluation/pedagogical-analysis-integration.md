@@ -86,3 +86,26 @@ versionó ni modificó ninguna configuración local.
 La validación global de OpenSpec emitió una advertencia no bloqueante y ajena a
 esta historia: un requisito largo de `add-review-and-publication` (E5). No se
 ha corregido dentro de #77.
+
+## Revalidación posterior a E5
+
+El 1 de diciembre de 2026 se repitió el E2E contra el entorno aislado tras
+integrar la navegación, revisión y confirmación de publicación de E5. La
+prueba docente navega explícitamente de «Mis clases» a «Subir una grabación»;
+la confirmación de publicación se mantiene después de aprobar el resultado.
+La evidencia de la ejecución fallida anterior por la ruta de navegación se
+conserva por separado de esta repetición correcta.
+
+| Comprobación | Resultado |
+| --- | --- |
+| E2E con modelos locales y datos sintéticos | 3 escenarios superados: clase con repaso y publicación (2,6 min), clase sin voz (13,2 s) y audio no admitido (1,7 s); total 2,9 min. |
+| Pruebas de frontend | 115 superadas; salida 0. |
+| Lint, tipos y build de frontend | Correctos; `check:api` regeneró y comprobó el cliente sin divergencias. |
+| OpenSpec | `openspec validate --all` y `openspec validate add-pedagogical-analysis --strict`: correctos. |
+| Integridad del diff | `git diff --check`: correcto. |
+
+Esta revalidación no sustituye la evaluación pedagógica ni repite inferencias
+adicionales: confirma la compatibilidad del recorrido ya validado con el flujo
+de E5. Se mantienen las advertencias conocidas del volumen de modelos externo,
+del import de `app.inference.models` y de un requisito largo de E5; ninguna
+interrumpió la ejecución.
