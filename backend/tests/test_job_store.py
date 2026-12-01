@@ -680,3 +680,91 @@ def test_publication_moves_the_job_once(store, metadata):
     # A second publication of the same result is the idempotent approval, never a new transition.
     assert store.approve(draft.class_id, 1, AT + timedelta(hours=2)) == published.publication
     assert store.get_job(job_id).state is JobState.PUBLISHED
+
+
+# --- Automatic publication at the review deadline (result-publication) ------------------------
+
+DUE = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
+"""Review deadline of the result-draft fixture."""
+
+
+def test_a_result_is_not_published_before_its_deadline(store, metadata):
+    draft = finished(store, metadata)
+
+    assert store.publish_due(DUE - timedelta(seconds=1)) == 0
+
+    current = store.get_result(draft.class_id)
+    assert current.publication.status is PublicationStatus.UNPUBLISHED
+    assert store.get_job(store.get_class(draft.class_id).job_id).state is JobState.READY_FOR_REVIEW
+
+
+@pytest.mark.parametrize("when", [DUE, DUE + timedelta(days=3)], ids=["at", "after"])
+def test_an_unreviewed_result_publishes_at_its_deadline(store, metadata, when):
+    draft = finished(store, metadata)
+
+    assert store.publish_due(when) == 1
+
+    published = store.get_result(draft.class_id)
+    assert published.result_version == 1
+    assert published.analysis == draft.analysis
+    assert published.review.status is ReviewStatus.PENDING
+    assert published.publication.status is PublicationStatus.PUBLISHED
+    assert (published.publication.result_version, published.publication.published_at) == (1, when)
+    assert published.publication.mode is PublicationMode.AUTOMATIC
+    assert store.get_job(store.get_class(draft.class_id).job_id).state is JobState.PUBLISHED
+
+
+def test_a_started_review_publishes_its_last_saved_version(store, metadata):
+    draft = finished(store, metadata)
+    store.review(draft.class_id, 1, analysis_changes("Primera"), "demo-teacher", AT)
+    reviewed = store.review(draft.class_id, 2, analysis_changes("Segunda"), "demo-teacher", AT)
+
+    assert store.publish_due(DUE) == 1
+
+    published = store.get_result(draft.class_id)
+    assert published.result_version == 3
+    assert published.analysis == reviewed.analysis
+    assert published.review.status is ReviewStatus.IN_REVIEW
+    assert published.publication.result_version == 3
+    assert published.publication.mode is PublicationMode.AUTOMATIC
+
+
+def test_a_result_is_published_automatically_only_once(store, metadata):
+    draft = finished(store, metadata)
+    store.publish_due(DUE)
+    published = store.get_result(draft.class_id)
+
+    assert store.publish_due(DUE + timedelta(hours=1)) == 0
+
+    assert store.get_result(draft.class_id) == published
+
+
+def test_an_approved_result_is_not_published_again(store, metadata):
+    draft = finished(store, metadata)
+    approval = store.approve(draft.class_id, 1, AT)
+
+    assert store.publish_due(DUE) == 0
+
+    assert store.get_result(draft.class_id).publication == approval
+
+
+def test_an_approval_after_the_automatic_publication_returns_it(store, metadata):
+    draft = finished(store, metadata)
+    store.publish_due(DUE)
+    published = store.get_result(draft.class_id)
+
+    assert store.approve(draft.class_id, 1, DUE + timedelta(minutes=1)) == published.publication
+
+
+def test_only_the_results_past_their_deadline_publish(store, metadata):
+    late = finished(store, metadata)
+    stored = store.create_class(metadata, "demo-teacher")
+    job = store.claim_next()
+    on_time = result_for(stored.class_id).model_copy(deep=True)
+    on_time.review.review_due_at = DUE + timedelta(days=1)
+    store.complete(job.job_id, on_time)
+
+    assert store.publish_due(DUE) == 1
+
+    assert store.get_result(late.class_id).publication.status is PublicationStatus.PUBLISHED
+    assert store.get_result(stored.class_id).publication.status is PublicationStatus.UNPUBLISHED

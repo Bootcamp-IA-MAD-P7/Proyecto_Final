@@ -2,9 +2,9 @@ import json
 import logging
 import os
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from app.contract import ClassMetadata, JobState, Result
+from app.contract import ClassMetadata, JobState, PublicationMode, PublicationStatus, Result
 from app.jobs import AudioAsset, InMemoryJobStore
 from app.logs import JsonFormatter
 from app.maintenance import Maintenance
@@ -159,3 +159,106 @@ def test_a_cycle_runs_before_the_first_wait():
     maintenance.run(stop, 60)
 
     assert maintenance.cycles == 1
+
+
+# --- Automatic publication (result-publication) -----------------------------------------------
+
+DUE = datetime(2026, 12, 11, 10, tzinfo=UTC)
+"""Review deadline of the result-draft fixture."""
+
+
+def finished_class(store):
+    metadata = ClassMetadata.model_validate(load_fixture("valid/class-metadata.json"))
+    stored = store.create_class(metadata, "demo-teacher")
+    job = store.claim_next()
+    store.complete(
+        job.job_id,
+        Result.model_validate(
+            {**load_fixture("valid/result-draft.json"), "class_id": stored.class_id}
+        ),
+    )
+    return stored
+
+
+class RecordingStore(InMemoryJobStore):
+    """Records the order of the maintenance calls."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.calls: list[str] = []
+
+    def expire_jobs(self, now):
+        self.calls.append("expire_jobs")
+        return super().expire_jobs(now)
+
+    def publish_due(self, now):
+        self.calls.append("publish_due")
+        return super().publish_due(now)
+
+    def audios_to_purge(self, now):
+        self.calls.append("audios_to_purge")
+        return super().audios_to_purge(now)
+
+
+def test_a_cycle_publishes_after_expiring_jobs_and_before_purging_audio(tmp_path):
+    store = RecordingStore()
+
+    Maintenance(store, DiskAudioStorage(tmp_path / "audio"), clock=lambda: DUE).run_cycle()
+
+    assert store.calls == ["expire_jobs", "publish_due", "audios_to_purge"]
+
+
+def test_a_cycle_leaves_a_result_unpublished_before_its_deadline():
+    store = InMemoryJobStore()
+    stored = finished_class(store)
+
+    Maintenance(store, clock=lambda: DUE - timedelta(minutes=1)).run_cycle()
+
+    assert store.get_result(stored.class_id).publication.status is PublicationStatus.UNPUBLISHED
+    assert store.get_job(stored.job_id).state is JobState.READY_FOR_REVIEW
+
+
+def test_a_result_due_while_stopped_is_published_once_at_startup(caplog):
+    store = InMemoryJobStore()
+    stored = finished_class(store)
+    restarted_at = DUE + timedelta(days=2)
+    stop = threading.Event()
+    stop.set()
+
+    with caplog.at_level(logging.INFO, logger="app.maintenance"):
+        Maintenance(store, clock=lambda: restarted_at).run(stop, 60)
+
+    published = store.get_result(stored.class_id)
+    assert published.publication.mode is PublicationMode.AUTOMATIC
+    assert (published.publication.result_version, published.publication.published_at) == (
+        1,
+        restarted_at,
+    )
+    assert store.get_job(stored.job_id).state is JobState.PUBLISHED
+    records = [r for r in caplog.records if r.message == "results published automatically"]
+    assert [record.count for record in records] == [1]
+
+    # A second start, later, finds it published and publishes nothing.
+    Maintenance(store, clock=lambda: restarted_at + timedelta(hours=1)).run(stop, 60)
+
+    assert store.get_result(stored.class_id) == published
+
+
+def test_publication_logs_count_without_contents_or_people(caplog):
+    store = InMemoryJobStore()
+    stored = finished_class(store)
+    draft = load_fixture("valid/result-draft.json")
+    metadata = load_fixture("valid/class-metadata.json")
+
+    with caplog.at_level(logging.INFO, logger="app.maintenance"):
+        Maintenance(store, clock=lambda: DUE).run_cycle()
+
+    logged = "\n".join(JsonFormatter("maintenance").format(record) for record in caplog.records)
+    assert "results published automatically" in logged
+    assert stored.class_id not in logged
+    assert draft["analysis"]["general_summary"] not in logged
+    for segment in draft["transcript"]["segments"]:
+        assert segment["text"] not in logged
+    for participant in metadata["participants"]:
+        assert participant["participant_id"] not in logged
+        assert participant["display_name"] not in logged

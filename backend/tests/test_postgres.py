@@ -1,7 +1,7 @@
 """Integration with PostgreSQL: migrations, locks, readiness and the API."""
 
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from threading import Thread
 from time import monotonic, sleep
 
@@ -18,6 +18,7 @@ from app.contract import (
     ClassMetadata,
     JobState,
     Publication,
+    PublicationMode,
     PublicationStatus,
     Result,
     ReviewChanges,
@@ -227,6 +228,58 @@ def test_versions_keep_the_ai_original_and_who_corrected(pg):
     ]
     assert Analysis.model_validate(rows[0].analysis) == draft.analysis
     assert rows[1].created_at == AT
+
+
+DUE = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
+"""Review deadline of the result-draft fixture."""
+
+
+def test_maintenance_skips_a_result_an_approval_holds(pg):
+    store = PostgresJobStore(pg)
+    draft = finished(store)
+
+    with pg.begin() as approval:
+        # The approval holds the header: maintenance skips it instead of waiting.
+        approval.execute(
+            select(results).where(results.c.class_id == draft.class_id).with_for_update()
+        )
+        assert store.publish_due(DUE) == 0
+    approved = store.approve(draft.class_id, 1, DUE)
+
+    # The next cycle finds it published by the teacher and publishes nothing.
+    assert store.publish_due(DUE + timedelta(minutes=1)) == 0
+    assert approved.mode is PublicationMode.TEACHER_APPROVED
+    assert store.get_result(draft.class_id).publication == approved
+
+
+def test_an_approval_waiting_on_maintenance_receives_its_publication(pg):
+    store = PostgresJobStore(pg)
+    draft = finished(store)
+    outcome: list[object] = []
+
+    def approve() -> None:
+        try:
+            outcome.append(store.approve(draft.class_id, 1, DUE + timedelta(seconds=1)))
+        except Exception as error:  # the outcome under test
+            outcome.append(error)
+
+    with pg.begin() as maintenance:
+        # Maintenance publishes first and holds the header until it commits.
+        assert store._publish_next_due(maintenance, DUE)
+        thread = Thread(target=approve)
+        thread.start()
+        _wait_for_lock_waiters(pg, 1)
+    thread.join(timeout=10)
+
+    current = store.get_result(draft.class_id)
+    assert outcome == [current.publication]
+    assert current.publication.mode is PublicationMode.AUTOMATIC
+    assert current.publication.published_at == DUE
+    with pg.connect() as connection:
+        job_states = connection.execute(
+            select(jobs.c.state).where(jobs.c.class_id == draft.class_id)
+        ).all()
+    assert job_states == [(JobState.PUBLISHED.value,)]
 
 
 # --- Migration 0004 ---------------------------------------------------------------------------

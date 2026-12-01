@@ -159,6 +159,17 @@ class InMemoryJobStore:
                 header, now, PublicationMode.TEACHER_APPROVED, ReviewStatus.APPROVED
             ).publication()
 
+    def publish_due(self, now: datetime) -> int:
+        with self._lock:
+            due = [
+                header
+                for header in self._headers.values()
+                if not header.published and header.review_due_at <= now
+            ]
+            for header in due:
+                self._publish(header, now, PublicationMode.AUTOMATIC, header.review_status)
+            return len(due)
+
     def _publish(
         self,
         header: ResultHeader,

@@ -10,11 +10,12 @@ Lifecycle of a job, with a single worker:
     <stage> --retry_later--> retry_wait --claim_next (once next_attempt_at passes)--> normalizing
     <stage> --requeue_in_progress (worker start)--> queued, or failed with no attempts left
     queued | <stage> | retry_wait --expire_jobs--> expired
-    ready_for_review --approve--> published
+    ready_for_review --approve | publish_due--> published
 
 A result is a header and immutable versions (design of add-review-and-publication): `complete`
-saves version 1 of the ai, `review` adds the next ones while it is unpublished and `approve`
-publishes the current one. Corrections and publications lock the header.
+saves version 1 of the ai, `review` adds the next ones while it is unpublished, and `approve`
+or, once its review deadline passes, `publish_due` publishes the current one. Corrections and
+publications lock the header.
 """
 
 from __future__ import annotations
@@ -165,6 +166,16 @@ class JobStore(Protocol):
         """Publish the current version as `teacher_approved`, approve the review and move the job
         to `published`, in one transaction. Approving the published version again returns that
         publication unchanged. Raises ResultNotReadyError or ResultVersionConflictError.
+        """
+        ...
+
+    def publish_due(self, now: datetime) -> int:
+        """Publish as `automatic` every unpublished result whose review deadline passed by `now`,
+        and count them. Run by maintenance.
+
+        Each result publishes its current version, keeps its review status and moves its job to
+        `published`, in its own transaction. A result whose header another transaction holds,
+        such as an approval, is skipped: the next run finds it published.
         """
         ...
 
