@@ -49,11 +49,11 @@ Plan de la funcionalidad `add-review-and-publication` (E5, épica #6). Una secci
 
 **Depende de:** 2
 
-- [ ] 3.1 Añadir a las dos `JobStore` la publicación de los resultados sin publicar con el plazo vencido (`FOR UPDATE SKIP LOCKED` en PostgreSQL), con la transición de la sección 2; verificar con un reloj controlado antes, en y después del plazo, con la revisión `pending` y con `in_review`.
-- [ ] 3.2 Publicar en el ciclo de `maintenance`, después de caducar trabajos y antes de purgar el audio, también al arrancar, con un log de recuento; verificar con tests de `maintenance` el escenario del proceso parado al vencer el plazo.
-- [ ] 3.3 Probar en PostgreSQL una aprobación y una publicación automática del mismo resultado a la vez; verificar en `make ci` que queda una sola publicación y que la aprobación la recibe.
-- [ ] 3.4 Cubrir con tests del worker que el plazo es el fin del trabajo más `REVIEW_PERIOD_HOURS` y que cambiar la variable no altera los plazos guardados; verificar que `backend/.env.example` la describe como provisional (DEC-05).
-- [ ] 3.5 Actualizar ARCHITECTURE §3 (`maintenance` publica) y §5 (publicación automática); verificar que lo construido figura como Actual.
+- [x] 3.1 Añadir a las dos `JobStore` la publicación de los resultados sin publicar con el plazo vencido (`FOR UPDATE SKIP LOCKED` en PostgreSQL), con la transición de la sección 2; verificar con un reloj controlado antes, en y después del plazo, con la revisión `pending` y con `in_review`.
+- [x] 3.2 Publicar en el ciclo de `maintenance`, después de caducar trabajos y antes de purgar el audio, también al arrancar, con un log de recuento; verificar con tests de `maintenance` el escenario del proceso parado al vencer el plazo.
+- [x] 3.3 Probar en PostgreSQL una aprobación y una publicación automática del mismo resultado a la vez; verificar en `make ci` que queda una sola publicación y que la aprobación la recibe.
+- [x] 3.4 Cubrir con tests del worker que el plazo es el fin del trabajo más `REVIEW_PERIOD_HOURS` y que cambiar la variable no altera los plazos guardados; verificar que `backend/.env.example` la describe como provisional (DEC-05).
+- [x] 3.5 Actualizar ARCHITECTURE §3 (`maintenance` publica) y §5 (publicación automática); verificar que lo construido figura como Actual.
 
 ## 4. Lista y detalle de clases (backend) · #103
 
