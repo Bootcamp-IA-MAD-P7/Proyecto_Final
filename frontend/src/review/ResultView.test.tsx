@@ -102,6 +102,7 @@ describe("teacher review of an unpublished result", () => {
     expect(await screen.findByText("Resultado · v2")).toBeVisible();
     expect(screen.queryByRole("form", { name: "Corrección del resultado" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Corregir el resultado" })).toBeEnabled();
+    expect(document.querySelector(".review-status")).toHaveFocus();
   });
 
   it("shows a rejected correction and keeps what the teacher was editing", async () => {
