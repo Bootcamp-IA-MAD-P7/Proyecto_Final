@@ -93,7 +93,7 @@ it("makes an empty analysis explicit without inventing pedagogical items", () =>
 it("uses router navigation for the signed-in brand", () => {
   render(<MemoryRouter><TopBar onSignOut={() => undefined} user={{ name: "Docente de prueba", role: "teacher" }} /></MemoryRouter>);
   const brand = screen.getByRole("link", { name: "CoTeach-AI" });
-  expect(brand).toHaveAttribute("href", "/upload");
+  expect(brand).toHaveAttribute("href", "/classes");
   brand.focus();
   expect(document.activeElement).toBe(brand);
   expect(fireEvent.click(brand)).toBe(false);

@@ -11,7 +11,7 @@ export function TopBar({ onSignOut, user }: TopBarProps) {
   const roleLabel = user.role === "teacher" ? "Profesor/a" : "Alumno/a";
 
   return <header className={styles.header}>
-    <BrandLogo to={user.role === "teacher" ? "/upload" : "/"} />
+    <BrandLogo to={user.role === "teacher" ? "/classes" : "/"} />
     <div className={styles.account}>
       <span aria-hidden="true" className={styles.avatar}>{user.name.charAt(0)}</span>
       <span><strong>{user.name}</strong><small>{roleLabel}</small></span>
