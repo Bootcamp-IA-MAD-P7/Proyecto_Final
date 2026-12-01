@@ -44,7 +44,7 @@ it("shows each teacher class with its localized state, from most recent to oldes
   renderApp(["/classes"], teacher);
   const items = await classItems();
   expect(items.map((item) => within(item).getByRole("heading").textContent)).toEqual(teacherClasses.classes.map(({ external_class_id }) => `Clase ${external_class_id}`));
-  expect(items.map((item) => within(item).getByRole("status").textContent?.slice(1))).toEqual(["En proceso", "En espera de reintento", "Pendiente de revisión", "En revisión", "Fallida", "Caducada", "Publicada", "Publicada"]);
+  expect(items.map((item) => item.querySelector("h2 + span")?.textContent?.slice(1))).toEqual(["En proceso", "En espera de reintento", "Pendiente de revisión", "En revisión", "Fallida", "Caducada", "Publicada", "Publicada"]);
 });
 
 it("tells the teacher when each unpublished result will be published", async () => {
@@ -106,7 +106,7 @@ it("shows the student her published classes and opens one only for reading", asy
   expect(await screen.findByRole("heading", { level: 1, name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
   const items = await classItems();
   expect(items).toHaveLength(2);
-  expect(items.map((item) => within(item).getByRole("status").textContent?.slice(1))).toEqual(["Publicada", "Publicada"]);
+  expect(items.map((item) => item.querySelector("h2 + span")?.textContent?.slice(1))).toEqual(["Publicada", "Publicada"]);
   expect(itemOf("demo-class-02")).toHaveTextContent(`Publicada el ${formatDateTime("2026-12-08T16:00:00Z")}.`);
   expect(itemOf("demo-class-02")).not.toHaveTextContent(/aprobada/i);
   expect(screen.queryByRole("link", { name: /ver progreso/i })).not.toBeInTheDocument();
@@ -148,6 +148,7 @@ it("sends each role to its own entry", async () => {
 it("keeps the class list of each identity apart when the session changes", async () => {
   const authorizations: string[] = [];
   server.events.on("request:start", ({ request }) => { if (new URL(request.url).pathname === "/v1/classes") authorizations.push(request.headers.get("authorization") ?? ""); });
+  try {
   const { queryClient } = renderApp(["/classes"], teacher);
   await classItems();
   expect(queryClient.getQueryData(["classes", "demo-teacher"])).toHaveLength(teacherClasses.classes.length);
@@ -157,7 +158,13 @@ it("keeps the class list of each identity apart when the session changes", async
   expect(await classItems()).toHaveLength(2);
   expect(screen.queryByText("Clase demo-class-06")).not.toBeInTheDocument();
   expect(authorizations).toEqual(["Bearer synthetic-demo-teacher", "Bearer synthetic-demo-student"]);
-  server.events.removeAllListeners();
+  } finally { server.events.removeAllListeners(); }
+});
+
+it("keeps the static state badges of the list out of live regions", async () => {
+  renderApp(["/classes"], teacher);
+  await classItems();
+  expect(screen.queryAllByRole("status")).toHaveLength(0);
 });
 
 it("reaches every class action with the keyboard", async () => {
