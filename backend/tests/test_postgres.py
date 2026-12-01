@@ -11,8 +11,9 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, event, select, text, update
 
+from app.auth.principal import Principal, Role
 from app.contract import (
     Analysis,
     ClassMetadata,
@@ -25,7 +26,7 @@ from app.contract import (
 )
 from app.db import make_engine, metadata
 from app.db.migrate import ALEMBIC_INI
-from app.db.tables import jobs, result_versions, results
+from app.db.tables import classes, jobs, result_versions, results
 from app.jobs import (
     PostgresJobStore,
     ResultAlreadyPublishedError,
@@ -232,6 +233,35 @@ def test_versions_keep_the_ai_original_and_who_corrected(pg):
 
 DUE = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
 """Review deadline of the result-draft fixture."""
+
+
+def test_the_class_list_follows_the_submission_time_in_one_query(pg):
+    store = PostgresJobStore(pg)
+    stored = [store.create_class(class_metadata(), "demo-teacher") for _ in range(3)]
+    submitted_at = [datetime(2026, 12, day, 9, tzinfo=UTC) for day in (9, 11, 10)]
+    with pg.begin() as connection:
+        for one, when in zip(stored, submitted_at, strict=True):
+            connection.execute(
+                update(classes).where(classes.c.class_id == one.class_id).values(created_at=when)
+            )
+    job = store.claim_next()
+    draft = {**load_fixture("valid/result-draft.json"), "class_id": stored[0].class_id}
+    store.complete(job.job_id, Result.model_validate(draft))
+    statements = []
+
+    def count(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(pg, "before_cursor_execute", count)
+    try:
+        summaries = store.list_classes(Principal("demo-teacher", Role.TEACHER))
+    finally:
+        event.remove(pg, "before_cursor_execute", count)
+
+    assert [s.class_id for s in summaries] == [stored[i].class_id for i in (1, 2, 0)]
+    assert [s.submitted_at for s in summaries] == sorted(submitted_at, reverse=True)
+    assert summaries[2].result_version == 1
+    assert len(statements) == 1
 
 
 def test_maintenance_skips_a_result_an_approval_holds(pg):
