@@ -7,7 +7,9 @@ type AuthState = { user: DemoUser | null; token: string | null; signIn: (user: D
 
 export const demoUsers: DemoUser[] = [
   { id: "demo-teacher", name: "Docente de prueba", role: "teacher" },
-  { id: "demo-student", name: "Estudiante de prueba", role: "student" }
+  { id: "demo-student", name: "Estudiante de prueba", role: "student" },
+  // Takes part in no class of the demo: it shows what a student outside the class sees.
+  { id: "demo-other-student", name: "Estudiante de otra clase", role: "student" }
 ];
 
 /** Token of the test issuer POST /dev/token (spec api-access), only for synthetic users. */

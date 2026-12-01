@@ -59,6 +59,13 @@ it("keeps the upload form out of the student landing page", async () => {
   expect(screen.getByRole("link", { name: "CoTeach-AI" })).toHaveAttribute("href", "/");
 });
 
+it("shows the empty learning space to a student who takes part in no class", async () => {
+  renderApp();
+  fireEvent.click(screen.getByRole("button", { name: /estudiante de otra clase/i }));
+  expect(await screen.findByRole("heading", { name: /todavía no tienes clases publicadas/i })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /abrir resultado/i })).not.toBeInTheDocument();
+});
+
 it("does not query results from the student landing page", async () => {
   let resultRequests = 0;
   server.use(http.get(`${apiUrl}/v1/classes/:classId/result`, () => {
