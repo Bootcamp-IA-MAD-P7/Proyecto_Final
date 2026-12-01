@@ -186,6 +186,37 @@ export const reviewHandlers = [
   })
 ];
 
+type ClassSummary = components["schemas"]["ClassSummary"];
+const unpublished = { status: "unpublished", result_version: null, published_at: null, mode: null } as const;
+const synthetic = (id: string, submittedAt: string) => ({ class_id: `class-demo-${id}`, job_id: `job-demo-${id}`, external_class_id: `demo-class-${id}`, submitted_at: submittedAt });
+const withoutResult = { result_version: null, review: null, publication: null } as const;
+/** Summary of a synthetic class with a result, from that result, so the list opens what it describes. */
+const summaryOf = (result: Result, submittedAt: string): ClassSummary => ({
+  ...synthetic(result.class_id.replace("class-demo-", ""), submittedAt),
+  job_state: result.publication.status === "published" ? "published" : "ready_for_review",
+  result_version: result.result_version, review: result.review, publication: result.publication
+});
+const publishedClasses = [summaryOf(teacherPublishedResult, "2026-12-09T10:00:00Z"), summaryOf(automaticPublishedResult, "2026-12-09T09:00:00Z")];
+
+// Synthetic classes of GET /v1/classes, most recent first: the teacher sees one in each
+// state and the student only the published ones (visibility rule of the API, ADR-0004).
+export const teacherClasses = { classes: [
+  { ...synthetic("08", "2026-12-10T11:00:00Z"), job_state: "transcribing", ...withoutResult },
+  { ...synthetic("07", "2026-12-10T10:00:00Z"), job_state: "retry_wait", ...withoutResult },
+  summaryOf(reviewableResult, "2026-12-10T09:30:00Z"),
+  { ...synthetic("05", "2026-12-10T09:00:00Z"), job_state: "ready_for_review", result_version: 3, review: { status: "in_review", review_due_at: "2026-12-11T09:00:00Z" }, publication: unpublished },
+  { ...synthetic("04", "2026-12-09T12:00:00Z"), job_state: "failed", ...withoutResult },
+  ...publishedClasses,
+  { ...synthetic("03", "2026-12-01T09:00:00Z"), job_state: "expired", ...withoutResult }
+] } satisfies components["schemas"]["ClassList"];
+export const studentClasses = { classes: publishedClasses } satisfies components["schemas"]["ClassList"];
+export const emptyClassList = { classes: [] } satisfies components["schemas"]["ClassList"];
+const classLists: Record<string, components["schemas"]["ClassList"]> = {
+  "Bearer synthetic-demo-teacher": teacherClasses,
+  "Bearer synthetic-demo-student": studentClasses,
+  "Bearer synthetic-coteach-service": teacherClasses
+};
+
 let polls = 0;
 const classSubmitters = new Set(["Bearer synthetic-demo-teacher", "Bearer synthetic-coteach-service"]);
 
@@ -229,6 +260,11 @@ export const handlers = [
   http.get(`${apiUrl}/v1/jobs/:jobId`, () => {
     polls += 1;
     return HttpResponse.json({ ...accepted, state: polls < 2 ? "analyzing" : "ready_for_review", stage: polls < 2 ? "analyzing" : null, attempt: 1, error: null });
+  }),
+  http.get(`${apiUrl}/v1/classes`, ({ request }) => {
+    const list = classLists[request.headers.get("authorization") ?? ""];
+    if (!list) return HttpResponse.json({ error: { code: "unauthenticated", message: "Authentication required.", retryable: false }, request_id: "request-demo-classes" }, { status: 401 });
+    return HttpResponse.json(list);
   }),
   ...reviewHandlers
 ];

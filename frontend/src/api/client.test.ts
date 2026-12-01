@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automaticClassId, expiredJobHandler, receptionRejections, reviewClassId } from "../mocks/handlers";
+import { automaticClassId, expiredJobHandler, receptionRejections, reviewClassId, studentClasses, teacherClasses } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { createApiClient } from "./client";
 
@@ -87,5 +87,27 @@ describe("API client", () => {
     expect((await student.PATCH("/v1/classes/{class_id}/review", { params: { path: { class_id: automaticClassId } }, body: { expected_result_version: 1, changes: {} } })).response.status).toBe(403);
     const published = await student.GET("/v1/classes/{class_id}/result", { params: { path: { class_id: automaticClassId } } });
     expect(published.data?.publication).toMatchObject({ status: "published", mode: "automatic" });
+  });
+
+  it("lists a synthetic class in each state for the teacher", async () => {
+    const { data, error } = await createApiClient("synthetic-demo-teacher").GET("/v1/classes");
+    expect(error).toBeUndefined();
+    expect(data).toEqual(teacherClasses);
+    const states = data?.classes.map(({ job_state, review, publication }) => publication?.status === "published" ? `published:${publication.mode}` : review ? review.status : job_state);
+    expect(states).toEqual(["transcribing", "retry_wait", "pending", "in_review", "failed", "published:teacher_approved", "published:automatic", "expired"]);
+  });
+
+  it("lists only the published classes for the student", async () => {
+    const { data, error } = await createApiClient("synthetic-demo-student").GET("/v1/classes");
+    expect(error).toBeUndefined();
+    expect(data).toEqual(studentClasses);
+    expect(data?.classes.every(({ publication }) => publication?.status === "published")).toBe(true);
+  });
+
+  it("rejects the class list without a credential", async () => {
+    const { data, error, response } = await createApiClient().GET("/v1/classes");
+    expect(data).toBeUndefined();
+    expect(response.status).toBe(401);
+    expect(error).toMatchObject({ error: { code: "unauthenticated" } });
   });
 });
