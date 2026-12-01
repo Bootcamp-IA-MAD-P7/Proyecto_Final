@@ -1,4 +1,7 @@
-"""Tables of classes, participants, jobs, results and audio. Migrations: backend/migrations."""
+"""Tables of classes, participants, jobs, results with their versions, and audio.
+
+Migrations: backend/migrations.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +13,8 @@ from sqlalchemy import (
     DateTime,
     Double,
     ForeignKey,
+    ForeignKeyConstraint,
+    Index,
     Integer,
     MetaData,
     String,
@@ -17,6 +22,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -76,13 +82,57 @@ jobs = Table(
     CheckConstraint("attempt >= 0", name="jobs_attempt_non_negative"),
 )
 
+result_versions = Table(
+    "result_versions",
+    metadata,
+    # Immutable content of each version (add-review-and-publication): version 1 is the ai's.
+    Column("class_id", ID, ForeignKey("classes.class_id", ondelete="CASCADE"), primary_key=True),
+    Column("result_version", Integer, primary_key=True),
+    Column("transcript", JSONB, nullable=False),
+    Column("analysis", JSONB, nullable=False),
+    Column("origin", String(16), nullable=False),
+    # Subject of the teacher's token; NULL for the ai.
+    Column("created_by", ID),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("result_version > 0", name="result_versions_version_positive"),
+    CheckConstraint(
+        "(origin = 'ai' AND created_by IS NULL) OR (origin = 'teacher' AND created_by IS NOT NULL)",
+        name="result_versions_origin",
+    ),
+)
+
 results = Table(
     "results",
     metadata,
+    # Header of the result of a class: the row that corrections and publications lock.
     Column("class_id", ID, ForeignKey("classes.class_id", ondelete="CASCADE"), primary_key=True),
+    # Current version, whose content is in result_versions.
     Column("result_version", Integer, nullable=False),
-    Column("body", JSONB, nullable=False),
+    Column("schema_version", String(16), nullable=False),
+    Column("review_status", String(16), nullable=False),
+    Column("review_due_at", DateTime(timezone=True), nullable=False),
+    # A published result is closed: its published version is always the current one.
+    Column("published_version", Integer),
+    Column("published_at", DateTime(timezone=True)),
+    Column("publication_mode", String(32)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    ForeignKeyConstraint(
+        ["class_id", "result_version"],
+        ["result_versions.class_id", "result_versions.result_version"],
+        name="results_current_version",
+    ),
+    CheckConstraint(
+        "(published_version IS NULL AND published_at IS NULL AND publication_mode IS NULL)"
+        " OR (published_version = result_version AND published_at IS NOT NULL"
+        " AND publication_mode IS NOT NULL)",
+        name="results_publication",
+    ),
+    # Maintenance looks for the unpublished results by their deadline.
+    Index(
+        "results_unpublished_due",
+        "review_due_at",
+        postgresql_where=text("published_version IS NULL"),
+    ),
 )
 
 audio_assets = Table(

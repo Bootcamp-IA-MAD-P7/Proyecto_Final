@@ -21,7 +21,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-CONTRACT_VERSION = "0.2.0"
+CONTRACT_VERSION = "0.3.0"
 """Version of the API contract. Also the `schema_version` of the results it produces."""
 
 Identifier = Annotated[
@@ -318,3 +318,41 @@ class ApproveRequest(ContractModel):
 class ApprovalResponse(ContractModel):
     class_id: Identifier
     publication: Publication
+
+
+# --- Classes ----------------------------------------------------------------------------------
+
+
+class ClassSummary(ContractModel):
+    """A class visible to the caller, with the state of its job and, if any, of its result."""
+
+    class_id: Identifier
+    job_id: Identifier
+    external_class_id: Identifier
+    submitted_at: AwareDatetime
+    job_state: JobState
+    result_version: PositiveInt | None = Field(description="Current version; null without result")
+    review: Review | None = Field(description="Null without result")
+    publication: Publication | None = Field(description="Null without result")
+
+    @model_validator(mode="after")
+    def check_result(self) -> Self:
+        details = (self.result_version, self.review, self.publication)
+        if any(value is None for value in details) and any(value is not None for value in details):
+            raise PydanticCustomError(
+                "invalid_result_state",
+                "result_version, review and publication are all set or all null",
+            )
+        return self
+
+
+class ClassList(ContractModel):
+    """Response of GET /v1/classes: the visible classes, most recent first."""
+
+    classes: list[ClassSummary]
+
+
+class ClassDetail(ClassSummary):
+    """Response of GET /v1/classes/{class_id}: the summary plus the participants of the class."""
+
+    participants: Annotated[list[Participant], Field(min_length=1)]

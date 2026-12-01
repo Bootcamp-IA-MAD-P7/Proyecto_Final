@@ -3,7 +3,7 @@
   "info": {
     "title": "CoTeach AI API",
     "description": "Contract between the CoTeach AI service and its consumers (the web and CoTeach).\nRules that this document does not tell, such as authentication, visibility and compatibility,\nare in docs/CONTRACTS/coteach-ai-api.md.\n",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "paths": {
     "/health": {
@@ -165,6 +165,188 @@
           },
           "415": {
             "description": "Audio format not supported (`unsupported_audio`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (`internal_error`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transient unavailability (`service_unavailable`, retryable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Classes visible to the caller, most recent first",
+        "description": "Who submitted a class and the teacher who teaches it see it in any state; student participants only once its result is published. Not paginated.",
+        "operationId": "listClasses",
+        "security": [
+          {
+            "bearerToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid credential (`unauthenticated`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operation not allowed on a class the caller can see (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown resource or one the caller cannot see (`resource_not_available`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (`internal_error`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transient unavailability (`service_unavailable`, retryable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/classes/{class_id}": {
+      "get": {
+        "summary": "A class visible to the caller, with its participants",
+        "description": "Classes the caller cannot see answer 404, like unknown ones.",
+        "operationId": "getClass",
+        "security": [
+          {
+            "bearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "class_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "description": "Unknown or malformed ids answer 404",
+              "title": "Class Id"
+            },
+            "description": "Unknown or malformed ids answer 404"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid credential (`unauthenticated`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operation not allowed on a class the caller can see (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown resource or one the caller cannot see (`resource_not_available`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -418,7 +600,7 @@
     "/v1/classes/{class_id}/review": {
       "patch": {
         "summary": "Correct the result and create a new version",
-        "description": "Each section sent replaces that whole section; absent ones are kept. 409 `result_version_conflict` when expected_result_version is stale; 422 `invalid_review_changes` for an invalid change or reference.",
+        "description": "Each section sent replaces that whole section; absent ones are kept. 409 `result_already_published` when the result is published, which closes it to corrections; 409 `result_version_conflict` when expected_result_version is stale; 422 `invalid_review_changes` for an invalid change or reference.",
         "operationId": "reviewClassResult",
         "security": [
           {
@@ -810,6 +992,115 @@
         "title": "ClassAccepted",
         "description": "Response 202 of POST /v1/classes."
       },
+      "ClassDetail": {
+        "properties": {
+          "class_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Class Id"
+          },
+          "job_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Job Id"
+          },
+          "external_class_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "External Class Id"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "job_state": {
+            "$ref": "#/components/schemas/JobState"
+          },
+          "result_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Version",
+            "description": "Current version; null without result"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without result"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Publication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without result"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/Participant"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Participants"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "class_id",
+          "job_id",
+          "external_class_id",
+          "submitted_at",
+          "job_state",
+          "result_version",
+          "review",
+          "publication",
+          "participants"
+        ],
+        "title": "ClassDetail",
+        "description": "Response of GET /v1/classes/{class_id}: the summary plus the participants of the class."
+      },
+      "ClassList": {
+        "properties": {
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/ClassSummary"
+            },
+            "type": "array",
+            "title": "Classes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "classes"
+        ],
+        "title": "ClassList",
+        "description": "Response of GET /v1/classes: the visible classes, most recent first."
+      },
       "ClassMetadata": {
         "properties": {
           "external_class_id": {
@@ -851,6 +1142,88 @@
         "title": "ClassMetadata",
         "description": "Metadata sent with the audio of a class (`metadata` part of POST /v1/classes)."
       },
+      "ClassSummary": {
+        "properties": {
+          "class_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Class Id"
+          },
+          "job_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Job Id"
+          },
+          "external_class_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "External Class Id"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "job_state": {
+            "$ref": "#/components/schemas/JobState"
+          },
+          "result_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Version",
+            "description": "Current version; null without result"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without result"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Publication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without result"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "class_id",
+          "job_id",
+          "external_class_id",
+          "submitted_at",
+          "job_state",
+          "result_version",
+          "review",
+          "publication"
+        ],
+        "title": "ClassSummary",
+        "description": "A class visible to the caller, with the state of its job and, if any, of its result."
+      },
       "DependencyStatus": {
         "type": "string",
         "enum": [
@@ -872,6 +1245,7 @@
           "idempotency_conflict",
           "result_not_ready",
           "result_version_conflict",
+          "result_already_published",
           "audio_too_large",
           "unsupported_audio",
           "invalid_audio_duration",

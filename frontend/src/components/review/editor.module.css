@@ -1,0 +1,13 @@
+@import "../../styles/tokens.css";
+
+.panel { display: grid; gap: var(--ct-space-4); min-width: 0; }
+.field { display: grid; flex: 1 1 14rem; gap: var(--ct-space-1); min-width: 0; }
+.field label, .items legend { color: var(--ct-color-ink); font-weight: 700; }
+.field textarea, .field select { background: var(--ct-color-card); border: 1px solid var(--ct-color-text-muted); border-radius: var(--ct-radius-control); color: var(--ct-color-ink); min-height: 2.75rem; padding: var(--ct-space-2) var(--ct-space-3); width: 100%; }
+.field textarea { resize: vertical; }
+.items { border: 0; display: grid; gap: var(--ct-space-3); margin: 0; min-width: 0; padding: 0; }
+.items ol { display: grid; gap: var(--ct-space-3); list-style: none; margin: 0; padding: 0; }
+.item { border: 1px solid var(--ct-color-border); border-inline-start: .25rem solid var(--ct-color-teal); border-radius: var(--ct-radius-control); display: grid; gap: var(--ct-space-2); min-width: 0; padding: var(--ct-space-3); }
+.row { align-items: end; display: flex; flex-wrap: wrap; gap: var(--ct-space-2) var(--ct-space-3); }
+.empty { color: var(--ct-color-text-muted); margin: 0; }
+.items > button { justify-self: start; }

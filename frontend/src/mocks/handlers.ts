@@ -37,6 +37,186 @@ export const diarizedResult = {
   analysis: { general_summary: "", items: [] }
 } as const satisfies components["schemas"]["Result"];
 export const noVoiceResult = { ...diarizedResult, transcript: { speakers: [], segments: [] }, analysis: { general_summary: "", items: [] } } as const satisfies components["schemas"]["Result"];
+
+type Result = components["schemas"]["Result"];
+type ErrorCode = components["schemas"]["ErrorCode"];
+
+// Participants of the synthetic class: one without a name, to show its identifier instead.
+export const classParticipants = [
+  { participant_id: "demo-teacher", role: "teacher", display_name: "Docente de prueba" },
+  { participant_id: "demo-student", role: "student", display_name: "Estudiante de prueba" },
+  { participant_id: "demo-student-02", role: "student", display_name: null }
+] as const satisfies components["schemas"]["Participant"][];
+
+export const reviewClassId = "class-demo-01";
+export const approvedClassId = "class-demo-approved";
+export const automaticClassId = "class-demo-automatic";
+
+const reviewableResult = {
+  ...allCategoriesResult,
+  schema_version: "0.3.0",
+  transcript: {
+    speakers: [{ speaker_id: "speaker-01", participant_id: null }, { speaker_id: "speaker-02", participant_id: null }],
+    segments: [
+      { segment_id: "segment-01", start_ms: 0, end_ms: 2000, speaker_id: "speaker-01", text: "Hoy practicamos saludos." },
+      { segment_id: "segment-02", start_ms: 2000, end_ms: 4000, speaker_id: "speaker-02", text: "Buenos días a todos." }
+    ]
+  }
+} as const satisfies Result;
+
+export const teacherPublishedResult = {
+  ...reviewableResult, class_id: approvedClassId, result_version: 2,
+  transcript: { ...reviewableResult.transcript, speakers: [{ speaker_id: "speaker-01", participant_id: "demo-teacher" }, { speaker_id: "speaker-02", participant_id: "demo-student-02" }] },
+  review: { status: "approved", review_due_at: "2026-12-11T10:00:00Z" },
+  publication: { status: "published", result_version: 2, published_at: "2026-12-10T12:00:00Z", mode: "teacher_approved" }
+} as const satisfies Result;
+
+export const automaticPublishedResult = {
+  ...reviewableResult, class_id: automaticClassId,
+  review: { status: "pending", review_due_at: "2026-12-11T10:00:00Z" },
+  publication: { status: "published", result_version: 1, published_at: "2026-12-11T10:00:00Z", mode: "automatic" }
+} as const satisfies Result;
+
+/**
+ * Results of the synthetic classes, with versions: the correction and the approval change them as
+ * the API would (contract 0.3.0), so the tests can see versions, conflicts and publications.
+ */
+const reviewResults = new Map<string, Result>();
+
+export function resetReviewMocks() {
+  reviewResults.clear();
+  for (const result of [reviewableResult, teacherPublishedResult, automaticPublishedResult]) reviewResults.set(result.class_id, structuredClone(result) as Result);
+}
+resetReviewMocks();
+
+/** The current version of a synthetic result, as another session or the deadline left it. */
+export const reviewMocks = {
+  get: (classId: string) => reviewResults.get(classId),
+  /** Another correction saved elsewhere: the version read by the page is no longer current. */
+  correctElsewhere(classId: string) {
+    const result = reviewResults.get(classId)!;
+    reviewResults.set(classId, { ...result, result_version: result.result_version + 1, review: { ...result.review, status: "in_review" } });
+  },
+  /** The review deadline passed: the current version is published with the automatic mode. */
+  publishAutomatically(classId: string) {
+    const result = reviewResults.get(classId)!;
+    reviewResults.set(classId, { ...result, publication: { status: "published", result_version: result.result_version, published_at: result.review.review_due_at, mode: "automatic" } });
+  }
+};
+
+const fail = (status: 403 | 404 | 409 | 422, code: ErrorCode, message: string) =>
+  HttpResponse.json({ error: { code, message, retryable: false }, request_id: `request-demo-${code}` }, { status });
+
+const teacherToken = "Bearer synthetic-demo-teacher";
+const notAvailable = () => fail(404, "resource_not_available", "El recurso no está disponible");
+
+/** The result a caller can see: the teacher any of them, the student only when published (spec api-access). */
+function visibleResult(request: Request, classId: string) {
+  const result = reviewResults.get(classId);
+  if (!result) return undefined;
+  if (request.headers.get("authorization") === teacherToken || result.publication.status === "published") return result;
+  return undefined;
+}
+
+/** Class rules of the correction (contract, «Reglas de la clase»), checked on the resulting transcript. */
+function reviewRuleError(result: Result, changes: components["schemas"]["ReviewChanges"]) {
+  const transcript = changes.transcript ?? result.transcript;
+  const speakers = new Set(transcript.speakers.map((speaker) => speaker.speaker_id));
+  const participants = new Set<string>(classParticipants.map((participant) => participant.participant_id));
+  const assigned = (changes.speaker_assignments ?? []).map((assignment) => assignment.speaker_id);
+  if (new Set(assigned).size !== assigned.length) return "Una voz se asigna dos veces";
+  for (const assignment of changes.speaker_assignments ?? []) {
+    if (!speakers.has(assignment.speaker_id)) return "La voz asignada no existe en la transcripción";
+    if (assignment.participant_id && !participants.has(assignment.participant_id)) return "El participante asignado no es de la clase";
+  }
+  return null;
+}
+
+function applyChanges(result: Result, changes: components["schemas"]["ReviewChanges"]): Result {
+  const transcript = changes.transcript ?? result.transcript;
+  const assignments = new Map((changes.speaker_assignments ?? []).map((assignment) => [assignment.speaker_id, assignment.participant_id]));
+  return {
+    ...result,
+    result_version: result.result_version + 1,
+    transcript: { ...transcript, speakers: transcript.speakers.map((speaker) => assignments.has(speaker.speaker_id) ? { ...speaker, participant_id: assignments.get(speaker.speaker_id) ?? null } : speaker) },
+    analysis: changes.analysis ?? result.analysis,
+    review: { ...result.review, status: "in_review" }
+  };
+}
+
+export const reviewHandlers = [
+  http.get(`${apiUrl}/v1/classes/:classId/result`, ({ params, request }) => {
+    const result = visibleResult(request, String(params.classId));
+    return result ? HttpResponse.json(result) : notAvailable();
+  }),
+  http.get(`${apiUrl}/v1/classes/:classId`, ({ params, request }) => {
+    const result = visibleResult(request, String(params.classId));
+    if (!result) return notAvailable();
+    return HttpResponse.json({
+      class_id: result.class_id, job_id: `job-${result.class_id}`, external_class_id: "demo-class-01", submitted_at: "2026-12-10T09:00:00Z",
+      job_state: result.publication.status === "published" ? "published" : "ready_for_review",
+      result_version: result.result_version, review: result.review, publication: result.publication, participants: [...classParticipants]
+    } satisfies components["schemas"]["ClassDetail"]);
+  }),
+  http.patch(`${apiUrl}/v1/classes/:classId/review`, async ({ params, request }) => {
+    const result = visibleResult(request, String(params.classId));
+    if (!result) return notAvailable();
+    if (request.headers.get("authorization") !== teacherToken) return fail(403, "forbidden", "No tienes permiso para esta operación");
+    const { expected_result_version, changes } = await request.json() as components["schemas"]["ReviewRequest"];
+    if (changes.analysis?.items.some((item) => !item.content)) return fail(422, "invalid_request", "La petición no es válida");
+    if (result.publication.status === "published") return fail(409, "result_already_published", "El resultado ya está publicado y no se puede corregir");
+    if (expected_result_version !== result.result_version) return fail(409, "result_version_conflict", "La versión del resultado ha cambiado");
+    const rule = reviewRuleError(result, changes);
+    if (rule) return fail(422, "invalid_review_changes", rule);
+    const corrected = applyChanges(result, changes);
+    reviewResults.set(result.class_id, corrected);
+    return HttpResponse.json(corrected);
+  }),
+  http.post(`${apiUrl}/v1/classes/:classId/approve`, async ({ params, request }) => {
+    const result = visibleResult(request, String(params.classId));
+    if (!result) return notAvailable();
+    if (request.headers.get("authorization") !== teacherToken) return fail(403, "forbidden", "No tienes permiso para esta operación");
+    const { expected_result_version } = await request.json() as components["schemas"]["ApproveRequest"];
+    // Approving the published version again returns that same publication (idempotent).
+    if (result.publication.status === "published" && result.publication.result_version === expected_result_version) return HttpResponse.json({ class_id: result.class_id, publication: result.publication });
+    if (expected_result_version !== result.result_version) return fail(409, "result_version_conflict", "La versión del resultado ha cambiado");
+    const publication = { status: "published", result_version: result.result_version, published_at: "2026-12-10T12:00:00Z", mode: "teacher_approved" } as const;
+    reviewResults.set(result.class_id, { ...result, publication, review: { ...result.review, status: "approved" } });
+    return HttpResponse.json({ class_id: result.class_id, publication } satisfies components["schemas"]["ApprovalResponse"]);
+  })
+];
+
+type ClassSummary = components["schemas"]["ClassSummary"];
+const unpublished = { status: "unpublished", result_version: null, published_at: null, mode: null } as const;
+const synthetic = (id: string, submittedAt: string) => ({ class_id: `class-demo-${id}`, job_id: `job-demo-${id}`, external_class_id: `demo-class-${id}`, submitted_at: submittedAt });
+const withoutResult = { result_version: null, review: null, publication: null } as const;
+/** Summary of a synthetic class with a result, from that result, so the list opens what it describes. */
+const summaryOf = (result: Result, submittedAt: string): ClassSummary => ({
+  ...synthetic(result.class_id.replace("class-demo-", ""), submittedAt),
+  job_state: result.publication.status === "published" ? "published" : "ready_for_review",
+  result_version: result.result_version, review: result.review, publication: result.publication
+});
+const publishedClasses = [summaryOf(teacherPublishedResult, "2026-12-09T10:00:00Z"), summaryOf(automaticPublishedResult, "2026-12-09T09:00:00Z")];
+
+// Synthetic classes of GET /v1/classes, most recent first: the teacher sees one in each
+// state and the student only the published ones (visibility rule of the API, ADR-0004).
+export const teacherClasses = { classes: [
+  { ...synthetic("08", "2026-12-10T11:00:00Z"), job_state: "transcribing", ...withoutResult },
+  { ...synthetic("07", "2026-12-10T10:00:00Z"), job_state: "retry_wait", ...withoutResult },
+  summaryOf(reviewableResult, "2026-12-10T09:30:00Z"),
+  { ...synthetic("05", "2026-12-10T09:00:00Z"), job_state: "ready_for_review", result_version: 3, review: { status: "in_review", review_due_at: "2026-12-11T09:00:00Z" }, publication: unpublished },
+  { ...synthetic("04", "2026-12-09T12:00:00Z"), job_state: "failed", ...withoutResult },
+  ...publishedClasses,
+  { ...synthetic("03", "2026-12-01T09:00:00Z"), job_state: "expired", ...withoutResult }
+] } satisfies components["schemas"]["ClassList"];
+export const studentClasses = { classes: publishedClasses } satisfies components["schemas"]["ClassList"];
+export const emptyClassList = { classes: [] } satisfies components["schemas"]["ClassList"];
+const classLists: Record<string, components["schemas"]["ClassList"]> = {
+  "Bearer synthetic-demo-teacher": teacherClasses,
+  "Bearer synthetic-demo-student": studentClasses,
+  "Bearer synthetic-coteach-service": teacherClasses
+};
+
 let polls = 0;
 const classSubmitters = new Set(["Bearer synthetic-demo-teacher", "Bearer synthetic-coteach-service"]);
 
@@ -81,6 +261,10 @@ export const handlers = [
     polls += 1;
     return HttpResponse.json({ ...accepted, state: polls < 2 ? "analyzing" : "ready_for_review", stage: polls < 2 ? "analyzing" : null, attempt: 1, error: null });
   }),
-  http.get(`${apiUrl}/v1/classes/:classId/result`, () => HttpResponse.json(allCategoriesResult)),
-  http.post(`${apiUrl}/v1/classes/:classId/approve`, () => HttpResponse.json({ class_id: "class-demo-01", publication: { status: "published", result_version: 1, published_at: "2026-12-10T12:00:00Z", mode: "teacher_approved" } }))
+  http.get(`${apiUrl}/v1/classes`, ({ request }) => {
+    const list = classLists[request.headers.get("authorization") ?? ""];
+    if (!list) return HttpResponse.json({ error: { code: "unauthenticated", message: "Authentication required.", retryable: false }, request_id: "request-demo-classes" }, { status: 401 });
+    return HttpResponse.json(list);
+  }),
+  ...reviewHandlers
 ];

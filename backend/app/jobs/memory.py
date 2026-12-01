@@ -8,7 +8,33 @@ from datetime import UTC, datetime
 from itertools import count
 from threading import Lock
 
-from app.contract import ClassMetadata, Job, JobError, JobStage, JobState, Result
+from app.auth.principal import Principal
+from app.contract import (
+    ClassDetail,
+    ClassMetadata,
+    ClassSummary,
+    Job,
+    JobError,
+    JobStage,
+    JobState,
+    Publication,
+    PublicationMode,
+    Result,
+    ReviewChanges,
+    ReviewStatus,
+)
+from app.jobs.classes import lists_class, summarize
+from app.jobs.review import (
+    ORIGIN_AI,
+    ORIGIN_TEACHER,
+    ResultHeader,
+    ResultVersion,
+    apply_changes,
+    check_approvable,
+    check_reviewable,
+    compose,
+    header_of,
+)
 from app.jobs.store import (
     EXHAUSTED_ERROR,
     IN_PROGRESS_STATES,
@@ -39,7 +65,8 @@ class InMemoryJobStore:
         self._claimed_arrival: dict[str, int] = {}
         """Place in the queue of each claimed job, which a retry keeps."""
         self._next_attempt_at: dict[str, datetime] = {}
-        self._results: dict[str, Result] = {}
+        self._headers: dict[str, ResultHeader] = {}
+        self._versions: dict[str, dict[int, ResultVersion]] = {}
         self._audio: dict[str, AudioAsset] = {}
         self._submissions: dict[tuple[str, str], Submission] = {}
 
@@ -58,6 +85,7 @@ class InMemoryJobStore:
                 job_id=self._new_id("job"),
                 metadata=metadata,
                 submitted_by=submitted_by,
+                submitted_at=datetime.now(UTC),
             )
             self._classes[stored.class_id] = stored
             self._jobs[stored.job_id] = Job(
@@ -89,13 +117,122 @@ class InMemoryJobStore:
         with self._lock:
             return self._classes.get(class_id)
 
+    def list_classes(self, principal: Principal) -> list[ClassSummary]:
+        with self._lock:
+            # Newest submissions first. A tie on submitted_at is unlikely and its order unspecified.
+            newest_first = sorted(
+                reversed(self._classes.values()),
+                key=lambda stored: stored.submitted_at,
+                reverse=True,
+            )
+            return [
+                self._summary(stored)
+                for stored in newest_first
+                if lists_class(principal, stored, self._published(stored.class_id))
+            ]
+
+    def get_class_detail(self, class_id: str, principal: Principal) -> ClassDetail | None:
+        with self._lock:
+            stored = self._classes.get(class_id)
+            if stored is None or not lists_class(principal, stored, self._published(class_id)):
+                return None
+            return ClassDetail(
+                **self._summary(stored).model_dump(), participants=stored.metadata.participants
+            )
+
+    def _published(self, class_id: str) -> bool:
+        header = self._headers.get(class_id)
+        return header is not None and header.published
+
+    def _summary(self, stored: StoredClass) -> ClassSummary:
+        return summarize(
+            class_id=stored.class_id,
+            job_id=stored.job_id,
+            external_class_id=stored.metadata.external_class_id,
+            submitted_at=stored.submitted_at,
+            job_state=self._jobs[stored.job_id].state,
+            header=self._headers.get(stored.class_id),
+        )
+
     def get_job(self, job_id: str) -> Job | None:
         with self._lock:
             return self._jobs.get(job_id)
 
     def get_result(self, class_id: str) -> Result | None:
         with self._lock:
-            return self._results.get(class_id)
+            header = self._headers.get(class_id)
+            if header is None:
+                return None
+            return compose(header, self._versions[class_id][header.result_version])
+
+    def review(
+        self,
+        class_id: str,
+        expected_version: int,
+        changes: ReviewChanges,
+        reviewed_by: str,
+        now: datetime,
+    ) -> Result:
+        with self._lock:
+            header = check_reviewable(self._headers.get(class_id), expected_version)
+            current = self._versions[class_id][header.result_version]
+            transcript, analysis = apply_changes(current, changes, self._classes[class_id].metadata)
+            version = ResultVersion(
+                result_version=header.result_version + 1,
+                transcript=transcript,
+                analysis=analysis,
+                origin=ORIGIN_TEACHER,
+                created_by=reviewed_by,
+                created_at=now,
+            )
+            self._versions[class_id][version.result_version] = version
+            header = replace(
+                header, result_version=version.result_version, review_status=ReviewStatus.IN_REVIEW
+            )
+            self._headers[class_id] = header
+            return compose(header, version)
+
+    def approve(self, class_id: str, expected_version: int, now: datetime) -> Publication:
+        with self._lock:
+            header = self._headers.get(class_id)
+            if check_approvable(header, expected_version):
+                return header.publication()
+            return self._publish(
+                header, now, PublicationMode.TEACHER_APPROVED, ReviewStatus.APPROVED
+            ).publication()
+
+    def publish_due(self, now: datetime) -> int:
+        with self._lock:
+            due = [
+                header
+                for header in self._headers.values()
+                if not header.published and header.review_due_at <= now
+            ]
+            for header in due:
+                self._publish(header, now, PublicationMode.AUTOMATIC, header.review_status)
+            return len(due)
+
+    def _publish(
+        self,
+        header: ResultHeader,
+        now: datetime,
+        mode: PublicationMode,
+        review_status: ReviewStatus,
+    ) -> ResultHeader:
+        """The publication transition shared by the approval and maintenance (design)."""
+        header = replace(
+            header,
+            review_status=review_status,
+            published_version=header.result_version,
+            published_at=now,
+            publication_mode=mode,
+        )
+        job = self._jobs[self._classes[header.class_id].job_id]
+        if job.state is not JobState.READY_FOR_REVIEW:
+            raise InvalidJobTransitionError(f"{job.job_id} is not ready for review: {job.state}")
+        self._headers[header.class_id] = header
+        self._save(job, state=JobState.PUBLISHED)
+        return header
 
     def claim_next(self, now: datetime | None = None) -> Job | None:
         now = now or datetime.now(UTC)
@@ -140,7 +277,17 @@ class InMemoryJobStore:
                 raise InvalidJobTransitionError(
                     f"The result belongs to another class than {job_id}"
                 )
-            self._results[job.class_id] = result
+            self._versions[job.class_id] = {
+                result.result_version: ResultVersion(
+                    result_version=result.result_version,
+                    transcript=result.transcript,
+                    analysis=result.analysis,
+                    origin=ORIGIN_AI,
+                    created_by=None,
+                    created_at=datetime.now(UTC),
+                )
+            }
+            self._headers[job.class_id] = header_of(result)
             return self._save(job, state=JobState.READY_FOR_REVIEW, stage=None)
 
     def fail(self, job_id: str, error: JobError) -> Job:

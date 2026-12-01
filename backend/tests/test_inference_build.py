@@ -9,6 +9,9 @@ import app.worker.__main__ as worker_main
 from app.contract import JobStage
 from app.inference import FakePipeline, StagedPipeline, diarization, transcription
 from app.inference.build import build_pipeline, stage_models
+from app.inference.pedagogical import PedagogicalAnalyzer
+from app.inference.pedagogical_model import MODEL_ID as ANALYSIS_MODEL_ID
+from app.inference.pedagogical_model import MODEL_REVISION as ANALYSIS_MODEL_REVISION
 from app.logs import JsonFormatter
 from app.settings import Settings
 
@@ -30,7 +33,10 @@ def test_models_builds_the_staged_pipeline_without_loading_anything(tmp_path):
     # MODELS_DIR is empty: building must not fail, the stage fails later with a retry.
     settings = Settings(models_dir=str(tmp_path / "models"))
 
-    assert isinstance(build_pipeline(settings), StagedPipeline)
+    pipeline = build_pipeline(settings)
+
+    assert isinstance(pipeline, StagedPipeline)
+    assert isinstance(pipeline._analyzer, PedagogicalAnalyzer)
 
 
 def test_fake_keeps_the_synthetic_pipeline():
@@ -47,6 +53,9 @@ def test_each_stage_names_its_model_revision_and_device():
     assert models[JobStage.TRANSCRIBING].compute_type == "int8"
     assert models[JobStage.DIARIZING].model == diarization.MODEL_ID
     assert models[JobStage.DIARIZING].revision == diarization.MODEL_REVISION
+    assert models[JobStage.ANALYZING].model == ANALYSIS_MODEL_ID
+    assert models[JobStage.ANALYZING].revision == ANALYSIS_MODEL_REVISION
+    assert models[JobStage.ANALYZING].device == "cpu"
 
 
 def test_the_worker_logs_the_model_of_each_stage(caplog: pytest.LogCaptureFixture):

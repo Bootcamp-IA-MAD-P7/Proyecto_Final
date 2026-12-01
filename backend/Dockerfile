@@ -40,11 +40,31 @@ USER app
 EXPOSE 8000
 CMD ["sh", "-c", "python -m app.db.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
 
+# Exact Linux CPU llama.cpp used by Qwen analysis. The worker runs without network after build;
+# a later, explicitly validated deployment may provide a separate GPU image.
+FROM debian:bookworm-slim AS llama-builder
+ARG LLAMA_CPP_REVISION=72874f559c598b8f89fbb24864868337cf5afb4c
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates cmake curl g++ make
+RUN mkdir -p /src/llama.cpp \
+    && curl --fail --silent --show-error --location \
+        "https://codeload.github.com/ggml-org/llama.cpp/tar.gz/${LLAMA_CPP_REVISION}" \
+        | tar -xz --strip-components=1 -C /src/llama.cpp \
+    && printf '%s\n' "$LLAMA_CPP_REVISION" > /src/llama.cpp/REVISION \
+    && cd /src/llama.cpp \
+    && cmake -S . -B build -DGGML_NATIVE=OFF -DLLAMA_BUILD_UI=OFF \
+        -DLLAMA_USE_PREBUILT_UI=OFF \
+    && cmake --build build --target llama-server --parallel 2
+
 # Inference dependencies of the worker, kept out of the api and maintenance images (ADR-0003).
 # PyTorch comes from its CPU index: the worker runs on CPU and the CUDA wheels are much larger.
 FROM base AS inference
 COPY requirements-inference.txt .
 RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-inference.txt
+COPY --from=llama-builder /src/llama.cpp/build/bin/llama-server /usr/local/bin/llama-server
+COPY --from=llama-builder /src/llama.cpp/build/bin/*.so /usr/local/lib/
+COPY --from=llama-builder /src/llama.cpp/REVISION /usr/local/share/coteach/llama.cpp-revision
+RUN ldconfig
 
 # Worker for development: the same tools as `dev`; the source is mounted by compose.override.yaml.
 # espeak-ng only generates the synthetic two-voice class of `make e2e` (scripts/two-voices.sh).

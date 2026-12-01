@@ -23,6 +23,12 @@ function renderAuthenticatedApp(user: DemoUser, initialEntries: string[], queryC
 
 function signInAsDemoTeacher() { fireEvent.click(screen.getByRole("button", { name: /docente de prueba/i })); }
 
+/** The teacher enters through "Mis clases" and opens the upload from its action. */
+async function signInAndOpenUpload() {
+  signInAsDemoTeacher();
+  fireEvent.click(await screen.findByRole("link", { name: /subir una grabación/i }));
+}
+
 function uploadNamedAudio(name: string) {
   fireEvent.change(screen.getByLabelText("Audio"), { target: { files: [new File(["audio"], name, { type: "audio/mpeg" })] } });
   fireEvent.submit(screen.getByRole("button", { name: /enviar a procesar/i }).closest("form")!);
@@ -32,6 +38,8 @@ it("runs the synthetic teacher flow with MSW", async () => {
   renderApp();
   expect(screen.queryByText(/la autorización siempre corresponde a la API/i)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /docente de prueba/i }));
+  expect(await screen.findByRole("heading", { name: "Mis clases" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: /subir una grabación/i }));
   expect(await screen.findByRole("heading", { name: /sube una grabación/i })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Audio"), { target: { files: [new File(["audio"], "class.mp3", { type: "audio/mpeg" })] } });
   fireEvent.submit(screen.getByRole("button", { name: /enviar a procesar/i }).closest("form")!);
@@ -39,6 +47,7 @@ it("runs the synthetic teacher flow with MSW", async () => {
   expect(screen.getByRole("heading", { name: "Transcripción" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Repaso pedagógico" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /aprobar resultado/i }));
+  fireEvent.click(screen.getByRole("button", { name: /confirmar y publicar/i }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/resultado aprobado/i));
 });
 
@@ -195,7 +204,7 @@ it("signs in with a token of the test issuer and explains when the issuer is off
 it("keeps the existing entry and upload flow in labelled landmarks", async () => {
   renderApp();
   expect(screen.getByRole("main")).toBeInTheDocument();
-  signInAsDemoTeacher();
+  await signInAndOpenUpload();
   expect(await screen.findByRole("region", { name: /sube una grabación/i })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /enviar a procesar/i })).toBeEnabled();
 });
@@ -220,7 +229,7 @@ it("does not advertise the teacher upload action in the student navigation", asy
 
 it("offers only the audio formats admitted by the contract in the file picker", async () => {
   renderApp();
-  signInAsDemoTeacher();
+  await signInAndOpenUpload();
   const input = (await screen.findByLabelText("Audio")) as HTMLInputElement;
   for (const extension of [".ogg", ".opus", ".webm", ".mkv", ".mp3", ".m4a", ".mp4", ".mov", ".3gp"]) {
     expect(input.accept).toContain(extension);
@@ -236,7 +245,7 @@ const uiMessages: Record<string, RegExp> = {
 it.each(receptionRejections)("explains the reception error for $fileName", async ({ handler, code, message }) => {
   server.use(handler);
   renderApp();
-  signInAsDemoTeacher();
+  await signInAndOpenUpload();
   expect(await screen.findByRole("heading", { name: /sube una grabación/i })).toBeInTheDocument();
   uploadNamedAudio("class.mp3");
   const alert = await screen.findByRole("alert");
@@ -252,7 +261,7 @@ it("explains that the audio is no longer available when the job expired", async 
     return HttpResponse.json(expiredJob);
   }));
   renderApp();
-  signInAsDemoTeacher();
+  await signInAndOpenUpload();
   expect(await screen.findByRole("heading", { name: /sube una grabación/i })).toBeInTheDocument();
   uploadNamedAudio("class.mp3");
   expect(await screen.findByText(/el audio ya no está disponible/i, {}, { timeout: 3000 })).toBeInTheDocument();

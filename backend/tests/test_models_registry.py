@@ -120,16 +120,20 @@ def test_check_fails_when_a_model_is_missing(tmp_path: Path, monkeypatch) -> Non
 
 
 def test_check_passes_when_every_model_is_prepared(tmp_path: Path, monkeypatch) -> None:
-    from app.inference import diarization, transcription
+    from app.inference import diarization, pedagogical_model, transcription
 
     models = tmp_path / "models"
     (models / transcription.MODEL_ID).mkdir(parents=True)
     (models / transcription.MODEL_ID / "model.bin").write_bytes(b"weights")
     (models / diarization.MODEL_ID).mkdir(parents=True)
     (models / diarization.MODEL_ID / "config.yaml").write_text("pipeline: {}", encoding="utf-8")
+    qwen = models / pedagogical_model.MODEL_FILENAME
+    qwen.write_bytes(b"weights")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MODELS_DIR", str(models))
     monkeypatch.setenv("INFERENCE_PIPELINE", "models")
+
+    monkeypatch.setattr(pedagogical_model, "file_sha256", lambda _: pedagogical_model.MODEL_SHA256)
 
     main("check")
 

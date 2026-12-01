@@ -172,6 +172,27 @@ def test_saves_a_first_draft_that_complies_with_the_contract(store, metadata):
     assert result.analysis.model_dump(mode="json", exclude_unset=True) == draft["analysis"]
 
 
+def test_the_review_deadline_is_the_end_of_the_job_plus_the_configured_period(store, metadata):
+    stored = store.create_class(metadata, "demo-teacher")
+    ended_at = NOW + timedelta(minutes=7)
+
+    Worker(store, FakePipeline(), timedelta(hours=6), clock=lambda: ended_at).run_once()
+
+    assert store.get_result(stored.class_id).review.review_due_at == ended_at + timedelta(hours=6)
+
+
+def test_changing_the_period_keeps_the_deadlines_already_saved(store, metadata):
+    first = store.create_class(metadata, "demo-teacher")
+    Worker(store, FakePipeline(), timedelta(hours=24), clock=lambda: NOW).run_once()
+    second = store.create_class(metadata, "demo-teacher")
+
+    # A restart with another REVIEW_PERIOD_HOURS only affects the jobs it finishes.
+    Worker(store, FakePipeline(), timedelta(hours=2), clock=lambda: NOW).run_once()
+
+    assert store.get_result(first.class_id).review.review_due_at == NOW + timedelta(hours=24)
+    assert store.get_result(second.class_id).review.review_due_at == NOW + timedelta(hours=2)
+
+
 def test_with_an_empty_queue_does_nothing(store):
     assert worker(store).run_once() is None
 

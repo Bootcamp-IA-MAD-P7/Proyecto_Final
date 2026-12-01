@@ -1,0 +1,23 @@
+{
+  "model": "ClassDetail",
+  "reason": "Detalle de clase sin participantes",
+  "payload": {
+    "class_id": "class-demo-01",
+    "job_id": "job-demo-01",
+    "external_class_id": "demo-class-01",
+    "submitted_at": "2026-12-09T09:00:00Z",
+    "job_state": "ready_for_review",
+    "result_version": 2,
+    "review": {
+      "status": "in_review",
+      "review_due_at": "2026-12-11T10:00:00Z"
+    },
+    "publication": {
+      "status": "unpublished",
+      "result_version": null,
+      "published_at": null,
+      "mode": null
+    },
+    "participants": []
+  }
+}

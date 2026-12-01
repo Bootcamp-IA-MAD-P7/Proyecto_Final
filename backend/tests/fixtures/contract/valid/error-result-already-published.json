@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "result_already_published",
+    "message": "El resultado ya está publicado y no se puede corregir",
+    "retryable": false
+  },
+  "request_id": "request-demo-08"
+}

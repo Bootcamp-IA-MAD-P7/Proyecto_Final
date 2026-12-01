@@ -7,7 +7,7 @@ E4 del [ROADMAP](../../../docs/ROADMAP.md), épica [#4](https://github.com/Bootc
 ## What Changes
 
 - Generar, desde la transcripción diarizada de una clase, un resumen general y elementos de las seis categorías pedagógicas de RF-03: vocabulario, gramática y construcciones, errores y correcciones, aciertos reforzados, explicaciones o conceptos clave y dudas resueltas; las transcripciones largas se cubren por fragmentos y se consolidan sin duplicados, y su texto no confiable se trata siempre como datos.
-- Mantener el resultado estructurado existente: el análisis y la transcripción siguen separados, las categorías vacías son válidas y no se añaden campos al contrato API v0.2.0.
+- Mantener el resultado estructurado existente: el análisis y la transcripción siguen separados, las categorías vacías son válidas y no se añaden campos al contrato API vigente v0.3.0.
 - Separar una evaluación preliminar de candidatos de modelo, con transcripciones sintéticas y una rúbrica pedagógica, de su posterior integración técnica en el worker. La selección, el hardware y los umbrales quedan abiertos.
 - Integrar el adaptador seleccionado en la etapa `analyzing` del pipeline de E3, sin producir un resultado publicable si la generación o su validación falla.
 - Presentar en la web el resumen y las seis categorías con el sistema de diseño de la #66, usando el contrato y MSW sin crear un módulo independiente de vocabulario ni adelantar la revisión/publicación de E5.

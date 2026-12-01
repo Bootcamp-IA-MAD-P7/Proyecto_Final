@@ -96,4 +96,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: make ci
+      # Layer cache of the images in the cache of GitHub Actions (add-ci-docker-layer-cache): buildx
+      # with the docker-container driver can export it, and the runtime variables let it reach it.
+      - uses: docker/setup-buildx-action@v4
+      - uses: crazy-max/ghaction-github-runtime@v4
+      - run: make ci CI_CACHE=gha
