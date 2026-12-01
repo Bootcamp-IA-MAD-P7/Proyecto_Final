@@ -7,7 +7,7 @@ Que la docente de una clase pueda corregir el resultado antes de compartirlo, en
 ## ADDED Requirements
 
 ### Requirement: Corrección versionada del resultado
-La docente de una clase SHALL poder corregir su resultado mientras no esté publicado, enviando las secciones que cambia según el [contrato](../../../../../docs/CONTRACTS/coteach-ai-api.md) y la versión que ha leído. Cada corrección aceptada SHALL crear la versión siguiente del resultado, con las secciones enviadas reemplazadas completas, las demás sin cambios y la revisión en `in_review`. Una corrección sobre una versión que ya no es la vigente, o con cambios que no son válidos para la clase, SHALL rechazarse sin crear ninguna versión (RF-05, RD-05).
+La docente de una clase SHALL poder corregir su resultado sin publicar enviando, según el [contrato](../../../../../docs/CONTRACTS/coteach-ai-api.md), las secciones que cambia y la versión leída. Cada corrección aceptada SHALL crear la versión siguiente, con las secciones enviadas reemplazadas completas, las demás sin cambios y la revisión en `in_review`. Una corrección sobre una versión no vigente o con cambios no válidos para la clase SHALL rechazarse sin crear ninguna versión (RF-05, RD-05).
 
 #### Scenario: Corrección de una sección
 - **WHEN** la docente de la clase envía el análisis corregido de un resultado sin publicar indicando la versión vigente
