@@ -86,7 +86,7 @@ class Maintenance:
         return removed
 
     def run(self, stop: threading.Event, interval_seconds: float) -> None:
-        """Purge at startup and then every `interval_seconds` until `stop` is set."""
+        """Run a cycle at startup and then every `interval_seconds` until `stop` is set."""
         logger.info("maintenance ready")
         self.run_cycle()
         while not stop.wait(interval_seconds):
