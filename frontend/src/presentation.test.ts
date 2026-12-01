@@ -27,8 +27,9 @@ it("localizes the review state and the publication mode", () => {
 });
 
 it("shows an instant of the API in the given local time zone", () => {
-  expect(formatDateTime("2026-12-11T10:00:00Z", "Europe/Madrid")).toBe("11 de diciembre de 2026, 11:00");
-  expect(formatDateTime("2026-12-11T10:00:00Z", "America/Bogota")).toBe("11 de diciembre de 2026, 5:00");
+  // The separator between date and time depends on the ICU version of the runtime.
+  expect(formatDateTime("2026-12-11T10:00:00Z", "Europe/Madrid")).toMatch(/^11 de diciembre de 2026\D+11:00$/);
+  expect(formatDateTime("2026-12-11T10:00:00Z", "America/Bogota")).toMatch(/^11 de diciembre de 2026\D+5:00$/);
 });
 
 it("names each voice by its assigned participant, its identifier or its position", () => {
