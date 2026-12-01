@@ -5,20 +5,13 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, it } from "vitest";
 import { App } from "./App";
 import { AuthProvider, demoUsers, type DemoUser } from "./auth";
-import { emptyClassList, teacherClasses } from "./mocks/handlers";
+import { emptyClassList, teacherClasses, teacherPublishedResult } from "./mocks/handlers";
 import { server } from "./mocks/server";
 import { formatDateTime } from "./presentation";
 
 // Spec frontend-experience, «Lista de clases según el rol» (story #105).
 const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const [teacher, student] = demoUsers;
-const publishedResult = {
-  schema_version: "0.3.0", class_id: "class-demo-02", result_version: 2,
-  transcript: { speakers: [{ speaker_id: "speaker-01", participant_id: null }], segments: [{ segment_id: "segment-01", start_ms: 0, end_ms: 2000, speaker_id: "speaker-01", text: "Hoy practicamos saludos." }] },
-  analysis: { general_summary: "La clase practicó saludos.", items: [{ item_id: "item-01", category: "vocabulary", content: "Saludos" }] },
-  review: { status: "approved", review_due_at: "2026-12-09T09:30:00Z" },
-  publication: { status: "published", result_version: 2, published_at: "2026-12-08T16:00:00Z", mode: "teacher_approved" }
-} as const;
 
 function renderApp(initialEntries: string[], user?: DemoUser, queryClient = new QueryClient()) {
   const view = render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={initialEntries}><AuthProvider initialToken={user ? `synthetic-${user.id}` : null} initialUser={user ?? null}><App /></AuthProvider></MemoryRouter></QueryClientProvider>);
@@ -44,17 +37,17 @@ it("shows each teacher class with its localized state, from most recent to oldes
   renderApp(["/classes"], teacher);
   const items = await classItems();
   expect(items.map((item) => within(item).getByRole("heading").textContent)).toEqual(teacherClasses.classes.map(({ external_class_id }) => `Clase ${external_class_id}`));
-  expect(items.map((item) => item.querySelector("h2 + span")?.textContent?.slice(1))).toEqual(["En proceso", "En espera de reintento", "Pendiente de revisión", "En revisión", "Fallida", "Caducada", "Publicada", "Publicada"]);
+  expect(items.map((item) => item.querySelector("h2 + span")?.textContent?.slice(1))).toEqual(["En proceso", "En espera de reintento", "Pendiente de revisión", "En revisión", "Fallida", "Publicada", "Publicada", "Caducada"]);
 });
 
 it("tells the teacher when each unpublished result will be published", async () => {
   renderApp(["/classes"], teacher);
   await classItems();
-  expect(itemOf("demo-class-06")).toHaveTextContent(`Se publicará el ${formatDateTime("2026-12-11T10:00:00Z")} si no la apruebas antes.`);
+  expect(itemOf("demo-class-01")).toHaveTextContent(`Se publicará el ${formatDateTime("2026-12-11T10:00:00Z")} si no la apruebas antes.`);
   expect(itemOf("demo-class-05")).toHaveTextContent(`Se publicará el ${formatDateTime("2026-12-11T09:00:00Z")}`);
-  expect(within(itemOf("demo-class-06")).getByText(formatDateTime("2026-12-11T10:00:00Z"))).toHaveAttribute("dateTime", "2026-12-11T10:00:00Z");
-  expect(itemOf("demo-class-02")).toHaveTextContent(`Aprobada y publicada el ${formatDateTime("2026-12-08T16:00:00Z")}.`);
-  expect(itemOf("demo-class-01")).toHaveTextContent(`Publicada al vencer el plazo de revisión, el ${formatDateTime("2026-12-08T09:30:00Z")}.`);
+  expect(within(itemOf("demo-class-01")).getByText(formatDateTime("2026-12-11T10:00:00Z"))).toHaveAttribute("dateTime", "2026-12-11T10:00:00Z");
+  expect(itemOf("demo-class-approved")).toHaveTextContent(`Aprobada y publicada el ${formatDateTime("2026-12-10T12:00:00Z")}.`);
+  expect(itemOf("demo-class-automatic")).toHaveTextContent(`Publicada al vencer el plazo de revisión, el ${formatDateTime("2026-12-11T10:00:00Z")}.`);
   expect(itemOf("demo-class-07")).toHaveTextContent(/se reintentará automáticamente/i);
   expect(itemOf("demo-class-04")).toHaveTextContent(/no se pudo procesar la grabación/i);
   expect(itemOf("demo-class-03")).toHaveTextContent(/el audio ya no está disponible/i);
@@ -66,7 +59,7 @@ it("opens the progress of a class without result and the result of the others", 
   for (const id of ["08", "07", "04", "03"]) {
     expect(screen.getByRole("link", { name: `Ver progreso de la clase demo-class-${id}` })).toHaveAttribute("href", `/jobs/job-demo-${id}`);
   }
-  for (const id of ["06", "05", "02", "01"]) {
+  for (const id of ["01", "05", "approved", "automatic"]) {
     expect(screen.getByRole("link", { name: `Abrir resultado de la clase demo-class-${id}` })).toHaveAttribute("href", `/classes/class-demo-${id}/result`);
   }
   fireEvent.click(screen.getByRole("link", { name: "Ver progreso de la clase demo-class-08" }));
@@ -76,7 +69,7 @@ it("opens the progress of a class without result and the result of the others", 
 it("opens a teacher class result from the list", async () => {
   renderApp(["/classes"], teacher);
   await classItems();
-  fireEvent.click(screen.getByRole("link", { name: "Abrir resultado de la clase demo-class-06" }));
+  fireEvent.click(screen.getByRole("link", { name: "Abrir resultado de la clase demo-class-01" }));
   expect(await screen.findByRole("heading", { name: /repaso de la clase/i })).toBeInTheDocument();
 });
 
@@ -100,20 +93,20 @@ it("shows the student her published classes and opens one only for reading", asy
   server.use(http.get(`${apiUrl}/v1/classes/:classId/result`, ({ request }) => {
     resultRequests += 1;
     expect(request.headers.get("authorization")).toBe("Bearer synthetic-demo-student");
-    return HttpResponse.json(publishedResult);
+    return HttpResponse.json(teacherPublishedResult);
   }));
   renderApp(["/"], student);
   expect(await screen.findByRole("heading", { level: 1, name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
   const items = await classItems();
   expect(items).toHaveLength(2);
   expect(items.map((item) => item.querySelector("h2 + span")?.textContent?.slice(1))).toEqual(["Publicada", "Publicada"]);
-  expect(itemOf("demo-class-02")).toHaveTextContent(`Publicada el ${formatDateTime("2026-12-08T16:00:00Z")}.`);
-  expect(itemOf("demo-class-02")).not.toHaveTextContent(/aprobada/i);
+  expect(itemOf("demo-class-approved")).toHaveTextContent(`Publicada el ${formatDateTime("2026-12-10T12:00:00Z")}.`);
+  expect(itemOf("demo-class-approved")).not.toHaveTextContent(/aprobada/i);
   expect(screen.queryByRole("link", { name: /ver progreso/i })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /subir/i })).not.toBeInTheDocument();
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(resultRequests).toBe(0);
-  fireEvent.click(screen.getByRole("link", { name: "Abrir resultado de la clase demo-class-02" }));
+  fireEvent.click(screen.getByRole("link", { name: "Abrir resultado de la clase demo-class-approved" }));
   expect(await screen.findByRole("heading", { name: /repaso de la clase/i })).toBeInTheDocument();
   expect(resultRequests).toBe(1);
   expect(screen.queryByRole("button", { name: /aprobar/i })).not.toBeInTheDocument();
@@ -156,7 +149,7 @@ it("keeps the class list of each identity apart when the session changes", async
     await waitFor(() => expect(queryClient.getQueryData(["classes", "demo-teacher"])).toBeUndefined());
     fireEvent.click(await screen.findByRole("button", { name: /estudiante de prueba/i }));
     expect(await classItems()).toHaveLength(2);
-    expect(screen.queryByText("Clase demo-class-06")).not.toBeInTheDocument();
+    expect(screen.queryByText("Clase demo-class-01")).not.toBeInTheDocument();
     expect(authorizations).toEqual(["Bearer synthetic-demo-teacher", "Bearer synthetic-demo-student"]);
   } finally {
     server.events.removeAllListeners();
