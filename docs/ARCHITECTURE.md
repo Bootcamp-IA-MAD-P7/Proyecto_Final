@@ -122,10 +122,10 @@ OOM reduce concurrencia y requiere diagnóstico; no se sustituye modelo silencio
 
 | Productor → consumidores | Interfaz | Dónde se define |
 |---|---|---|
-| api → frontend, CoTeach | API REST `/v1` (recepción, trabajos, resultado, revisión y aprobación) y `/health`, `/ready` | Contrato [API de CoTeach AI](CONTRACTS/coteach-ai-api.md), con `backend/openapi.json` como artefacto ejecutable |
+| api → frontend, CoTeach | API REST `/v1` (recepción, lista y detalle de clases, trabajos, resultado, revisión y aprobación) y `/health`, `/ready` | Contrato [API de CoTeach AI](CONTRACTS/coteach-ai-api.md), con `backend/openapi.json` como artefacto ejecutable |
 | worker → api (mismo paquete) | `JobStore` e `InferencePipeline` | [Diseño de add-walking-skeleton](../openspec/changes/archive/2026-11-25-add-walking-skeleton/design.md#interfaces-internas); no es un contrato publicado |
 
-Los campos, estados y errores solo se describen en el contrato. Los formatos y los límites de duración y tamaño del audio están en el [contrato](CONTRACTS/coteach-ai-api.md); las referencias internas a segmentos no constituyen navegación temporal (RF-07).
+Los campos, estados y errores solo se describen en el contrato. La regla de qué clases ve cada persona está en un solo sitio del servidor (`app/jobs/classes.py`); en PostgreSQL la lista la aplica en una sola consulta. Los formatos y los límites de duración y tamaño del audio están en el [contrato](CONTRACTS/coteach-ai-api.md); las referencias internas a segmentos no constituyen navegación temporal (RF-07).
 
 ## 6. Datos, configuración y secretos
 
