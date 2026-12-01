@@ -73,8 +73,8 @@ Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está 
 
 - Las personas hablantes se declaran en el orden de su primera intervención con identificadores de sesión (`speaker-1`, `speaker-2`…). `participant_id` es nulo hasta que la docente las asigne en E5: los nombres y roles de los participantes no identifican voces (RD-04).
 - Los segmentos van en orden temporal, no se solapan y llevan marcas en milisegundos desde el inicio de la grabación original; normalizar el audio no desplaza esas marcas. Solo se declaran las voces que tienen algún segmento, y nunca más que el número de participantes.
-- La diarización es exclusiva: el texto dicho a la vez se atribuye a la voz dominante y no se marca como solapamiento. Alternativa descartada para el 11 de diciembre: un campo opcional en `Segment`, que subiría el contrato a 0.3.0.
-- Una grabación sin voz produce una transcripción vacía, sin inventar texto ni hablantes. Hasta E4, el análisis sale vacío (resumen vacío y sin elementos), aunque la etapa de análisis se recorre.
+- La diarización es exclusiva: el texto dicho a la vez se atribuye a la voz dominante y no se marca como solapamiento. Alternativa descartada para el 11 de diciembre: un campo opcional en `Segment`, que habría subido la versión MINOR del contrato.
+- Una grabación sin voz produce una transcripción vacía, sin inventar texto ni hablantes. Hasta E4, el análisis salía vacío (resumen vacío y sin elementos), aunque la etapa de análisis se recorre.
 - Estas aclaraciones no cambiaron campos de la 0.2.0.
 
 ### Estado por versión

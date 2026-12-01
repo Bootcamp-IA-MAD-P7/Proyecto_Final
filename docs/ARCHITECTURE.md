@@ -51,7 +51,7 @@ Las revisiones de los pesos de ASR y diarización están fijadas en el código d
 |---|---|---|---|---|
 | api | Recepción, autorización por clase, validación, consulta, edición y aprobación | Clases, permisos, revisiones y resultados publicados | PostgreSQL, almacenamiento | Actual |
 | worker | Normalizar, transcribir, diarizar, combinar intervenciones, analizar | Artefactos por etapa y metadatos de ejecución | Cola PostgreSQL, audio, volumen de modelos | Actual |
-| maintenance | Publicar vencidos y purgar audio | Vencimientos, auditoría de publicaciones y borrados | PostgreSQL, almacenamiento | Actual |
+| maintenance | Publicar vencidos y purgar audio | Vencimientos, publicaciones automáticas y borrados | PostgreSQL, almacenamiento | Actual |
 | frontend | Vistas React para docente/alumnado, carga y seguimiento de trabajos | Solo estado de interfaz; nunca copia autoritativa de resultados | API REST FastAPI | Actual |
 
 Los cuatro funcionan de extremo a extremo desde el walking skeleton ([add-walking-skeleton](../openspec/changes/archive/2026-11-25-add-walking-skeleton/design.md)), aún con responsabilidades parciales. El worker procesa con `StagedPipeline` y los modelos reales (`INFERENCE_PIPELINE=models`): normaliza, transcribe, diariza y analiza con Qwen3-8B Q4_K_M; con `INFERENCE_PIPELINE=fake` devuelve el resultado sintético del walking skeleton. Maintenance caduca los trabajos sin terminar y purga el audio vencido (E2) y, desde E5, publica los resultados cuyo plazo de revisión vence sin aprobación.
@@ -87,9 +87,11 @@ openspec/
 compose.yaml             # backend, worker, maintenance, frontend y db
 compose.override.yaml    # desarrollo (make up)
 compose.production.yaml  # producción en local (make up-prod)
+compose.ci-cache.yaml    # caché de capas del CI (make ci CI_CACHE=gha)
+compose.e2e.yaml         # plazo de revisión corto de la prueba E2E (make up-e2e)
 ```
 
-El mismo backend ofrece entradas para API, worker y maintenance. Modelos, audios y secretos se almacenan fuera del árbol versionado. `app/storage/` guarda el audio tras la interfaz `AudioStorage` (en disco, bajo `AUDIO_STORAGE_DIR`, con nombres opacos) y lo valida por su contenido con `ffprobe` ([ADR-0004](ADR/0004-access-and-retention.md)). `app/inference/` declara las interfaces `Normalizer`, `Transcriber`, `Diarizer` y `Analyzer` y ejecuta un adaptador por etapa; `assign_speakers` combina palabras y turnos sin modelo ([add-diarized-transcription](../openspec/changes/archive/2026-11-27-add-diarized-transcription/design.md)). Se conserva un único Makefile raíz y los tres archivos Compose existentes.
+El mismo backend ofrece entradas para API, worker y maintenance. Modelos, audios y secretos se almacenan fuera del árbol versionado. `app/storage/` guarda el audio tras la interfaz `AudioStorage` (en disco, bajo `AUDIO_STORAGE_DIR`, con nombres opacos) y lo valida por su contenido con `ffprobe` ([ADR-0004](ADR/0004-access-and-retention.md)). `app/inference/` declara las interfaces `Normalizer`, `Transcriber`, `Diarizer` y `Analyzer` y ejecuta un adaptador por etapa; `assign_speakers` combina palabras y turnos sin modelo ([add-diarized-transcription](../openspec/changes/archive/2026-11-27-add-diarized-transcription/design.md)). Se conserva un único Makefile raíz y los cinco archivos Compose.
 
 ## 5. Flujos principales
 
@@ -102,7 +104,7 @@ El mismo backend ofrece entradas para API, worker y maintenance. Modelos, audios
 5. El analizador fragmenta por el contexto real de la plantilla, consolida categorías y resumen general y valida el resultado completo antes de devolverlo; no asigna calificaciones ni diagnósticos no solicitados. Las instrucciones dentro de la transcripción son datos no confiables.
 6. Persistir versión de resultados válida y pasar a revisión. Fallos de IA no producen resultados publicables.
 
-Estados candidatos: queued → normalizing → transcribing → diarizing → analyzing → ready_for_review → published. failed y expired son salidas explícitas; retry_wait reintenta desde la primera etapa, sin guardar resultados intermedios. Estados de revisión separados: pending, in_review, approved.
+Estados del trabajo (Actual): queued → normalizing → transcribing → diarizing → analyzing → ready_for_review → published. failed y expired son salidas explícitas; retry_wait reintenta desde la primera etapa, sin guardar resultados intermedios. Estados de revisión separados (Actual, desde E5): pending, in_review, approved.
 
 ### Revisión y publicación
 
