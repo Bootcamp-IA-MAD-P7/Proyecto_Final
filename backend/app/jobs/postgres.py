@@ -3,20 +3,36 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Connection, Engine, Row, and_, func, insert, or_, select, update
+from sqlalchemy import (
+    Connection,
+    Engine,
+    Row,
+    and_,
+    exists,
+    false,
+    func,
+    insert,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 
+from app.auth.principal import Principal, Role
 from app.contract import (
     Analysis,
+    ClassDetail,
     ClassMetadata,
+    ClassSummary,
     Job,
     JobError,
     JobStage,
     JobState,
     Participant,
+    ParticipantRole,
     Publication,
     PublicationMode,
     Result,
@@ -25,6 +41,7 @@ from app.contract import (
     Transcript,
 )
 from app.db.tables import audio_assets, classes, jobs, participants, result_versions, results
+from app.jobs.classes import lists_class, summarize
 from app.jobs.review import (
     ORIGIN_AI,
     ORIGIN_TEACHER,
@@ -74,6 +91,7 @@ class PostgresJobStore:
             job_id=self._new_id("job"),
             metadata=metadata,
             submitted_by=submitted_by,
+            submitted_at=datetime.now(UTC),
         )
         try:
             with self._engine.begin() as connection:
@@ -100,6 +118,7 @@ class PostgresJobStore:
                 participant_count=metadata.participant_count,
                 consent_reference=metadata.consent_reference,
                 submitted_by=stored.submitted_by,
+                created_at=stored.submitted_at,
                 idempotency_key=idempotency.key if idempotency else None,
                 request_fingerprint=idempotency.fingerprint if idempotency else None,
             )
@@ -195,7 +214,59 @@ class PostgresJobStore:
             job_id=row.job_id,
             metadata=metadata,
             submitted_by=row.submitted_by,
+            submitted_at=row.created_at,
         )
+
+    def list_classes(self, principal: Principal) -> list[ClassSummary]:
+        # One query (design): the rule of app.jobs.classes.lists_class, in SQL.
+        published = results.c.published_version.is_not(None)
+        any_state_entry = (
+            participants.c.role == ParticipantRole.TEACHER.value
+            if principal.role == Role.TEACHER
+            else false()
+        )
+        takes_part = exists().where(
+            participants.c.class_id == classes.c.class_id,
+            participants.c.participant_id == principal.subject,
+            or_(published, any_state_entry),
+        )
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                select(
+                    classes.c.class_id,
+                    classes.c.external_class_id,
+                    classes.c.created_at.label("submitted_at"),
+                    jobs.c.job_id,
+                    jobs.c.state.label("job_state"),
+                    *_HEADER_COLUMNS,
+                )
+                .join(jobs, jobs.c.class_id == classes.c.class_id)
+                .outerjoin(results, results.c.class_id == classes.c.class_id)
+                .where(or_(classes.c.submitted_by == principal.subject, takes_part))
+                .order_by(classes.c.created_at.desc(), classes.c.class_id.desc())
+            ).all()
+        return [_summary(row) for row in rows]
+
+    def get_class_detail(self, class_id: str, principal: Principal) -> ClassDetail | None:
+        with self._engine.connect() as connection:
+            stored = self._class(connection, class_id)
+            if stored is None:
+                return None
+            header = self._header(connection, class_id)
+            if not lists_class(principal, stored, header is not None and header.published):
+                return None
+            state = connection.execute(
+                select(jobs.c.state).where(jobs.c.job_id == stored.job_id)
+            ).scalar_one()
+        summary = summarize(
+            class_id=stored.class_id,
+            job_id=stored.job_id,
+            external_class_id=stored.metadata.external_class_id,
+            submitted_at=stored.submitted_at,
+            job_state=JobState(state),
+            header=header,
+        )
+        return ClassDetail(**summary.model_dump(), participants=stored.metadata.participants)
 
     def get_job(self, job_id: str) -> Job | None:
         with self._engine.connect() as connection:
@@ -555,6 +626,29 @@ def _audio(row: Row) -> AudioAsset:
         received_at=row.received_at,
         expires_at=row.expires_at,
         deleted_at=row.deleted_at,
+    )
+
+
+_HEADER_COLUMNS = (
+    results.c.result_version,
+    results.c.schema_version,
+    results.c.review_status,
+    results.c.review_due_at,
+    results.c.published_version,
+    results.c.published_at,
+    results.c.publication_mode,
+)
+"""Columns of the result header that a class summary needs; NULL for a class without result."""
+
+
+def _summary(row: Row) -> ClassSummary:
+    return summarize(
+        class_id=row.class_id,
+        job_id=row.job_id,
+        external_class_id=row.external_class_id,
+        submitted_at=row.submitted_at,
+        job_state=JobState(row.job_state),
+        header=_header(row) if row.result_version is not None else None,
     )
 
 
