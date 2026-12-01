@@ -15,6 +15,8 @@ async function uploadAsTeacher(page: Page, audio: string) {
   await page.goto("/");
   await page.getByRole("button", { name: /docente de prueba/i }).click();
 
+  await expect(page.getByRole("heading", { name: /mis clases/i })).toBeVisible();
+  await page.getByRole("link", { name: /subir una grabación/i }).click();
   await expect(page.getByRole("heading", { name: /sube una grabación/i })).toBeVisible();
   await page.getByLabel("Audio").setInputFiles(audio);
   await page.getByRole("button", { name: /enviar a procesar/i }).click();
@@ -64,6 +66,8 @@ test("a teacher sees a clear error when the uploaded audio is not admitted", asy
   await page.goto("/");
   await page.getByRole("button", { name: /docente de prueba/i }).click();
 
+  await expect(page.getByRole("heading", { name: /mis clases/i })).toBeVisible();
+  await page.getByRole("link", { name: /subir una grabación/i }).click();
   await expect(page.getByRole("heading", { name: /sube una grabación/i })).toBeVisible();
   // A text payload named .wav: the API rejects it by content, not by extension (contract 0.2).
   await page.getByLabel("Audio").setInputFiles({
