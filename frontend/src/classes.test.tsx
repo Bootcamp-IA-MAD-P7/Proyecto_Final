@@ -149,16 +149,18 @@ it("keeps the class list of each identity apart when the session changes", async
   const authorizations: string[] = [];
   server.events.on("request:start", ({ request }) => { if (new URL(request.url).pathname === "/v1/classes") authorizations.push(request.headers.get("authorization") ?? ""); });
   try {
-  const { queryClient } = renderApp(["/classes"], teacher);
-  await classItems();
-  expect(queryClient.getQueryData(["classes", "demo-teacher"])).toHaveLength(teacherClasses.classes.length);
-  fireEvent.click(screen.getByRole("button", { name: "Salir" }));
-  await waitFor(() => expect(queryClient.getQueryData(["classes", "demo-teacher"])).toBeUndefined());
-  fireEvent.click(await screen.findByRole("button", { name: /estudiante de prueba/i }));
-  expect(await classItems()).toHaveLength(2);
-  expect(screen.queryByText("Clase demo-class-06")).not.toBeInTheDocument();
-  expect(authorizations).toEqual(["Bearer synthetic-demo-teacher", "Bearer synthetic-demo-student"]);
-  } finally { server.events.removeAllListeners(); }
+    const { queryClient } = renderApp(["/classes"], teacher);
+    await classItems();
+    expect(queryClient.getQueryData(["classes", "demo-teacher"])).toHaveLength(teacherClasses.classes.length);
+    fireEvent.click(screen.getByRole("button", { name: "Salir" }));
+    await waitFor(() => expect(queryClient.getQueryData(["classes", "demo-teacher"])).toBeUndefined());
+    fireEvent.click(await screen.findByRole("button", { name: /estudiante de prueba/i }));
+    expect(await classItems()).toHaveLength(2);
+    expect(screen.queryByText("Clase demo-class-06")).not.toBeInTheDocument();
+    expect(authorizations).toEqual(["Bearer synthetic-demo-teacher", "Bearer synthetic-demo-student"]);
+  } finally {
+    server.events.removeAllListeners();
+  }
 });
 
 it("keeps the static state badges of the list out of live regions", async () => {
