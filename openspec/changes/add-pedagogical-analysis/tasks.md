@@ -26,10 +26,10 @@ Plan de la funcionalidad `add-pedagogical-analysis` (E4, épica #4). La evaluaci
 
 **Depende de:** selección documentada de #74; #55 ya entregó la interfaz `Analyzer` y el `StagedPipeline` (PR #80, integrada en `dev`), y #58 ya entregó la política de reintentos y fallos (PR #84, integrada en `dev`).
 
-- [ ] 2.1 Tras la decisión aprobada del equipo, incorporar la dependencia y configuración local del candidato seleccionado siguiendo ADR-0003 o actualizar/crear el ADR si la elección lo exige; verificar carga sin red durante el procesamiento.
-- [ ] 2.2 Implementar el adaptador de análisis sobre la interfaz `Analyzer` entregada por #55, fragmentando transcripciones que excedan el contexto, consolidando todos los fragmentos sin duplicados y tratando las instrucciones maliciosas de la transcripción como datos; validar su salida como `Analysis` y verificar con transcripciones sintéticas los seis valores contractuales, listas vacías, identificadores únicos, cobertura de fragmentos e inyección de instrucciones.
-- [ ] 2.3 Conectar el adaptador a la etapa `analyzing` sin modificar adaptadores de ASR o diarización, y cubrir con tests los fallos de modelo, salida inválida y ausencia de resultado persistido/publicable conforme a la política entregada por #58.
-- [ ] 2.4 Documentar la configuración, licencia/revisión del modelo seleccionado y la medición técnica correspondiente sin incluir datos de clases; verificar los comandos documentados en el equipo autorizado.
+- [x] 2.1 Tras la decisión aprobada del equipo, incorporar la dependencia y configuración local del candidato seleccionado siguiendo ADR-0003 o actualizar/crear el ADR si la elección lo exige; verificar carga sin red durante el procesamiento.
+- [x] 2.2 Implementar el adaptador de análisis sobre la interfaz `Analyzer` entregada por #55, fragmentando transcripciones que excedan el contexto, consolidando todos los fragmentos sin duplicados y tratando las instrucciones maliciosas de la transcripción como datos; validar su salida como `Analysis` y verificar con transcripciones sintéticas los seis valores contractuales, listas vacías, identificadores únicos, cobertura de fragmentos e inyección de instrucciones.
+- [x] 2.3 Conectar el adaptador a la etapa `analyzing` sin modificar adaptadores de ASR o diarización, y cubrir con tests los fallos de modelo, salida inválida y ausencia de resultado persistido/publicable conforme a la política entregada por #58.
+- [x] 2.4 Documentar la configuración, licencia/revisión del modelo seleccionado y la medición técnica correspondiente sin incluir datos de clases; verificar los comandos documentados en el equipo autorizado.
 
 ## 3. Presentación del repaso pedagógico (frontend) · #76
 
