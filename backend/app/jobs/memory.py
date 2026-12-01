@@ -119,7 +119,7 @@ class InMemoryJobStore:
 
     def list_classes(self, principal: Principal) -> list[ClassSummary]:
         with self._lock:
-            # Newest submissions first; among equal times, the last one created.
+            # Newest submissions first. A tie on submitted_at is unlikely and its order unspecified.
             newest_first = sorted(
                 reversed(self._classes.values()),
                 key=lambda stored: stored.submitted_at,
