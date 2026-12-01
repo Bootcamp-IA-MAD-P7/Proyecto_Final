@@ -113,7 +113,7 @@ e2e: ## Run the end-to-end tests against `make up` with the models (first time: 
 	@$(COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check \
 		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (README, Modelos de inferencia)."; exit 1; }
 	@mkdir -p frontend/e2e/generated
-	$(COMPOSE) run --rm --no-deps -T worker sh scripts/two-voices.sh > frontend/e2e/generated/two-voices.ogg
+	$(COMPOSE) run --rm --no-deps -T worker sh scripts/pedagogical-two-voices.sh > frontend/e2e/generated/pedagogical-two-voices.ogg
 	$(MAKE) -C frontend e2e
 
 # --- Models: download once into the private volume of the worker ---
