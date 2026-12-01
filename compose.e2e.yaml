@@ -6,6 +6,7 @@
 services:
   backend:
     environment:
+      AUTH_DEV_ISSUER: "true"
       # The synthetic users of make e2e, demo-other-student included, even with an older backend/.env.
       AUTH_DEV_USERS: demo-teacher:teacher,demo-student:student,demo-other-student:student,coteach-service:service
   worker:
