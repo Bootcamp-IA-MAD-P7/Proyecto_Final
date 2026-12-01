@@ -63,4 +63,4 @@ Primero, un esqueleto que se levanta en local con Docker, con el contrato v0.1, 
 - **Resultado:** un lote reducido de clases se procesa de extremo a extremo en el entorno de la demo (en local con Docker mientras no haya servidor), con tiempos, recursos y limitaciones documentados, y CoTeach recibe la guía de operación.
 - **Requisitos:** RNF-04
 - **Depende de:** E4 y E5, porque ensaya el flujo completo.
-- **Funcionalidades:** pendiente
+- **Funcionalidades:** [`add-batch-rehearsal`](../openspec/changes/add-batch-rehearsal/)
