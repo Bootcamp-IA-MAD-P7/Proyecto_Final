@@ -1,0 +1,32 @@
+# Docker layer cache of the Servicios job (openspec/changes/add-ci-docker-layer-cache): only
+# `make ci CI_CACHE=gha` loads this file, after compose.override.yaml (dev images) or
+# compose.production.yaml (prod images). CI_CACHE_ENV (dev or prod) keeps a scope per service and
+# environment, so the two images of a service do not evict each other. mode=max also keeps the
+# intermediate stages, such as llama-builder; ignore-error lets a build go on when the cache of
+# GitHub Actions fails or is full.
+
+services:
+  backend:
+    build:
+      cache_from:
+        - type=gha,scope=${CI_CACHE_ENV:?CI_CACHE_ENV must be dev or prod}-backend
+      cache_to:
+        - type=gha,scope=${CI_CACHE_ENV}-backend,mode=max,ignore-error=true
+  worker:
+    build:
+      cache_from:
+        - type=gha,scope=${CI_CACHE_ENV:?CI_CACHE_ENV must be dev or prod}-worker
+      cache_to:
+        - type=gha,scope=${CI_CACHE_ENV}-worker,mode=max,ignore-error=true
+  maintenance:
+    build:
+      cache_from:
+        - type=gha,scope=${CI_CACHE_ENV:?CI_CACHE_ENV must be dev or prod}-maintenance
+      cache_to:
+        - type=gha,scope=${CI_CACHE_ENV}-maintenance,mode=max,ignore-error=true
+  frontend:
+    build:
+      cache_from:
+        - type=gha,scope=${CI_CACHE_ENV:?CI_CACHE_ENV must be dev or prod}-frontend
+      cache_to:
+        - type=gha,scope=${CI_CACHE_ENV}-frontend,mode=max,ignore-error=true
