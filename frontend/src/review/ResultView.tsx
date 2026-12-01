@@ -47,6 +47,16 @@ export function ResultView({ result, participants, canReview, token, queryKey, o
   const [confirming, setConfirming] = useState(false);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const statusRegion = useRef<HTMLDivElement>(null);
+  // Where the keyboard focus goes when the control that had it disappears.
+  const [focusAfter, setFocusAfter] = useState<"edit" | "approve" | "status" | null>(null);
+  useEffect(() => {
+    if (!focusAfter) return;
+    ({ edit: editButton, approve: approveButton, status: statusRegion })[focusAfter].current?.focus();
+    setFocusAfter(null);
+  }, [focusAfter]);
   const isPublished = result.publication.status === "published";
   const editable = canReview && !isPublished;
 
@@ -69,14 +79,16 @@ export function ResultView({ result, participants, canReview, token, queryKey, o
   };
 
   const save = useMutation({
-    mutationFn: async (changes: components["schemas"]["ReviewChanges"]) => {
-      const { data, error } = await createApiClient(token).PATCH("/v1/classes/{class_id}/review", { params: { path: { class_id: result.class_id } }, body: { expected_result_version: result.result_version, changes } });
+    // The version the draft was made from, even if the query reloaded a newer one meanwhile.
+    mutationFn: async ({ expected, changes }: { expected: number; changes: components["schemas"]["ReviewChanges"] }) => {
+      const { data, error } = await createApiClient(token).PATCH("/v1/classes/{class_id}/review", { params: { path: { class_id: result.class_id } }, body: { expected_result_version: expected, changes } });
       if (error || !data) throw apiError(error, "No se pudo guardar la corrección.");
       return data;
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKey, saved);
       setDraft(null);
+      setFocusAfter("status");
       setNotice({ tone: "success", text: `Corrección guardada como versión ${saved.result_version}.` });
     },
     onError: conflictOrError
@@ -92,6 +104,7 @@ export function ResultView({ result, participants, canReview, token, queryKey, o
       queryClient.setQueryData<Result>(queryKey, (current) => current && { ...current, publication, review: publication.mode === "teacher_approved" ? { ...current.review, status: "approved" } : current.review });
       setConfirming(false);
       setNotice(null);
+      setFocusAfter("status");
     },
     onError: (error) => { setConfirming(false); conflictOrError(error); }
   });
@@ -104,9 +117,9 @@ export function ResultView({ result, participants, canReview, token, queryKey, o
       setNotice({ tone: "error", text: "Completa o borra los elementos del repaso que están vacíos antes de guardar." });
       return;
     }
-    const changes = draftChanges(result, draft);
+    const changes = draftChanges(draft);
     if (!changes) { setNotice({ tone: "info", text: "No hay cambios que guardar." }); return; }
-    save.mutate(changes);
+    save.mutate({ expected: draft.base.result_version, changes });
   };
 
   const reload = async () => {
@@ -117,30 +130,32 @@ export function ResultView({ result, participants, canReview, token, queryKey, o
   const busy = save.isPending || approve.isPending;
 
   return <>
-    <ReviewStatus result={result} showReview={canReview} />
-    {notice && <InlineNotice tone={notice.tone}>{notice.text}</InlineNotice>}
+    <div className="review-status" ref={statusRegion} tabIndex={-1}>
+      <ReviewStatus result={result} showReview={canReview} />
+      {notice && <InlineNotice tone={notice.tone}>{notice.text}</InlineNotice>}
+    </div>
     {stale && <div className="actions"><Button onClick={() => void reload()} variant="secondary">Cargar la versión vigente</Button></div>}
     {draft
       ? <form aria-label="Corrección del resultado" className="review-form" onSubmit={(event) => { event.preventDefault(); saveDraft(); }} ref={form}>
         <div className="result-columns">
-          <TranscriptEditor assignments={draft.assignments} onAssign={(speakerId, participantId) => setDraft({ ...draft, assignments: { ...draft.assignments, [speakerId]: participantId } })} onTextChange={(segmentId, text) => setDraft({ ...draft, segmentTexts: { ...draft.segmentTexts, [segmentId]: text } })} participants={participants} segmentTexts={draft.segmentTexts} transcript={result.transcript} />
+          <TranscriptEditor assignments={draft.assignments} onAssign={(speakerId, participantId) => setDraft({ ...draft, assignments: { ...draft.assignments, [speakerId]: participantId } })} onTextChange={(segmentId, text) => setDraft({ ...draft, segmentTexts: { ...draft.segmentTexts, [segmentId]: text } })} participants={participants} segmentTexts={draft.segmentTexts} transcript={draft.base.transcript} />
           <AnalysisEditor analysis={draft.analysis} onChange={(analysis) => setDraft({ ...draft, analysis })} />
         </div>
         <div className="actions">
           <Button disabled={busy || stale} type="submit"><Icon name="check" />{save.isPending ? "Guardando…" : "Guardar la corrección"}</Button>
-          <Button disabled={busy} onClick={() => { setDraft(null); setNotice(null); }} type="button" variant="secondary">Descartar los cambios</Button>
+          <Button disabled={busy} onClick={() => { setDraft(null); setNotice(null); setFocusAfter("edit"); }} type="button" variant="secondary">Descartar los cambios</Button>
         </div>
       </form>
       : <div className="result-columns"><TranscriptPanel participants={participants} transcript={result.transcript} /><AnalysisPanel analysis={result.analysis} /></div>}
     {editable && !draft && !confirming && <div className="actions">
-      <Button disabled={busy || stale} onClick={() => setConfirming(true)}><Icon name="check" />Aprobar resultado</Button>
-      <Button disabled={busy || stale} onClick={startEditing} variant="secondary">Corregir el resultado</Button>
+      <Button disabled={busy || stale} onClick={() => setConfirming(true)} ref={approveButton}><Icon name="check" />Aprobar resultado</Button>
+      <Button disabled={busy || stale} onClick={startEditing} ref={editButton} variant="secondary">Corregir el resultado</Button>
     </div>}
     {editable && confirming && <div aria-labelledby="approve-confirm-text" className="confirm" role="group">
       <p id="approve-confirm-text">Se publicará la versión {result.result_version} y el alumnado participante podrá verla. Después ya no se podrá corregir.</p>
       <div className="actions">
         <Button disabled={busy} onClick={() => approve.mutate()} ref={confirmButton}><Icon name="check" />{approve.isPending ? "Publicando…" : "Confirmar y publicar"}</Button>
-        <Button disabled={busy} onClick={() => setConfirming(false)} variant="secondary">Cancelar</Button>
+        <Button disabled={busy} onClick={() => { setConfirming(false); setFocusAfter("approve"); }} variant="secondary">Cancelar</Button>
       </div>
     </div>}
   </>;

@@ -7,6 +7,8 @@ type ReviewChanges = components["schemas"]["ReviewChanges"];
 
 /** Local copy of the version the teacher read, edited until it is saved (design, «Web»). */
 export type ReviewDraft = {
+  /** The version read when the edition started: compared and sent as `expected_result_version`. */
+  base: Result;
   analysis: Analysis;
   /** Text of each segment, by `segment_id`. */
   segmentTexts: Record<string, string>;
@@ -16,6 +18,7 @@ export type ReviewDraft = {
 
 export function createDraft(result: Result): ReviewDraft {
   return {
+    base: result,
     analysis: { general_summary: result.analysis.general_summary, items: result.analysis.items.map((item) => ({ ...item })) },
     segmentTexts: Object.fromEntries(result.transcript.segments.map((segment) => [segment.segment_id, segment.text])),
     assignments: Object.fromEntries(result.transcript.speakers.map((speaker) => [speaker.speaker_id, speaker.participant_id]))
@@ -35,7 +38,8 @@ function sameAnalysis(left: Analysis, right: Analysis) {
  * Only the sections the teacher changed, as the contract replaces each section sent and the API
  * creates a version for every accepted correction. Null when nothing changed.
  */
-export function draftChanges(result: Result, draft: ReviewDraft): ReviewChanges | null {
+export function draftChanges(draft: ReviewDraft): ReviewChanges | null {
+  const result = draft.base;
   const changes: ReviewChanges = {};
   if (!sameAnalysis(result.analysis, draft.analysis)) changes.analysis = draft.analysis;
   if (result.transcript.segments.some((segment) => draft.segmentTexts[segment.segment_id] !== segment.text)) {

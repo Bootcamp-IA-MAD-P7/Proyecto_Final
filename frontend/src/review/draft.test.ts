@@ -6,13 +6,13 @@ import { addItem, createDraft, draftChanges } from "./draft";
 const result = () => reviewMocks.get(reviewClassId)! as components["schemas"]["Result"];
 
 it("sends nothing when the teacher changed nothing", () => {
-  expect(draftChanges(result(), createDraft(result()))).toBeNull();
+  expect(draftChanges(createDraft(result()))).toBeNull();
 });
 
 it("sends only the analysis when the summary or an item changed", () => {
   const draft = createDraft(result());
   draft.analysis.items[0].category = "grammar";
-  const changes = draftChanges(result(), draft);
+  const changes = draftChanges(draft);
   expect(Object.keys(changes!)).toEqual(["analysis"]);
   expect(changes!.analysis!.items[0]).toMatchObject({ item_id: "item-vocabulary", category: "grammar" });
 });
@@ -20,7 +20,7 @@ it("sends only the analysis when the summary or an item changed", () => {
 it("sends the whole transcript with its voices when the text of an intervention changed", () => {
   const draft = createDraft(result());
   draft.segmentTexts["segment-02"] = "Buenos días.";
-  const changes = draftChanges(result(), draft);
+  const changes = draftChanges(draft);
   expect(Object.keys(changes!)).toEqual(["transcript"]);
   expect(changes!.transcript!.speakers).toEqual(result().transcript.speakers);
   expect(changes!.transcript!.segments.map((segment) => segment.text)).toEqual(["Hoy practicamos saludos.", "Buenos días."]);
@@ -29,7 +29,7 @@ it("sends the whole transcript with its voices when the text of an intervention 
 it("sends only the voices whose participant changed", () => {
   const draft = createDraft(result());
   draft.assignments["speaker-02"] = "demo-student";
-  expect(draftChanges(result(), draft)).toEqual({ speaker_assignments: [{ speaker_id: "speaker-02", participant_id: "demo-student" }] });
+  expect(draftChanges(draft)).toEqual({ speaker_assignments: [{ speaker_id: "speaker-02", participant_id: "demo-student" }] });
 });
 
 it("adds items with identifiers that are new and valid for the contract", () => {
