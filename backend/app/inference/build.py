@@ -1,9 +1,9 @@
 """The worker's pipeline, chosen with INFERENCE_PIPELINE (design of add-diarized-transcription).
 
 `models` joins `StagedPipeline` with the real adapters: FFmpeg, faster-whisper, pyannote
-Community-1 and the empty analysis until E4. `fake` keeps the synthetic result of the walking
-skeleton, to work without models. Building loads nothing: each adapter loads its model inside its
-stage, from MODELS_DIR, so a missing model fails the job and never the worker.
+Community-1 and local Qwen analysis. `fake` keeps the synthetic result of the walking skeleton,
+to work without models. Building loads nothing: each adapter loads its model inside its stage,
+from MODELS_DIR, so a missing model fails the job and never the worker.
 """
 
 from __future__ import annotations
@@ -13,10 +13,13 @@ from pathlib import Path
 
 from app.contract import JobStage
 from app.inference import diarization, normalization, transcription
-from app.inference.adapters import EmptyAnalyzer
 from app.inference.diarization import PyannoteDiarizer
 from app.inference.fake import FakePipeline
 from app.inference.normalization import FfmpegNormalizer
+from app.inference.pedagogical import PedagogicalAnalyzer
+from app.inference.pedagogical_model import MODEL_ID as ANALYSIS_MODEL_ID
+from app.inference.pedagogical_model import MODEL_REVISION as ANALYSIS_MODEL_REVISION
+from app.inference.pedagogical_model import model_path as analysis_model_path
 from app.inference.pipeline import InferencePipeline
 from app.inference.staged import StagedPipeline
 from app.inference.transcription import FasterWhisperTranscriber
@@ -55,7 +58,13 @@ def stage_models(settings: Settings) -> list[StageModel]:
             diarization.DEVICE,
             diarization.COMPUTE_TYPE,
         ),
-        StageModel(JobStage.ANALYZING, "empty", "-", "-", "-"),
+        StageModel(
+            JobStage.ANALYZING,
+            ANALYSIS_MODEL_ID,
+            ANALYSIS_MODEL_REVISION,
+            "cpu" if settings.analysis_gpu_layers == 0 else "configured-gpu",
+            "Q4_K_M",
+        ),
     ]
 
 
@@ -73,5 +82,14 @@ def build_pipeline(settings: Settings) -> InferencePipeline:
             models_dir=models_dir,
         ),
         diarizer=PyannoteDiarizer(models_dir=models_dir),
-        analyzer=EmptyAnalyzer(),
+        analyzer=PedagogicalAnalyzer(
+            Path(settings.analysis_llama_server_path),
+            analysis_model_path(models_dir),
+            context_tokens=settings.analysis_context_tokens,
+            max_tokens=settings.analysis_max_tokens,
+            context_overhead_tokens=settings.analysis_context_overhead_tokens,
+            seed=settings.analysis_seed,
+            temperature=settings.analysis_temperature,
+            gpu_layers=settings.analysis_gpu_layers,
+        ),
     )

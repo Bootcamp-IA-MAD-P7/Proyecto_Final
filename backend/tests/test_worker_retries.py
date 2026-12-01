@@ -148,6 +148,28 @@ def test_a_failure_that_is_not_transient_is_not_retried(store, metadata, clock):
     assert store.get_result(stored.class_id) is None
 
 
+@pytest.mark.parametrize(
+    ("error", "state", "retryable"),
+    [
+        (unavailable(), JobState.RETRY_WAIT, True),
+        (PipelineError(JobErrorCode.PROCESSING_FAILED, "Salida inválida."), JobState.FAILED, False),
+    ],
+)
+def test_analyzing_failures_follow_the_retry_policy_without_persisting_a_result(
+    store, metadata, clock, error, state, retryable
+):
+    stored = store.create_class(metadata, "demo-teacher")
+
+    job = worker(
+        store,
+        FlakyPipeline(failures=1, stage=JobStage.ANALYZING, error=error),
+        clock,
+    ).run_once()
+
+    assert (job.state, job.stage, job.error.retryable) == (state, JobStage.ANALYZING, retryable)
+    assert store.get_result(stored.class_id) is None
+
+
 def test_an_unexpected_error_is_not_retried(store, metadata, clock):
     store.create_class(metadata, "demo-teacher")
     pipeline = FlakyPipeline(failures=1, error=RuntimeError("fallo del código"))
