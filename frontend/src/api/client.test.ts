@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expiredJobHandler, receptionRejections } from "../mocks/handlers";
+import { automaticClassId, expiredJobHandler, receptionRejections, reviewClassId } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { createApiClient } from "./client";
 
@@ -52,5 +52,40 @@ describe("API client", () => {
     expect(error).toBeUndefined();
     expect(data?.state).toBe("expired");
     expect(data?.error).toBeNull();
+  });
+
+  it("versions a synthetic correction and rejects one from a stale version", async () => {
+    const client = createApiClient("synthetic-demo-teacher");
+    const path = { params: { path: { class_id: reviewClassId } } };
+    const saved = await client.PATCH("/v1/classes/{class_id}/review", { ...path, body: { expected_result_version: 1, changes: { speaker_assignments: [{ speaker_id: "speaker-01", participant_id: "demo-teacher" }] } } });
+    expect(saved.data).toMatchObject({ result_version: 2, review: { status: "in_review" } });
+    expect(saved.data?.transcript.speakers[0].participant_id).toBe("demo-teacher");
+    const stale = await client.PATCH("/v1/classes/{class_id}/review", { ...path, body: { expected_result_version: 1, changes: { analysis: { general_summary: "", items: [] } } } });
+    expect(stale.response.status).toBe(409);
+    expect(stale.error?.error.code).toBe("result_version_conflict");
+    const invalid = await client.PATCH("/v1/classes/{class_id}/review", { ...path, body: { expected_result_version: 2, changes: { speaker_assignments: [{ speaker_id: "speaker-09", participant_id: "demo-student" }] } } });
+    expect(invalid.response.status).toBe(422);
+    expect(invalid.error?.error.code).toBe("invalid_review_changes");
+  });
+
+  it("publishes a synthetic approval once and closes the result to corrections", async () => {
+    const client = createApiClient("synthetic-demo-teacher");
+    const path = { params: { path: { class_id: reviewClassId } } };
+    const first = await client.POST("/v1/classes/{class_id}/approve", { ...path, body: { expected_result_version: 1 } });
+    const again = await client.POST("/v1/classes/{class_id}/approve", { ...path, body: { expected_result_version: 1 } });
+    expect(first.data?.publication).toMatchObject({ status: "published", result_version: 1, mode: "teacher_approved" });
+    expect(again.data).toEqual(first.data);
+    const closed = await client.PATCH("/v1/classes/{class_id}/review", { ...path, body: { expected_result_version: 1, changes: { analysis: { general_summary: "", items: [] } } } });
+    expect(closed.error?.error.code).toBe("result_already_published");
+  });
+
+  it("serves the class detail and hides unpublished classes from the synthetic student", async () => {
+    const detail = await createApiClient("synthetic-demo-teacher").GET("/v1/classes/{class_id}", { params: { path: { class_id: reviewClassId } } });
+    expect(detail.data?.participants.map((participant) => participant.participant_id)).toEqual(["demo-teacher", "demo-student", "demo-student-02"]);
+    const student = createApiClient("synthetic-demo-student");
+    expect((await student.GET("/v1/classes/{class_id}/result", { params: { path: { class_id: reviewClassId } } })).response.status).toBe(404);
+    expect((await student.PATCH("/v1/classes/{class_id}/review", { params: { path: { class_id: automaticClassId } }, body: { expected_result_version: 1, changes: {} } })).response.status).toBe(403);
+    const published = await student.GET("/v1/classes/{class_id}/result", { params: { path: { class_id: automaticClassId } } });
+    expect(published.data?.publication).toMatchObject({ status: "published", mode: "automatic" });
   });
 });
