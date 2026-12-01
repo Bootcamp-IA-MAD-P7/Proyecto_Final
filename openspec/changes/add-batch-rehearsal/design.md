@@ -59,7 +59,7 @@ Un trabajo fallido no detiene el ensayo. Si vence el tiempo máximo, el informe 
 ### Composición del lote y equipo del ensayo
 
 - **Volumen:** el de un día de OBJ-5, diez clases de 30 a 60 minutos (de 5 a 10 horas de audio), con clases de dos voces y de tres a cinco (modalidades 1–1 y 1–4). Los clips sintéticos de uno o dos minutos no cuentan como clases del lote: no se extrapolan diez clases diarias desde clips cortos (#32).
-- **Origen:** los debates públicos, si su licencia lo permite (ARCHITECTURE §6: estar publicado no basta), y otras grabaciones conversacionales con licencia o simuladas con el consentimiento de quien habla, como propuso Lay (pregunta 11). Las clases reales autorizadas no pasan por la API: se miden con `make measure-stages`, que no guarda su transcripción ni sus hablantes. La composición final la confirma Glezino en la historia del ensayo.
+- **Origen:** los 5 debates vienen de sitios públicos como YouTube y no tienen una licencia conocida, así que solo se usan en este ensayo interno: no se versionan, no se publican y no se enseñan en la demo (decisión de Glezino). Si faltan horas, se añaden grabaciones conversacionales con licencia o simuladas con el consentimiento de quien habla, como propuso Lay (pregunta 11). Las clases reales autorizadas no pasan por la API: se miden con `make measure-stages`, que no guarda su transcripción ni sus hablantes. La composición final la confirma Glezino en la historia del ensayo.
 - **Equipo:** el de referencia de ARCHITECTURE §7. Antes del lote completo, un piloto con una sola clase larga comprueba que el worker cabe en la memoria de Docker. Si no cabe, se documenta y Glezino decide el ajuste (más memoria para Docker o la configuración del análisis), sin cambiar de modelo (ADR-0006).
 - **Independiente de E5:** el lote solo necesita el procesamiento, que está completo en `dev` desde E4, así que se ensaya en cuanto existen `make rehearse` y la medición del análisis, sin esperar a #106. Así los límites se conocen con margen antes del 15.
 
@@ -69,7 +69,7 @@ Un trabajo fallido no detiene el ensayo. Si vence el tiempo máximo, el informe 
 
 ### Demo y plan B
 
-- Las clases que se enseñan se procesan antes en el equipo de referencia, con un plazo de revisión que llegue al día de la demo, y se copian con `make db-backup`.
+- Las clases que se enseñan, sintéticas o simuladas con consentimiento, se procesan antes en el equipo de referencia, con un plazo de revisión que llegue al día de la demo, y se copian con `make db-backup`.
 - El plan B es restaurar esa copia. También sirve para presentar desde un equipo que no puede procesar, como uno con 4 GB para Docker: ahí la demo enseña lo ya procesado y no sube una clase en directo.
 - La web se comprueba en la configuración de producción con `make e2e` contra `make up-prod`, en el ensayo del lote y en la integración. No hay cambios previstos en la web.
 
