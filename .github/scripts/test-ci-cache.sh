@@ -66,6 +66,21 @@ check_config "CI production" prod "$cache_prod"
 grep -q -- "-f compose.override.yaml" <<< "$cache_dev" \
   || fail "CI development: must load compose.override.yaml explicitly"
 
+# The recipes run those command lines. The dev loop of `ci` is read from the Makefile, because
+# `make -n ci` would still run its $(MAKE) line; ci-production-build has none, so -n is safe there.
+ci_recipe=$(awk '/^ci:/ { inside = 1; next } inside && !/^\t/ { exit } inside' Makefile)
+grep -qF '$(CI_COMPOSE) --progress quiet run --rm --build' <<< "$ci_recipe" \
+  || fail "make ci: the dev images must be built with \$(CI_COMPOSE)"
+grep -qE '\$\(COMPOSE(_PROD)?\)' <<< "$ci_recipe" \
+  && fail "make ci: must not build with \$(COMPOSE) or \$(COMPOSE_PROD), which skip the cache"
+production_build() {
+  make -n -s --no-print-directory CI_CACHE="$1" ci-production-build
+}
+grep -qF "$cache_prod --progress quiet build" <<< "$(production_build gha)" \
+  || fail "make ci-production-build CI_CACHE=gha must build with the cache"
+grep -qF "$local_prod --progress quiet build" <<< "$(production_build "")" \
+  || fail "make ci-production-build must build without the cache by default"
+
 if make -s --no-print-directory CI_CACHE=other --eval 'noop: ; @:' noop >/dev/null 2>&1; then
   fail "make must reject a CI_CACHE other than empty or gha"
 fi
