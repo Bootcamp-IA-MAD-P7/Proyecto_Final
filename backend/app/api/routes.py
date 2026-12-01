@@ -3,8 +3,7 @@
 They declare inputs, outputs and errors of the contract and answer from the JobStore. Access to
 each class is resolved on the server (spec api-access). The audio of a class is validated and kept
 in the private AudioStorage (add-class-reception). Review and approval save versions and publish
-through the JobStore (add-review-and-publication); the class list and detail answer the contract
-examples until its backend story.
+through the JobStore (add-review-and-publication), which also lists the classes each caller sees.
 """
 
 from __future__ import annotations
@@ -12,8 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
-from functools import cache
-from pathlib import Path as FilePath
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, Header, Path, Request, UploadFile, status
@@ -68,8 +65,6 @@ from app.storage import (
     UnsupportedAudioError,
     receive_audio,
 )
-
-EXAMPLES = FilePath(__file__).resolve().parents[1] / "contract" / "examples"
 
 
 def get_store(request: Request) -> JobStore:
@@ -256,8 +251,8 @@ def _same_submission(
     ),
     responses=_errors(),
 )
-def list_classes() -> ClassList:
-    return ClassList.model_validate(_example("class-list.json"))
+def list_classes(principal: CurrentPrincipal, store: Store) -> ClassList:
+    return ClassList(classes=store.list_classes(principal))
 
 
 @router.get(
@@ -268,8 +263,11 @@ def list_classes() -> ClassList:
     description="Classes the caller cannot see answer 404, like unknown ones.",
     responses=_errors(),
 )
-def get_class(class_id: ClassId) -> ClassDetail:
-    return ClassDetail.model_validate({**_example("class-detail.json"), "class_id": class_id})
+def get_class(class_id: ClassId, principal: CurrentPrincipal, store: Store) -> ClassDetail:
+    detail = store.get_class_detail(class_id, principal)
+    if detail is None:
+        raise _not_available()
+    return detail
 
 
 @router.get(
@@ -412,8 +410,3 @@ def _visible_class(store: JobStore, principal: Principal, class_id: str) -> Stor
     if stored is None or not can_see(principal, stored):
         raise _not_available()
     return stored
-
-
-@cache
-def _example(name: str) -> dict[str, Any]:
-    return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
