@@ -10,7 +10,10 @@ from pathlib import Path
 
 from app.auth.principal import Role
 
-DEFAULT_DEV_USERS = "demo-teacher:teacher,demo-student:student,coteach-service:service"
+# demo-other-student takes part in no synthetic class: it sees what an outsider sees.
+DEFAULT_DEV_USERS = (
+    "demo-teacher:teacher,demo-student:student,demo-other-student:student,coteach-service:service"
+)
 DEVELOPMENT_AUTH_SECRET = "dev-only-secret-change-me-0123456789abcdef"
 MIN_AUTH_SECRET_LENGTH = 32
 """Minimum HS256 secret length, as required by RFC 7518 §3.2."""
