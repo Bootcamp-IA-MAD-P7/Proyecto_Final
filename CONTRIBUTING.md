@@ -158,7 +158,7 @@ La versión de OpenSpec está fijada en `ci.yml` (`OPENSPEC_VERSION`) y en el [R
 
 ### Prueba de extremo a extremo
 
-La prueba E2E (Playwright contra lo levantado, con los modelos reales) no corre en el CI: necesita los modelos, un navegador y varios minutos de CPU por clase. Por eso la sección de integración de cada cambio ([WORKFLOW §5](WORKFLOW.md#trabajo-por-capas)) la ejecuta en local antes de abrir su PR: `make up`, `make e2e-install` una vez por equipo y `make e2e`. El resultado va en la «Validación» del PR. Cómo prepararla (modelos, audio sintético y puertos): [README](README.md#prueba-de-extremo-a-extremo).
+La prueba E2E (Playwright contra lo levantado, con los modelos reales) no corre en el CI: necesita los modelos, un navegador y varios minutos de CPU por clase. Por eso la sección de integración de cada cambio ([WORKFLOW §5](WORKFLOW.md#trabajo-por-capas)) la ejecuta en local antes de abrir su PR: `make up-e2e` (`make up` con el plazo de revisión corto de la prueba), `make e2e-install` una vez por equipo y `make e2e`. El resultado va en la «Validación» del PR. Cómo prepararla (modelos, audio sintético y puertos): [README](README.md#prueba-de-extremo-a-extremo).
 
 ## 9. Versiones y releases
 
@@ -230,7 +230,7 @@ El pie solo sube la versión. Si `X.Y.Z` es mayor que la que darían los tipos d
 
 - El `Makefile` de la raíz es la única entrada para los comandos del proyecto. `make help` los lista con su descripción, así que el README no los repite.
 - Cada objetivo lleva un comentario `## descripción` en su línea para que aparezca en `make help`.
-- Objetivos generales: `setup` (prepara el clon: hooks, `.env` e instalación de todo), `up`, `down` y `logs` (todo con Docker, en desarrollo), `up-prod` (todo con la configuración de producción), `test` y `lint` (en local), `ci` (lo que ejecuta el CI, en Docker), y `e2e-install` y `e2e` (la prueba de extremo a extremo en el equipo, contra lo levantado; §8). Los de configuración de GitHub y de las herramientas de IA también están en `make help`.
+- Objetivos generales: `setup` (prepara el clon: hooks, `.env` e instalación de todo), `up`, `down` y `logs` (todo con Docker, en desarrollo), `up-prod` (todo con la configuración de producción), `test` y `lint` (en local), `ci` (lo que ejecuta el CI, en Docker), y `up-e2e`, `e2e-install` y `e2e` (la prueba de extremo a extremo en el equipo, contra lo levantado con `up-e2e`; §8). Los de configuración de GitHub y de las herramientas de IA también están en `make help`.
 - Objetivos por servicio, con el nombre del servicio como prefijo: `<servicio>-install`, `<servicio>-dev` (solo ese servicio, en local sin Docker), `<servicio>-test`, `<servicio>-lint`, y `<servicio>-up`, `<servicio>-down` y `<servicio>-logs` (solo ese servicio, con Docker). `worker` y `maintenance` comparten `backend/`, así que tienen objetivos propios con Docker: `worker-up`, `worker-down`, `worker-logs`, `maintenance-up`, `maintenance-down` y `maintenance-logs`.
 - Cada servicio vive en su carpeta con su propio `Makefile`, que define `install`, `dev`, `test` y `lint` para trabajar en local. El `Makefile` de la raíz detecta esas carpetas y genera los objetivos por servicio; no hay que tocarlo al añadir un servicio.
 - Los nombres de los objetivos van en inglés y en kebab-case.
