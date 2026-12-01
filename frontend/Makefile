@@ -24,5 +24,5 @@ generate-api: ## Generate TypeScript types from the OpenAPI contract
 e2e-install: ## Install the Chromium browser of Playwright (once per machine)
 	npx playwright install chromium
 
-e2e: ## Run the end-to-end tests against the running stack (make up)
+e2e: ## Run the end-to-end tests against the running stack (make up-e2e)
 	npx playwright test
