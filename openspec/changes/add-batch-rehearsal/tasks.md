@@ -2,7 +2,7 @@
 
 Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas)). Las secciones 1 a 5 solo dependen de lo que ya está en `dev`; la 6 ensaya el flujo completo y espera a las integraciones de E4 (#77) y E5 (#106).
 
-## 1. Duración de las etapas y ensayo por lotes (backend)
+## 1. Duración de las etapas y ensayo por lotes (backend) · #118
 
 **Criterios de aceptación:**
 - El worker registra `job stage finished` con el trabajo, la etapa, el resultado y la duración de cada etapa, también cuando falla, sin contenido de la clase.
@@ -17,7 +17,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 - [ ] 1.3 Añadir `make rehearse AUDIO_DIR=… [TIMEOUT=…]`, que muestrea `docker stats` y lee los logs del worker en el equipo y llama al script; añadir `rehearsals/` a `.gitignore`.
 - [ ] 1.4 Comprobar el ensayo con dos clases sintéticas de `two-voices.sh` contra `make up` y que el informe no contiene texto ni nombres de archivo; documentar el comando en el README.
 
-## 2. Copia y restauración de la base de datos (backend)
+## 2. Copia y restauración de la base de datos (backend) · #119
 
 **Criterios de aceptación:**
 - `make db-backup` deja una copia de la base de datos en `backups/`, fuera de Git y sin audio.
@@ -31,7 +31,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 - [ ] 2.3 Test de integración sobre PostgreSQL: un trabajo sin terminar con el audio vencido queda `expired` en el primer ciclo de `maintenance` y el worker no lo reclama; un trabajo cuyo audio no existe falla con un error seguro.
 - [ ] 2.4 Comprobar a mano copia y restauración con `make up-prod` y describir el resultado en el PR; actualizar ARCHITECTURE §6 y §9.
 
-## 3. Medición del análisis pedagógico (inferencia)
+## 3. Medición del análisis pedagógico (inferencia) · #120
 
 **Criterios de aceptación:**
 - `make measure-stages AUDIO=<archivo>` mide también la etapa de análisis con el modelo de E4, en su propio proceso, con segundos por minuto de audio y pico de memoria.
@@ -44,7 +44,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 - [ ] 3.2 Informar la etapa como no disponible cuando falta el modelo; test del caso.
 - [ ] 3.3 Medir una de las grabaciones del equipo de referencia y añadir la fila del análisis a la tabla de ARCHITECTURE §7.
 
-## 4. Web en configuración de producción y guion de la demo (frontend)
+## 4. Web en configuración de producción y guion de la demo (frontend) · #121
 
 **Criterios de aceptación:**
 - Con `make up-prod` y el emisor de pruebas, la web servida por nginx permite subir una clase, ver su progreso, revisarla, aprobarla y verla como alumno, sin errores en la consola ni llamadas a orígenes no configurados.
@@ -55,7 +55,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 - [ ] 4.1 Recorrer la web con `make up-prod` y corregir lo que solo falle en la construcción de producción (rutas, variables de entorno, CORS); test si el fallo lo permite.
 - [ ] 4.2 Escribir el guion de la demo en `docs/OPERATIONS.md` (sección «Demo»), con las clases que se procesan antes y el plan B.
 
-## 5. Guía de operación para CoTeach (docs)
+## 5. Guía de operación para CoTeach (docs) · #122
 
 **Criterios de aceptación:**
 - `docs/OPERATIONS.md` explica requisitos del equipo, puesta en marcha con `make up-prod`, modelos, purga, copia y restauración, actualización de modelos con evaluación previa, diagnóstico y límites, y enlaza en lugar de copiar.
@@ -68,7 +68,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 - [ ] 5.2 Registrarla en el mapa de WORKFLOW §2 y enlazarla desde README y ARCHITECTURE §7 y §9.
 - [ ] 5.3 Pedir a otra persona del equipo que la siga en un clon limpio y corregir lo que falle.
 
-## 6. Ensayo del lote de extremo a extremo (integración)
+## 6. Ensayo del lote de extremo a extremo (integración) · #123
 
 **Criterios de aceptación:**
 - Con `make up-prod`, un lote de 8 a 10 clases públicas y sintéticas (composición confirmada por Glezino) recorre recepción, transcripción, análisis, revisión y publicación, y `make rehearse` produce su informe.
