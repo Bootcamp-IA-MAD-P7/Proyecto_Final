@@ -71,16 +71,18 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 ## 6. Ensayo del lote de extremo a extremo (integración)
 
 **Criterios de aceptación:**
-- Con `make up-prod`, un lote de 8 a 10 clases (composición confirmada por Glezino) recorre recepción, transcripción, análisis, revisión y publicación, y `make rehearse` produce su informe.
+- Con `make up-prod`, un lote de 8 a 10 clases públicas y sintéticas (composición confirmada por Glezino) recorre recepción, transcripción, análisis, revisión y publicación, y `make rehearse` produce su informe.
+- Las clases reales autorizadas se miden solo con `make measure-stages`, sin pasar por la API ni guardar transcripción ni hablantes.
 - ARCHITECTURE §7 registra el volumen ensayado, el equipo, los tiempos por etapa, los picos de memoria, los fallos y los límites para diez clases diarias, sin contenido de clase (RNF-04).
 - La guía de operación tiene los comandos reales y una restauración ensayada sobre la base de datos del lote.
 - `make ci` pasa y `verify` del cambio completo no deja discrepancias.
 
 **Depende de:** 1, 2, 3, 4, 5 y las integraciones de E4 (#77) y E5 (#106)
 
-- [ ] 6.1 Confirmar con Glezino la composición del lote y preparar la carpeta en su equipo, fuera del repositorio.
+- [ ] 6.1 Confirmar con Glezino la composición del lote (debates públicos y sintéticas) y preparar la carpeta en su equipo, fuera del repositorio.
 - [ ] 6.2 Ejecutar `make rehearse` con el lote sobre `make up-prod` y guardar el informe fuera de Git.
-- [ ] 6.3 Aprobar una clase del lote y dejar que otra se publique sola con un plazo corto; verificar lo que ve el alumnado.
-- [ ] 6.4 Copiar la base de datos del lote, restaurarla y comprobar que el servicio vuelve al mismo estado.
-- [ ] 6.5 Registrar los resultados y límites en ARCHITECTURE §7 y completar la guía de operación con los comandos reales.
-- [ ] 6.6 Ejecutar `verify` del cambio completo, `sync` y `archive` (skill `pull-requests`) con `Closes #8`; verificar que `openspec validate --strict` pasa y que `service-operation` recoge los requisitos nuevos.
+- [ ] 6.3 Medir las clases reales autorizadas con `make measure-stages` en el mismo equipo y guardar solo sus números.
+- [ ] 6.4 Aprobar una clase del lote y dejar que otra se publique sola con un plazo corto; verificar lo que ve el alumnado.
+- [ ] 6.5 Copiar la base de datos del lote, restaurarla y comprobar que el servicio vuelve al mismo estado.
+- [ ] 6.6 Registrar los resultados del lote y de las clases reales, y los límites, en ARCHITECTURE §7 y completar la guía de operación con los comandos reales.
+- [ ] 6.7 Ejecutar `verify` del cambio completo, `sync` y `archive` (skill `pull-requests`) con `Closes #8`; verificar que `openspec validate --strict` pasa y que `service-operation` recoge los requisitos nuevos.

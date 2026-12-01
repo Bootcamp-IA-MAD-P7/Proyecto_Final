@@ -62,11 +62,13 @@ El script es Python y se ejecuta en la imagen de desarrollo del backend con la A
 
 ### Composición del lote
 
-8 a 10 clases: los 5 debates públicos usados en E3, clases sintéticas de `two-voices.sh` y las clases reales autorizadas, procesadas solo en el equipo de referencia. La composición final la confirma Glezino antes de la historia de integración. Las grabaciones reales no se suben a ningún sitio ni se versionan, y del lote solo se publican números (RNF-01, RNF-04).
+El lote que recorre el servicio por la API (`make rehearse`) son 8 a 10 clases: los 5 debates públicos usados en E3 y clases sintéticas de `two-voices.sh`. La composición final la confirma Glezino antes de la historia de integración.
+
+Las clases reales autorizadas no entran en el lote: el servicio guardaría su transcripción, sus hablantes y su repaso en la base de datos. Solo se miden con `make measure-stages`, que procesa cada etapa en procesos temporales y únicamente imprime números, para estimar tiempos y memoria con la duración y las voces de una clase de verdad, como en E3. No se guarda ningún dato de su transcripción ni de sus hablantes, ni salen del equipo (RNF-01, RNF-04).
 
 ## Risks / Trade-offs
 
 - **Duración del ensayo:** a unos 54 s por minuto de audio más el análisis, un lote de clases de una hora puede ocupar el equipo de 8 a 12 horas → lanzarlo de noche, con el tiempo máximo del ensayo por encima de esa estimación, y documentar el tiempo real.
 - **Memoria de clases largas:** la transcripción de una clase de dos horas rondaría 7 GiB, cerca del límite de Docker → el informe registra el pico y la guía documenta el límite observado.
-- **Representatividad:** debates y clases sintéticas no tienen la dinámica de una clase grupal → el informe separa los resultados por origen del audio sin nombrarlo y la limitación queda escrita.
+- **Representatividad:** debates y clases sintéticas no tienen la dinámica de una clase → las clases reales se miden aparte con `make measure-stages`, ARCHITECTURE §7 compara ambas mediciones y la limitación queda escrita.
 - **Restauración sobre datos vivos:** `pg_restore --clean` borra lo que hay → el objetivo pide confirmación explícita y la guía lo advierte.

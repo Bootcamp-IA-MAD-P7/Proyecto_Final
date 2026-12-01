@@ -12,7 +12,7 @@ E6 del [ROADMAP](../../../docs/ROADMAP.md), épica [#8](https://github.com/Bootc
 - **Medición del análisis:** `make measure-stages` mide también la etapa de análisis con el modelo de E4, igual que las demás.
 - **Web en configuración de producción y guion de la demo:** la demo completa se comprueba con `make up-prod` (artefacto estático servido por nginx) y se escribe el guion de la presentación del 15.
 - **Guía de operación:** `docs/OPERATIONS.md`, nuevo y registrado en el mapa de documentación: requisitos del equipo, puesta en marcha en producción local, modelos, purga, copia y restauración, actualización de modelos con evaluación previa, diagnóstico y límites conocidos.
-- **Ensayo del lote:** un lote de 8 a 10 clases (5 debates públicos, clases sintéticas y las clases reales autorizadas, procesadas solo en el equipo; composición final por confirmar) recorre recepción, transcripción, análisis, revisión y publicación, y sus resultados se registran en ARCHITECTURE §7.
+- **Ensayo del lote:** un lote de 8 a 10 clases (5 debates públicos y clases sintéticas; composición final por confirmar) recorre recepción, transcripción, análisis, revisión y publicación. Las clases reales autorizadas no entran en el lote: solo se miden con `make measure-stages`, sin guardar transcripción ni hablantes, para estimar tiempos y memoria. Los resultados se registran en ARCHITECTURE §7.
 
 Fuera de alcance: acelerar la diarización, una imagen del worker con GPU y cualquier despliegue en servidor (ARCHITECTURE §11, ADR-0005); copias de seguridad automáticas, cifradas o programadas; límites de carga o concurrencia nuevos; decidir si las grabaciones reales pueden enseñarse en la demo pública (PRD §14); umbrales de calidad (PRD §14).
 
