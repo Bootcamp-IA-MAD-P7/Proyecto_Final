@@ -56,7 +56,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 
 **Depende de:** 1, 3
 
-- [ ] 4.1 Confirmar con Glezino la composición y el origen del lote, con la licencia de cada audio externo, y preparar la carpeta y el archivo de voces en el equipo de referencia, fuera del repositorio.
+- [ ] 4.1 Confirmar con Glezino la composición del lote y preparar la carpeta y el archivo de voces en el equipo de referencia, fuera del repositorio; los debates públicos solo se usan en este ensayo interno.
 - [ ] 4.2 Hacer un piloto con una clase larga (`make rehearse`) y `make e2e` contra `make up-prod`; si el worker no cabe en la memoria de Docker o algo falla, parar, documentarlo y proponer el ajuste a Glezino o abrir un bug.
 - [ ] 4.3 Ejecutar el lote completo con `make rehearse` y guardar el informe fuera de Git.
 - [ ] 4.4 Medir las clases reales autorizadas con `make measure-stages` en el mismo equipo y guardar solo sus números.
