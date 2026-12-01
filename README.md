@@ -109,11 +109,14 @@ Si falta un modelo de ASR o diarización, el trabajo falla temporalmente como `p
 
 #### Prueba de extremo a extremo
 
-La prueba E2E recorre la demo con Playwright en tu equipo, contra lo que esté levantado y con los modelos descargados. Antes de abrir el navegador, `make e2e` comprueba que los modelos están en el volumen y genera con espeak-ng una clase sintética de dos voces que se turnan (`backend/scripts/two-voices.sh`, en la imagen de desarrollo del worker). Ese audio no se versiona ni contiene datos reales. La prueba sube esa clase y espera su transcripción con dos personas hablantes; sube también un tono sin voz y espera el aviso de que no se ha detectado voz. En CPU, cada clase tarda unos minutos.
+La prueba E2E recorre la demo con Playwright en tu equipo, contra lo que esté levantado con `make up-e2e` y con los modelos descargados. `make up-e2e` es `make up` con `compose.e2e.yaml`: un plazo de revisión de 3 minutos, un ciclo de `maintenance` de 5 segundos y los usuarios sintéticos de la prueba, incluido un alumno que no participa en ninguna clase (`demo-other-student`, «Estudiante de otra clase» en la web). Antes de abrir el navegador, `make e2e` comprueba que los modelos están en el volumen y genera con espeak-ng una lección sintética de dos voces que se turnan (`backend/scripts/pedagogical-two-voices.sh`, en la imagen de desarrollo del worker). Ese audio no se versiona ni contiene datos reales.
+
+La prueba sube esa lección dos veces. En la primera, la docente revisa el repaso, corrige el resumen, asigna una voz al alumno y aprueba; el alumno participante ve exactamente la versión aprobada, y el de otra clase ni la ve ni la abre. La segunda nadie la revisa: `maintenance` la publica al vencer el plazo y el alumno la ve como publicada. Sube también un tono sin voz y un archivo que no es audio. En CPU, cada clase tarda unos minutos y la prueba entera, unos 15.
 
 ```sh
 make e2e-install   # una vez por equipo: descarga Chromium
-make e2e           # contra make up o make up-prod, con los puertos del .env de la raíz
+make up-e2e        # plazo de revisión corto; vuelve a make up al terminar
+make e2e           # con los puertos del .env de la raíz
 ```
 
 El audio original se guarda en el volumen con nombre `audio-data`, montado en `/app/data/audio` en `backend`, `worker` y `maintenance`. No está dentro de Git ni se incluye en copias de seguridad. Con `make up` o `make up-prod`, la ruta del montaje la fija `AUDIO_STORAGE_DIR` en el `.env` de la raíz, como ruta absoluta dentro del contenedor; el mismo valor se pasa a los tres servicios. La imagen de producción solo prepara permisos para la ruta por defecto `/app/data/audio`: si se cambia, hay que asegurar que el nuevo punto de montaje sea escribible por el usuario `app` (uid 10001). `backend/.env` sigue usando `data/audio` para ejecutar el servicio sin Compose. El plazo de conservación se configura con `AUDIO_RETENTION_DAYS` en `backend/.env`.
