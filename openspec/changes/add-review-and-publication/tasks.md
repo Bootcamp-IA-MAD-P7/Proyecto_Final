@@ -98,11 +98,11 @@ Plan de la funcionalidad `add-review-and-publication` (E5, épica #6). Una secci
 
 **Depende de:** 1
 
-- [ ] 6.1 Añadir a MSW la lista de clases de cada rol con clases sintéticas en cada estado; verificar con tests del cliente que cumplen los tipos.
-- [ ] 6.2 Crear la página «Mis clases» de la docente con el estado localizado y el plazo de cada clase y el enlace a su progreso o a su resultado; verificar con tests de componentes y de integración.
-- [ ] 6.3 Mostrar en el espacio del alumnado sus clases publicadas y el estado vacío; verificar con tests que no consulta resultados hasta abrir uno y que no muestra controles docentes.
-- [ ] 6.4 Ajustar la navegación y la entrada de cada rol sin ofrecer rutas que no existen; verificar con tests de navegación y de cambio de sesión.
-- [ ] 6.5 Comprobar la accesibilidad y la disposición en escritorio, tableta y móvil con las pruebas establecidas del frontend.
+- [x] 6.1 Añadir a MSW la lista de clases de cada rol con clases sintéticas en cada estado; verificar con tests del cliente que cumplen los tipos.
+- [x] 6.2 Crear la página «Mis clases» de la docente con el estado localizado y el plazo de cada clase y el enlace a su progreso o a su resultado; verificar con tests de componentes y de integración.
+- [x] 6.3 Mostrar en el espacio del alumnado sus clases publicadas y el estado vacío; verificar con tests que no consulta resultados hasta abrir uno y que no muestra controles docentes.
+- [x] 6.4 Ajustar la navegación y la entrada de cada rol sin ofrecer rutas que no existen; verificar con tests de navegación y de cambio de sesión.
+- [x] 6.5 Comprobar la accesibilidad y la disposición en escritorio, tableta y móvil con las pruebas establecidas del frontend.
 
 ## 7. Revisión y publicación de extremo a extremo (integración) · #106
 
