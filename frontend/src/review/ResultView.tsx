@@ -125,6 +125,7 @@ export function ResultView({ result, participants, canReview, token, queryKey, o
   const reload = async () => {
     setDraft(null); setStale(false); setNotice(null); setConfirming(false);
     await onReload();
+    setFocusAfter("status");
   };
 
   const busy = save.isPending || approve.isPending;
@@ -143,7 +144,7 @@ export function ResultView({ result, participants, canReview, token, queryKey, o
         </div>
         <div className="actions">
           <Button disabled={busy || stale} type="submit"><Icon name="check" />{save.isPending ? "Guardando…" : "Guardar la corrección"}</Button>
-          <Button disabled={busy} onClick={() => { setDraft(null); setNotice(null); setFocusAfter("edit"); }} type="button" variant="secondary">Descartar los cambios</Button>
+          <Button disabled={busy} onClick={() => { setDraft(null); setNotice(null); setFocusAfter(stale ? "status" : "edit"); }} type="button" variant="secondary">Descartar los cambios</Button>
         </div>
       </form>
       : <div className="result-columns"><TranscriptPanel participants={participants} transcript={result.transcript} /><AnalysisPanel analysis={result.analysis} /></div>}
