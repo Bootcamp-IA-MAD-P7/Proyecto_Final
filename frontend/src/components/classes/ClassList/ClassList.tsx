@@ -37,7 +37,7 @@ export function ClassList({ classes, labelledBy, role }: ClassListProps) {
     const action = hasResult ? "Abrir resultado" : "Ver progreso";
     return <li className={styles.item} key={summary.class_id}>
       <div className={styles.summary}>
-        <div className={styles.header}><h2 className={styles.title}>Clase {summary.external_class_id}</h2><StatusBadge tone={status.tone}>{status.label}</StatusBadge></div>
+        <div className={styles.header}><h2 className={styles.title}>Clase {summary.external_class_id}</h2><StatusBadge announce={false} tone={status.tone}>{status.label}</StatusBadge></div>
         <p className={styles.meta}>Enviada el <DateTime instant={summary.submitted_at} /></p>
         <ClassNote role={role} summary={summary} />
       </div>

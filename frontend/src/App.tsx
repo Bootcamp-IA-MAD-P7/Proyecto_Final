@@ -29,7 +29,7 @@ function useClassList() {
 }
 
 function ClassListContent({ classes, empty, labelledBy, role }: { classes: ReturnType<typeof useClassList>; empty: ReactNode; labelledBy: string; role: "teacher" | "student" }) {
-  if (classes.isPending) return <p>Cargando clases…</p>;
+  if (classes.isPending) return <p role="status">Cargando clases…</p>;
   if (classes.isError) return <InlineNotice tone="error">{classes.error.message}</InlineNotice>;
   if (classes.data.length === 0) return empty;
   return <ClassList classes={classes.data} labelledBy={labelledBy} role={role} />;
