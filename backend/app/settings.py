@@ -48,6 +48,17 @@ def _whole(env: Mapping[str, str], name: str, default: int, *, maximum: int | No
     return value
 
 
+def _nonnegative_whole(env: Mapping[str, str], name: str, default: int) -> int:
+    raw = env.get(name)
+    try:
+        value = int(raw) if raw else default
+    except ValueError:
+        raise ValueError(f"{name} must be a whole number") from None
+    if value < 0:
+        raise ValueError(f"{name} must be a whole number of 0 or above")
+    return value
+
+
 def _dev_users(value: str) -> dict[str, Role]:
     users: dict[str, Role] = {}
     for entry in filter(None, (item.strip() for item in value.split(","))):
@@ -112,6 +123,15 @@ class Settings:
     """Quantization of the transcription model on CPU."""
     asr_language: str = ""
     """Forced language; empty detects it per phrase."""
+    analysis_llama_server_path: str = "/usr/local/bin/llama-server"
+    """Pinned local llama.cpp server; it is never a remote inference endpoint."""
+    analysis_context_tokens: int = 4096
+    analysis_max_tokens: int = 1024
+    analysis_context_overhead_tokens: int = 512
+    analysis_seed: int = 42
+    analysis_temperature: float = 0.2
+    analysis_gpu_layers: int = 0
+    """CPU is portable by default; GPU layers require an explicit validated deployment setting."""
 
     def __post_init__(self) -> None:
         if self.app_env == PRODUCTION_APP_ENV:
@@ -126,6 +146,13 @@ class Settings:
             raise ValueError("INFERENCE_PIPELINE must be 'models' or 'fake'")
         if self.asr_model != "small":
             raise ValueError("ASR_MODEL only supports 'small'")
+        if self.analysis_max_tokens >= self.analysis_context_tokens:
+            raise ValueError("ANALYSIS_MAX_TOKENS must leave room in ANALYSIS_CONTEXT_TOKENS")
+        if (
+            self.analysis_max_tokens + self.analysis_context_overhead_tokens
+            >= self.analysis_context_tokens
+        ):
+            raise ValueError("ANALYSIS context reservation must leave room for the prompt")
 
     def _validate_production_auth_secret(self) -> None:
         secret = self.auth_secret
@@ -187,4 +214,23 @@ class Settings:
             asr_device=env.get("ASR_DEVICE") or defaults.asr_device,
             asr_compute_type=env.get("ASR_COMPUTE_TYPE") or defaults.asr_compute_type,
             asr_language=env.get("ASR_LANGUAGE") or defaults.asr_language,
+            analysis_llama_server_path=(
+                env.get("ANALYSIS_LLAMA_SERVER_PATH") or defaults.analysis_llama_server_path
+            ),
+            analysis_context_tokens=_whole(
+                env, "ANALYSIS_CONTEXT_TOKENS", defaults.analysis_context_tokens
+            ),
+            analysis_max_tokens=_whole(env, "ANALYSIS_MAX_TOKENS", defaults.analysis_max_tokens),
+            analysis_context_overhead_tokens=_nonnegative_whole(
+                env,
+                "ANALYSIS_CONTEXT_OVERHEAD_TOKENS",
+                defaults.analysis_context_overhead_tokens,
+            ),
+            analysis_seed=int(env.get("ANALYSIS_SEED") or defaults.analysis_seed),
+            analysis_temperature=_number(
+                env, "ANALYSIS_TEMPERATURE", defaults.analysis_temperature, zero=True
+            ),
+            analysis_gpu_layers=_nonnegative_whole(
+                env, "ANALYSIS_GPU_LAYERS", defaults.analysis_gpu_layers
+            ),
         )

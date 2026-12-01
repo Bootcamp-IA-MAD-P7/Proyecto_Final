@@ -112,6 +112,39 @@ def test_asr_settings_have_cpu_int8_defaults():
     assert (settings.asr_compute_type, settings.asr_language) == ("int8", "")
 
 
+def test_pedagogical_analysis_has_reproducible_cpu_defaults():
+    settings = Settings.from_env({})
+
+    assert settings.analysis_llama_server_path == "/usr/local/bin/llama-server"
+    assert (
+        settings.analysis_context_tokens,
+        settings.analysis_max_tokens,
+        settings.analysis_context_overhead_tokens,
+        settings.analysis_seed,
+        settings.analysis_temperature,
+        settings.analysis_gpu_layers,
+    ) == (4096, 1024, 512, 42, 0.2, 0)
+
+
+def test_pedagogical_analysis_allows_explicit_gpu_layers_without_a_fallback():
+    settings = Settings.from_env({"ANALYSIS_GPU_LAYERS": "99"})
+
+    assert settings.analysis_gpu_layers == 99
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("ANALYSIS_GPU_LAYERS", "-1"),
+        ("ANALYSIS_CONTEXT_OVERHEAD_TOKENS", "-1"),
+        ("ANALYSIS_CONTEXT_TOKENS", "1024"),
+    ],
+)
+def test_invalid_pedagogical_analysis_settings_are_rejected(name, value):
+    with pytest.raises(ValueError, match="ANALYSIS"):
+        Settings.from_env({name: value})
+
+
 def test_asr_settings_come_from_the_environment():
     settings = Settings.from_env(
         {

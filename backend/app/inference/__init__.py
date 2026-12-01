@@ -2,6 +2,7 @@
 
 # Importing the adapters registers their downloads and measurements in the model registry.
 import app.inference.diarization
+import app.inference.pedagogical_model
 import app.inference.transcription  # noqa: F401
 from app.inference.adapters import EmptyAnalyzer
 from app.inference.fake import FakePipeline
