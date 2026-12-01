@@ -4,8 +4,10 @@ import os
 import threading
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from app.contract import ClassMetadata, JobState, PublicationMode, PublicationStatus, Result
-from app.jobs import AudioAsset, InMemoryJobStore
+from app.jobs import AudioAsset, InMemoryJobStore, JobStore, PostgresJobStore
 from app.logs import JsonFormatter
 from app.maintenance import Maintenance
 from app.storage import DiskAudioStorage
@@ -218,8 +220,15 @@ def test_a_cycle_leaves_a_result_unpublished_before_its_deadline():
     assert store.get_job(stored.job_id).state is JobState.READY_FOR_REVIEW
 
 
-def test_a_result_due_while_stopped_is_published_once_at_startup(caplog):
-    store = InMemoryJobStore()
+@pytest.fixture(params=["memory", "postgres"])
+def any_store(request) -> JobStore:
+    if request.param == "memory":
+        return InMemoryJobStore()
+    return PostgresJobStore(request.getfixturevalue("pg"))
+
+
+def test_a_result_due_while_stopped_is_published_once_at_startup(any_store, caplog):
+    store = any_store
     stored = finished_class(store)
     restarted_at = DUE + timedelta(days=2)
     stop = threading.Event()
