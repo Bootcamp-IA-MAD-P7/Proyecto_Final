@@ -1,20 +1,11 @@
 import type { components } from "../../../api/schema";
-import { formatAnalysisCategory } from "../../../presentation";
+import { analysisCategories as categories, formatAnalysisCategory } from "../../../presentation";
 import { Card } from "../../ui/Card/Card";
 import { Icon } from "../../ui/Icon/Icon";
 import styles from "./AnalysisPanel.module.css";
 
 type Analysis = components["schemas"]["Analysis"];
 type AnalysisCategory = components["schemas"]["AnalysisCategory"];
-
-const categories: AnalysisCategory[] = [
-  "vocabulary",
-  "grammar",
-  "errors_corrections",
-  "reinforced_successes",
-  "key_concepts",
-  "resolved_questions"
-];
 
 interface AnalysisPanelProps {
   analysis: Analysis;

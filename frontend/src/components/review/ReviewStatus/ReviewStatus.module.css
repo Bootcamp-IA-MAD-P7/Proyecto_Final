@@ -1,0 +1,4 @@
+@import "../../../styles/tokens.css";
+
+.status { align-items: center; display: flex; flex-wrap: wrap; gap: var(--ct-space-2) var(--ct-space-3); }
+.status p { color: var(--ct-color-ink); margin: 0; overflow-wrap: anywhere; }

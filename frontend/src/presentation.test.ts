@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatAnalysisCategory, formatProcessingStage } from "./presentation";
+import { formatAnalysisCategory, formatDateTime, formatProcessingStage, formatPublicationMode, formatReviewStatus, speakerLabels } from "./presentation";
 
 it("localizes the processing stages returned by the API", () => {
   expect(formatProcessingStage("normalizing")).toBe("Preparando el audio");
@@ -16,4 +16,23 @@ it("localizes pedagogical categories without changing API values", () => {
   expect(formatAnalysisCategory("reinforced_successes")).toBe("Aciertos reforzados");
   expect(formatAnalysisCategory("key_concepts")).toBe("Explicaciones o conceptos clave");
   expect(formatAnalysisCategory("resolved_questions")).toBe("Dudas resueltas");
+});
+
+it("localizes the review state and the publication mode", () => {
+  expect(formatReviewStatus("pending")).toBe("Pendiente de revisión");
+  expect(formatReviewStatus("in_review")).toBe("En revisión");
+  expect(formatReviewStatus("approved")).toBe("Aprobado");
+  expect(formatPublicationMode("teacher_approved")).toBe("Resultado aprobado y publicado");
+  expect(formatPublicationMode("automatic")).toMatch(/al vencer el plazo/);
+});
+
+it("shows an instant of the API in the given local time zone", () => {
+  expect(formatDateTime("2026-12-11T10:00:00Z", "Europe/Madrid")).toBe("11 de diciembre de 2026, 11:00");
+  expect(formatDateTime("2026-12-11T10:00:00Z", "America/Bogota")).toBe("11 de diciembre de 2026, 5:00");
+});
+
+it("names each voice by its assigned participant, its identifier or its position", () => {
+  const transcript = { speakers: [{ speaker_id: "s1", participant_id: "p1" }, { speaker_id: "s2", participant_id: "p2" }, { speaker_id: "s3", participant_id: null }], segments: [] };
+  const labels = speakerLabels(transcript, [{ participant_id: "p1", role: "teacher", display_name: "Ana" }, { participant_id: "p2", role: "student" }]);
+  expect([...labels.values()]).toEqual(["Ana", "p2", "Hablante 3"]);
 });
