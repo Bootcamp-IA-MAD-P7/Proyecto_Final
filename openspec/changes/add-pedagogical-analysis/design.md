@@ -2,7 +2,7 @@
 
 ## Context
 
-Ver [proposal.md](proposal.md). El contrato v0.2.0 ya contiene `Analysis`, sus seis valores de categoría y `general_summary`; no necesita campos adicionales. E3 define una interfaz `Analyzer` y mantiene la etapa `analyzing`, que hoy devuelve un análisis vacío hasta que E4 la sustituya. #55 entregó esa interfaz y el `StagedPipeline` en la PR #80, ya integrada en `dev`; E4 puede reutilizarlos sin modificar adaptadores de ASR ni diarización.
+Ver [proposal.md](proposal.md). El contrato vigente v0.3.0 contiene `Analysis`, sus seis valores de categoría y `general_summary`; no necesita campos adicionales. E3 define una interfaz `Analyzer` y mantiene la etapa `analyzing`, que hoy devuelve un análisis vacío hasta que E4 la sustituya. #55 entregó esa interfaz y el `StagedPipeline` en la PR #80, ya integrada en `dev`; E4 puede reutilizarlos sin modificar adaptadores de ASR ni diarización.
 
 `docs/ARCHITECTURE.md` exige procesar por etapas, validar el resultado antes de persistirlo, mantener los modelos locales y separar la evaluación de IA del CI. La responsable delegada de #74 ha seleccionado Qwen3-8B Q4_K_M con llama.cpp para el MVP a partir de la evaluación formal sintética; la configuración del servidor del cliente aún requiere validación de recursos. El contrato no modela evidencia temporal por elemento: RF-07 queda fuera del MVP.
 
