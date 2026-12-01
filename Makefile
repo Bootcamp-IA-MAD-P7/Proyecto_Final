@@ -32,7 +32,7 @@ CI_COMPOSE := $(COMPOSE)
 CI_COMPOSE_PROD := $(COMPOSE_PROD)
 endif
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install models measure-stages db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e models measure-stages db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -107,9 +107,12 @@ ci-cache-regression: env ## Verify the CI layer cache covers every built image a
 e2e-install: ## Install the browser of the end-to-end tests (once per machine)
 	$(MAKE) -C frontend e2e-install
 
-e2e: ## Run the end-to-end tests against `make up` with the models (first time: make e2e-install)
-	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up first."; exit 1; }
-	@curl -fsS -o /dev/null "http://localhost:$${FRONTEND_PORT:-5173}/" || { echo "The web is not up: run make up first."; exit 1; }
+up-e2e: ## Run everything with Docker for make e2e: a 3-minute review period and a 5-second maintenance cycle
+	$(COMPOSE) -f compose.yaml -f compose.override.yaml -f compose.e2e.yaml up -d --build
+
+e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first time: make e2e-install)
+	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-e2e first."; exit 1; }
+	@curl -fsS -o /dev/null "http://localhost:$${FRONTEND_PORT:-5173}/" || { echo "The web is not up: run make up-e2e first."; exit 1; }
 	@$(COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check \
 		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (README, Modelos de inferencia)."; exit 1; }
 	@mkdir -p frontend/e2e/generated

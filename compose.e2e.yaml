@@ -1,0 +1,18 @@
+# Overrides of the end-to-end test, on top of the development ones: `make up-e2e`
+# (compose.yaml + compose.override.yaml + this file). They win over backend/.env.
+# A short review period lets make e2e see a class published when its deadline passes, with margin
+# for the approval route to finish first (design of add-review-and-publication).
+
+services:
+  backend:
+    environment:
+      # The synthetic users of make e2e, demo-other-student included, even with an older backend/.env.
+      AUTH_DEV_USERS: demo-teacher:teacher,demo-student:student,demo-other-student:student,coteach-service:service
+  worker:
+    environment:
+      # The worker sets the deadline when it stores the result: 3 minutes.
+      REVIEW_PERIOD_HOURS: "0.05"
+  maintenance:
+    environment:
+      # Publishes the due results within seconds of their deadline.
+      MAINTENANCE_INTERVAL_SECONDS: "5"
