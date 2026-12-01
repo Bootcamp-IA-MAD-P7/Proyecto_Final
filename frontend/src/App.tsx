@@ -11,10 +11,9 @@ import { Card } from "./components/ui/Card/Card";
 import { FilePicker } from "./components/ui/FilePicker/FilePicker";
 import { Icon } from "./components/ui/Icon/Icon";
 import { StatusBadge } from "./components/ui/StatusBadge/StatusBadge";
-import { AnalysisPanel } from "./components/results/AnalysisPanel/AnalysisPanel";
-import { TranscriptPanel } from "./components/results/TranscriptPanel/TranscriptPanel";
 import { AppShell } from "./layouts/AppShell/AppShell";
 import { formatProcessingStage } from "./presentation";
+import { ResultView } from "./review/ResultView";
 
 function Layout({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth();
@@ -48,11 +47,14 @@ function Upload() {
   return <Layout><Card aria-labelledby="upload-title" className="panel upload-panel"><div><p className="eyebrow">Nueva clase</p><h1 id="upload-title">Sube una grabación</h1><p>El audio se conserva solo durante el plazo configurado y después se elimina; el resultado es la transcripción por persona hablante de tu grabación.</p></div><form onSubmit={(event) => { event.preventDefault(); submit.mutate(new FormData(event.currentTarget)); }}><FilePicker accept=".ogg,.opus,.webm,.mkv,.mp3,.m4a,.mp4,.mov,.3gp,audio/ogg,audio/webm,audio/x-matroska,audio/mpeg,audio/mp4,audio/quicktime,audio/3gpp" name="audio" required /><input name="metadata" type="hidden" value={JSON.stringify({ external_class_id: "demo-class-01", participant_count: 2, participants: [{ participant_id: "demo-teacher", role: "teacher" }, { participant_id: "demo-student", role: "student" }], consent_reference: "synthetic-fixture-01" })} /><Button type="submit" disabled={submit.isPending}><Icon name="upload" />{submit.isPending ? "Enviando…" : "Enviar a procesar"}</Button>{submit.isError && <InlineNotice tone="error">{submit.error.message}</InlineNotice>}</form></Card></Layout>;
 }
 
+const finishedStates = new Set(["ready_for_review", "published", "expired", "failed"]);
+
 function Job() {
   const { token, user } = useAuth(); const { jobId = "" } = useParams(); const navigate = useNavigate();
-  const job = useQuery({ queryKey: ["job", user?.id, jobId], enabled: Boolean(token && user), queryFn: async () => { const { data, error } = await createApiClient(token ?? undefined).GET("/v1/jobs/{job_id}", { params: { path: { job_id: jobId } } }); if (error || !data) throw new Error("No se pudo consultar el trabajo."); return data; }, refetchInterval: (query) => { const state = query.state.data?.state; return state === "ready_for_review" || state === "expired" || state === "failed" ? false : 800; } });
+  const job = useQuery({ queryKey: ["job", user?.id, jobId], enabled: Boolean(token && user), queryFn: async () => { const { data, error } = await createApiClient(token ?? undefined).GET("/v1/jobs/{job_id}", { params: { path: { job_id: jobId } } }); if (error || !data) throw new Error("No se pudo consultar el trabajo."); return data; }, refetchInterval: (query) => { const state = query.state.data?.state; return state && finishedStates.has(state) ? false : 800; } });
   if (!token || !user) return <Navigate replace to="/" />;
-  if (job.data?.state === "ready_for_review") return <Navigate replace to={`/classes/${job.data.class_id}/result`} />;
+  // A published job is finished too (contract 0.3.0): its result opens like one pending review.
+  if (job.data?.state === "ready_for_review" || job.data?.state === "published") return <Navigate replace to={`/classes/${job.data.class_id}/result`} />;
   const expired = job.data?.state === "expired";
   const retrying = job.data?.state === "retry_wait";
   const failed = job.data?.state === "failed";
@@ -61,13 +63,14 @@ function Job() {
 
 function Result() {
   const { token, user } = useAuth(); const { classId = "" } = useParams(); const navigate = useNavigate();
-  const result = useQuery({ queryKey: ["result", user?.id, classId], enabled: Boolean(token && user), queryFn: async () => { const { data, error } = await createApiClient(token ?? undefined).GET("/v1/classes/{class_id}/result", { params: { path: { class_id: classId } } }); if (error || !data) throw new Error("El resultado aún no está disponible."); return data; } });
-  const approve = useMutation({ mutationFn: async () => { const { data, error } = await createApiClient(token ?? undefined).POST("/v1/classes/{class_id}/approve", { params: { path: { class_id: classId } }, body: { expected_result_version: result.data!.result_version } }); if (error || !data) throw new Error("No se pudo aprobar el resultado."); return data; } });
+  const resultKey = ["result", user?.id, classId] as const;
+  const result = useQuery({ queryKey: resultKey, enabled: Boolean(token && user), queryFn: async () => { const { data, error } = await createApiClient(token ?? undefined).GET("/v1/classes/{class_id}/result", { params: { path: { class_id: classId } } }); if (error || !data) throw new Error("El resultado aún no está disponible."); return data; } });
+  // The participants name the assigned voices and are the choices to assign them; without them the result still shows.
+  const detail = useQuery({ queryKey: ["class", user?.id, classId], enabled: Boolean(token && user), retry: false, queryFn: async () => { const { data, error } = await createApiClient(token ?? undefined).GET("/v1/classes/{class_id}", { params: { path: { class_id: classId } } }); if (error || !data) throw new Error("No se pudo consultar la clase."); return data; } });
   if (!token || !user) return <Navigate replace to="/" />;
-  if (result.isPending) return <Layout><p>Cargando resultado…</p></Layout>;
+  if (result.isPending || detail.isPending) return <Layout><p>Cargando resultado…</p></Layout>;
   if (result.isError) return <Layout><InlineNotice tone="error">{result.error.message}</InlineNotice></Layout>;
-  const isPublished = result.data.publication.status === "published" || approve.data?.publication.status === "published";
-  return <Layout><section aria-labelledby="result-title" className="result"><p className="eyebrow">Resultado · v{result.data.result_version}</p><h1 id="result-title">Repaso de la clase</h1><div className="result-columns"><TranscriptPanel transcript={result.data.transcript} /><AnalysisPanel analysis={result.data.analysis} /></div>{user?.role === "teacher" && <div className="actions">{isPublished ? <StatusBadge tone="success">Resultado aprobado y publicado.</StatusBadge> : <Button disabled={approve.isPending} onClick={() => approve.mutate()}><Icon name="check" />Aprobar resultado</Button>}</div>}<Button onClick={() => navigate(user?.role === "teacher" ? "/upload" : "/")} variant="secondary">{user?.role === "teacher" ? "Subir otra clase" : "Volver a mi espacio"}</Button></section></Layout>;
+  return <Layout><section aria-labelledby="result-title" className="result"><p className="eyebrow">Resultado · v{result.data.result_version}</p><h1 id="result-title">Repaso de la clase</h1><ResultView canReview={user.role === "teacher"} onReload={() => result.refetch()} participants={detail.data?.participants ?? []} queryKey={resultKey} result={result.data} token={token} /><Button onClick={() => navigate(user.role === "teacher" ? "/upload" : "/")} variant="secondary">{user.role === "teacher" ? "Subir otra clase" : "Volver a mi espacio"}</Button></section></Layout>;
 }
 
 export function App() { return <Routes><Route element={<Login />} path="/" /><Route element={<Upload />} path="/upload" /><Route element={<Job />} path="/jobs/:jobId" /><Route element={<Result />} path="/classes/:classId/result" /><Route element={<Navigate replace to="/" />} path="*" /></Routes>; }

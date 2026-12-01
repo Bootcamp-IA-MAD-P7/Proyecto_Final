@@ -22,6 +22,9 @@ form { display: grid; gap: var(--ct-space-4); }
 .result p { margin: 0 0 var(--ct-space-3); }
 time { color: var(--ct-color-text-muted); display: inline-block; font-size: .875rem; min-width: 3.25rem; }
 .actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--ct-space-3); margin: var(--ct-space-2) 0; }
+.review-form { display: grid; gap: var(--ct-space-4); }
+.confirm { background: var(--ct-color-warning-soft); border-radius: var(--ct-radius-control); display: grid; gap: var(--ct-space-2); padding: var(--ct-space-4); }
+.confirm p { color: var(--ct-color-ink); }
 .student-empty { display: grid; gap: var(--ct-space-3); max-width: 38rem; }
 .student-empty > svg { color: var(--ct-color-teal); font-size: 2rem; }
 @media (max-width: 62rem) { .result-columns { grid-template-columns: 1fr; } }
