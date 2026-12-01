@@ -71,6 +71,8 @@ it("opens a teacher class result from the list", async () => {
   await classItems();
   fireEvent.click(screen.getByRole("link", { name: "Abrir resultado de la clase demo-class-01" }));
   expect(await screen.findByRole("heading", { name: /repaso de la clase/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Volver a mis clases" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Mis clases" })).toBeInTheDocument();
 });
 
 it("shows a clear empty state to a teacher without classes", async () => {
