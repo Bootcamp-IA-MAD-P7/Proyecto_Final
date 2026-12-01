@@ -472,35 +472,95 @@ def test_the_shape_of_the_request_comes_before_a_missing_result(client):
     assert_error(response, 422, "invalid_review_changes")
 
 
-# --- Class list and detail: contract examples until the backend story (E5) -------------------
+# --- Class list and detail (api-access) -------------------------------------------------------
 
 
-@pytest.mark.parametrize("headers", [TEACHER, STUDENT])
-def test_class_list_answers_the_example(client, headers):
+def list_ids(client, headers) -> list[str]:
     response = client.get("/v1/classes", headers=headers)
+    assert response.status_code == 200
+    return [summary.class_id for summary in ClassList.model_validate(response.json()).classes]
+
+
+def test_teacher_lists_the_classes_most_recent_first_with_their_state(client, store):
+    first = submitted(client)
+    finish(store, first["class_id"])
+    second = submitted(client)
+
+    response = client.get("/v1/classes", headers=TEACHER)
 
     assert response.status_code == 200
-    assert ClassList.model_validate(response.json())
-    assert response.json() == load_fixture("valid/class-list.json")
+    classes = ClassList.model_validate(response.json()).classes
+    assert [summary.class_id for summary in classes] == [second["class_id"], first["class_id"]]
+    assert [summary.job_state for summary in classes] == ["queued", "ready_for_review"]
+    assert classes[1].job_id == first["job_id"]
+    assert classes[1].result_version == 1
+    assert classes[1].review.status == "pending"
+    assert classes[1].publication.status == "unpublished"
+    assert (classes[0].result_version, classes[0].review, classes[0].publication) == (
+        None,
+        None,
+        None,
+    )
+    assert list_ids(client, STRANGER) == []
 
 
-def test_class_detail_answers_the_example_with_the_requested_id(client):
-    response = client.get("/v1/classes/class-demo-07", headers=TEACHER)
+def test_student_lists_only_the_published_classes(client, store):
+    draft = submitted(client)
+    finish(store, draft["class_id"])
+    published = submitted(client)
+    finish(store, published["class_id"])
+    approve(client, published["class_id"], 1)
+
+    assert list_ids(client, STUDENT) == [published["class_id"]]
+
+
+def test_service_lists_the_classes_it_submitted(client):
+    accepted = submitted(client, SERVICE)
+
+    assert list_ids(client, SERVICE) == [accepted["class_id"]]
+    assert list_ids(client, TEACHER) == [accepted["class_id"]]
+
+
+def test_teacher_gets_the_detail_with_the_participants(client, store):
+    accepted = submitted(client)
+    finish(store, accepted["class_id"])
+
+    response = client.get(f"/v1/classes/{accepted['class_id']}", headers=TEACHER)
 
     assert response.status_code == 200
     detail = ClassDetail.model_validate(response.json())
-    assert detail.class_id == "class-demo-07"
-    assert response.json() == {
-        **load_fixture("valid/class-detail.json"),
-        "class_id": "class-demo-07",
-    }
+    assert (detail.class_id, detail.job_id) == (accepted["class_id"], accepted["job_id"])
+    assert detail.job_state == "ready_for_review"
+    assert detail.review.status == "pending"
+    assert detail.publication.status == "unpublished"
+    expected = load_fixture("valid/class-metadata.json")["participants"]
+    assert [p.model_dump(mode="json") for p in detail.participants] == expected
 
 
-def test_class_examples_served_by_the_api_are_the_contract_fixtures():
-    from app.api.routes import _example
+def test_student_gets_no_detail_of_an_unpublished_class(client, store):
+    accepted = submitted(client)
+    finish(store, accepted["class_id"])
+    path = f"/v1/classes/{accepted['class_id']}"
 
-    assert _example("class-list.json") == load_fixture("valid/class-list.json")
-    assert _example("class-detail.json") == load_fixture("valid/class-detail.json")
+    response = client.get(path, headers=STUDENT)
+
+    assert_error(response, 404, "resource_not_available")
+    assert "participants" not in response.text
+    approve(client, accepted["class_id"], 1)
+    published = ClassDetail.model_validate(client.get(path, headers=STUDENT).json())
+    assert published.publication.status == "published"
+
+
+def test_strangers_get_the_same_404_for_the_detail_as_for_unknown_ids(client, store):
+    accepted = submitted(client)
+    finish(store, accepted["class_id"])
+
+    foreign = client.get(f"/v1/classes/{accepted['class_id']}", headers=STRANGER)
+    unknown = client.get("/v1/classes/class-x", headers=STRANGER)
+
+    assert_error(foreign, 404, "resource_not_available")
+    assert_error(unknown, 404, "resource_not_available")
+    assert accepted["class_id"] not in foreign.text
 
 
 # --- Errors and operation ---------------------------------------------------------------------
