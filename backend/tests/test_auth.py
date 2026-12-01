@@ -41,7 +41,12 @@ def test_dev_issuer_is_off_by_default(store):
 
 @pytest.mark.parametrize(
     ("user", "role"),
-    [("demo-teacher", "teacher"), ("demo-student", "student"), ("coteach-service", "service")],
+    [
+        ("demo-teacher", "teacher"),
+        ("demo-student", "student"),
+        ("demo-other-student", "student"),
+        ("coteach-service", "service"),
+    ],
 )
 def test_dev_issuer_signs_tokens_for_synthetic_users(store, user, role):
     client = TestClient(create_app(DEV, store=store))
