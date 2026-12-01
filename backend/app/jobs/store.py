@@ -25,8 +25,11 @@ from datetime import datetime
 from typing import Protocol, runtime_checkable
 from uuid import uuid4
 
+from app.auth.principal import Principal
 from app.contract import (
+    ClassDetail,
     ClassMetadata,
+    ClassSummary,
     Job,
     JobError,
     JobErrorCode,
@@ -68,6 +71,7 @@ class StoredClass:
     metadata: ClassMetadata
     submitted_by: str
     """Subject of the token that submitted the class: a teacher or the CoTeach service."""
+    submitted_at: datetime
 
 
 @dataclass(frozen=True)
@@ -139,6 +143,18 @@ class JobStore(Protocol):
     def get_audio(self, class_id: str) -> AudioAsset | None: ...
 
     def get_class(self, class_id: str) -> StoredClass | None: ...
+
+    def list_classes(self, principal: Principal) -> list[ClassSummary]:
+        """The classes the principal sees, most recent first (app.jobs.classes.lists_class).
+
+        On PostgreSQL, a single query.
+        """
+        ...
+
+    def get_class_detail(self, class_id: str, principal: Principal) -> ClassDetail | None:
+        """The summary of the class with its participants, or None when it does not exist or
+        the principal does not see it (app.jobs.classes.lists_class)."""
+        ...
 
     def get_job(self, job_id: str) -> Job | None: ...
 

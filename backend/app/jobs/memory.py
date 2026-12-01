@@ -8,8 +8,11 @@ from datetime import UTC, datetime
 from itertools import count
 from threading import Lock
 
+from app.auth.principal import Principal
 from app.contract import (
+    ClassDetail,
     ClassMetadata,
+    ClassSummary,
     Job,
     JobError,
     JobStage,
@@ -20,6 +23,7 @@ from app.contract import (
     ReviewChanges,
     ReviewStatus,
 )
+from app.jobs.classes import lists_class, summarize
 from app.jobs.review import (
     ORIGIN_AI,
     ORIGIN_TEACHER,
@@ -81,6 +85,7 @@ class InMemoryJobStore:
                 job_id=self._new_id("job"),
                 metadata=metadata,
                 submitted_by=submitted_by,
+                submitted_at=datetime.now(UTC),
             )
             self._classes[stored.class_id] = stored
             self._jobs[stored.job_id] = Job(
@@ -111,6 +116,43 @@ class InMemoryJobStore:
     def get_class(self, class_id: str) -> StoredClass | None:
         with self._lock:
             return self._classes.get(class_id)
+
+    def list_classes(self, principal: Principal) -> list[ClassSummary]:
+        with self._lock:
+            # Newest submissions first; among equal times, the last one created.
+            newest_first = sorted(
+                reversed(self._classes.values()),
+                key=lambda stored: stored.submitted_at,
+                reverse=True,
+            )
+            return [
+                self._summary(stored)
+                for stored in newest_first
+                if lists_class(principal, stored, self._published(stored.class_id))
+            ]
+
+    def get_class_detail(self, class_id: str, principal: Principal) -> ClassDetail | None:
+        with self._lock:
+            stored = self._classes.get(class_id)
+            if stored is None or not lists_class(principal, stored, self._published(class_id)):
+                return None
+            return ClassDetail(
+                **self._summary(stored).model_dump(), participants=stored.metadata.participants
+            )
+
+    def _published(self, class_id: str) -> bool:
+        header = self._headers.get(class_id)
+        return header is not None and header.published
+
+    def _summary(self, stored: StoredClass) -> ClassSummary:
+        return summarize(
+            class_id=stored.class_id,
+            job_id=stored.job_id,
+            external_class_id=stored.metadata.external_class_id,
+            submitted_at=stored.submitted_at,
+            job_state=self._jobs[stored.job_id].state,
+            header=self._headers.get(stored.class_id),
+        )
 
     def get_job(self, job_id: str) -> Job | None:
         with self._lock:

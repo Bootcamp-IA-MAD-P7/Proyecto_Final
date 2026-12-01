@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.auth.principal import Principal, Role
 from app.contract import (
     Analysis,
     ClassMetadata,
@@ -12,6 +13,7 @@ from app.contract import (
     JobErrorCode,
     JobStage,
     JobState,
+    ParticipantRole,
     PublicationMode,
     PublicationStatus,
     Result,
@@ -768,3 +770,142 @@ def test_only_the_results_past_their_deadline_publish(store, metadata):
 
     assert store.get_result(late.class_id).publication.status is PublicationStatus.PUBLISHED
     assert store.get_result(stored.class_id).publication.status is PublicationStatus.UNPUBLISHED
+
+
+# --- Class list and detail (api-access) -------------------------------------------------------
+
+TEACHER = Principal("demo-teacher", Role.TEACHER)
+STUDENT = Principal("demo-student", Role.STUDENT)
+STRANGER = Principal("other-teacher", Role.TEACHER)
+SERVICE = Principal("coteach-service", Role.SERVICE)
+
+
+def classes_seen(store, principal) -> list[str]:
+    return [summary.class_id for summary in store.list_classes(principal)]
+
+
+def three_classes(store, metadata) -> tuple[str, str, str]:
+    """A published class, one ready for review and one still queued, in order of submission."""
+    published = finished(store, metadata)
+    store.approve(published.class_id, 1, AT)
+    draft = finished(store, metadata)
+    queued = store.create_class(metadata, "demo-teacher")
+    return published.class_id, draft.class_id, queued.class_id
+
+
+def test_the_teacher_lists_the_classes_in_any_state_most_recent_first(store, metadata):
+    published, draft, queued = three_classes(store, metadata)
+
+    summaries = store.list_classes(TEACHER)
+
+    assert [summary.class_id for summary in summaries] == [queued, draft, published]
+    states = [summary.job_state for summary in summaries]
+    assert states == [JobState.QUEUED, JobState.READY_FOR_REVIEW, JobState.PUBLISHED]
+    first = summaries[0]
+    assert (first.result_version, first.review, first.publication) == (None, None, None)
+    assert first.job_id == store.get_class(queued).job_id
+    assert first.external_class_id == metadata.external_class_id
+    assert first.submitted_at == store.get_class(queued).submitted_at
+
+
+def test_each_summary_carries_the_review_and_publication_of_its_result(store, metadata):
+    published, draft, _ = three_classes(store, metadata)
+    store.review(draft, 1, analysis_changes(), "demo-teacher", AT)
+
+    by_id = {summary.class_id: summary for summary in store.list_classes(TEACHER)}
+
+    reviewed = store.get_result(draft)
+    assert by_id[draft].result_version == 2
+    assert by_id[draft].review == reviewed.review
+    assert by_id[draft].review.status is ReviewStatus.IN_REVIEW
+    assert by_id[draft].publication.status is PublicationStatus.UNPUBLISHED
+    assert by_id[published].publication == store.get_result(published).publication
+    assert by_id[published].publication.mode is PublicationMode.TEACHER_APPROVED
+
+
+def test_a_student_lists_only_the_published_classes_they_take_part_in(store, metadata):
+    foreign = metadata.model_copy(
+        update={
+            "participants": [
+                p.model_copy(update={"participant_id": "other-student"})
+                if p.role == "student"
+                else p
+                for p in metadata.participants
+            ]
+        }
+    )
+    other = finished(store, foreign)
+    store.approve(other.class_id, 1, AT)
+    published, _, _ = three_classes(store, metadata)
+
+    assert classes_seen(store, STUDENT) == [published]
+
+
+def test_a_student_without_published_classes_lists_none(store, metadata):
+    finished(store, metadata)
+
+    assert classes_seen(store, STUDENT) == []
+
+
+def test_strangers_list_no_class_and_get_no_detail(store, metadata):
+    published, draft, _ = three_classes(store, metadata)
+
+    assert classes_seen(store, STRANGER) == []
+    assert store.get_class_detail(published, STRANGER) is None
+    assert store.get_class_detail(draft, STRANGER) is None
+
+
+def test_the_teacher_who_teaches_a_class_submitted_by_the_service_sees_it(store, metadata):
+    stored = store.create_class(metadata, submitted_by="coteach-service")
+
+    assert classes_seen(store, TEACHER) == [stored.class_id]
+    assert classes_seen(store, SERVICE) == [stored.class_id]
+    assert classes_seen(store, Principal("coteach-service-2", Role.SERVICE)) == []
+
+
+def test_metadata_roles_do_not_grant_access_to_unpublished_classes(store, metadata):
+    # A student token listed as a teacher of the class, and a teacher token listed as a student.
+    swapped = metadata.model_copy(
+        update={
+            "participants": [
+                p.model_copy(
+                    update={
+                        "role": ParticipantRole.STUDENT
+                        if p.role is ParticipantRole.TEACHER
+                        else ParticipantRole.TEACHER
+                    }
+                )
+                for p in metadata.participants
+            ]
+        }
+    )
+    stored = store.create_class(swapped, submitted_by="coteach-service")
+
+    assert classes_seen(store, Principal("demo-student", Role.STUDENT)) == []
+    assert classes_seen(store, Principal("demo-teacher", Role.TEACHER)) == []
+    assert classes_seen(store, Principal("demo-teacher", Role.STUDENT)) == []
+    assert store.get_class_detail(stored.class_id, TEACHER) is None
+
+
+def test_the_detail_adds_the_participants_to_the_summary(store, metadata):
+    _, draft, _ = three_classes(store, metadata)
+
+    detail = store.get_class_detail(draft, TEACHER)
+
+    summary = next(s for s in store.list_classes(TEACHER) if s.class_id == draft)
+    assert detail.participants == metadata.participants
+    assert detail.model_dump(exclude={"participants"}) == summary.model_dump()
+
+
+def test_a_student_gets_the_detail_only_once_published(store, metadata):
+    draft = finished(store, metadata)
+
+    assert store.get_class_detail(draft.class_id, STUDENT) is None
+    store.approve(draft.class_id, 1, AT)
+    detail = store.get_class_detail(draft.class_id, STUDENT)
+    assert detail.publication.status is PublicationStatus.PUBLISHED
+    assert detail.participants == metadata.participants
+
+
+def test_an_unknown_class_has_no_detail(store):
+    assert store.get_class_detail("class-99", TEACHER) is None
