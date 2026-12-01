@@ -1,8 +1,9 @@
 """Maintenance: periodic tasks of the service.
 
-Each cycle expires jobs whose audio passed its retention date, deletes that audio and removes
-orphan files of failed uploads. It also runs once at startup, before jobs can be resumed
-(ADR-0004). Keys and paths never reach the logs.
+Each cycle expires jobs whose audio passed its retention date, publishes the results whose review
+deadline passed (result-publication), deletes the expired audio and removes orphan files of failed
+uploads. It also runs once at startup, before jobs can be resumed (ADR-0004), so the results due
+while it was stopped are published then, once. Keys, paths and contents never reach the logs.
 """
 
 from __future__ import annotations
@@ -40,10 +41,13 @@ class Maintenance:
         self.cycles = 0
 
     def run_cycle(self) -> None:
-        """Expire jobs, purge their audio and clean up orphans, with the current time."""
+        """Expire jobs, publish the due results, purge audio and clean up orphans, at one time."""
         now = self._clock()
         if self._store is not None:
             self._store.expire_jobs(now)
+            published = self._store.publish_due(now)
+            if published:
+                logger.info("results published automatically", extra={"count": published})
         self._purge_expired_audio(now)
         self._remove_orphans(now)
         self.cycles += 1

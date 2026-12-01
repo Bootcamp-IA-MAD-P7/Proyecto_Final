@@ -251,6 +251,30 @@ class PostgresJobStore:
                 connection, header, now, PublicationMode.TEACHER_APPROVED, ReviewStatus.APPROVED
             ).publication()
 
+    def publish_due(self, now: datetime) -> int:
+        # One short transaction per result (ADR-0002), so an approval waits at most for one.
+        published = 0
+        while True:
+            with self._engine.begin() as connection:
+                if not self._publish_next_due(connection, now):
+                    return published
+            published += 1
+
+    def _publish_next_due(self, connection: Connection, now: datetime) -> bool:
+        """Publish the oldest due result whose header no one holds. False when there is none."""
+        row = connection.execute(
+            select(results)
+            .where(results.c.published_version.is_(None), results.c.review_due_at <= now)
+            .order_by(results.c.review_due_at, results.c.class_id)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        ).first()
+        if row is None:
+            return False
+        header = _header(row)
+        self._publish(connection, header, now, PublicationMode.AUTOMATIC, header.review_status)
+        return True
+
     def _publish(
         self,
         connection: Connection,
