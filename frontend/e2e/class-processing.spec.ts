@@ -40,6 +40,7 @@ test("a teacher uploads a class of two voices and sees its transcript by speaker
   await expect(page.getByText(/todavía no contiene elementos/i)).toBeVisible();
 
   await page.getByRole("button", { name: /aprobar resultado/i }).click();
+  await page.getByRole("button", { name: /confirmar y publicar/i }).click();
   await expect(page.getByRole("status")).toHaveText(/resultado aprobado/i);
 });
 

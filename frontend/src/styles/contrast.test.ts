@@ -28,6 +28,7 @@ const pairs: Array<[string, string]> = [
   ["color-ink", "color-surface"],
   ["color-ink", "color-info-soft"],
   ["color-ink", "color-teal-soft"],
+  ["color-ink", "color-warning-soft"],
   ["color-card", "color-primary"],
   ["color-card", "color-primary-strong"],
   ["color-card", "color-teal"],

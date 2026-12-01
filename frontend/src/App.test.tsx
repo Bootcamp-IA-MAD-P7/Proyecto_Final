@@ -39,6 +39,7 @@ it("runs the synthetic teacher flow with MSW", async () => {
   expect(screen.getByRole("heading", { name: "Transcripción" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Repaso pedagógico" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /aprobar resultado/i }));
+  fireEvent.click(screen.getByRole("button", { name: /confirmar y publicar/i }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/resultado aprobado/i));
 });
 
