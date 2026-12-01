@@ -64,10 +64,10 @@ Plan de la funcionalidad `add-review-and-publication` (E5, épica #6). Una secci
 
 **Depende de:** 1, 2
 
-- [ ] 4.1 Añadir a las dos `JobStore` la lista y el detalle de las clases visibles para un sujeto y un rol, con la regla de visibilidad del diseño; verificar con tests para la docente, un alumno con y sin clases publicadas, una persona ajena y la credencial de servicio.
-- [ ] 4.2 Conectar las dos rutas a la `JobStore` en lugar de los ejemplos; verificar con tests de rutas cada escenario de la spec y el 404 de un identificador mal formado.
-- [ ] 4.3 Comprobar en PostgreSQL el orden de la lista y que se resuelve en una consulta; verificar en `make ci`.
-- [ ] 4.4 Actualizar la ficha del contrato («Estado por versión») y ARCHITECTURE §5 (interfaces); verificar que ninguna ruta responde ya con ejemplos.
+- [x] 4.1 Añadir a las dos `JobStore` la lista y el detalle de las clases visibles para un sujeto y un rol, con la regla de visibilidad del diseño; verificar con tests para la docente, un alumno con y sin clases publicadas, una persona ajena y la credencial de servicio.
+- [x] 4.2 Conectar las dos rutas a la `JobStore` en lugar de los ejemplos; verificar con tests de rutas cada escenario de la spec y el 404 de un identificador mal formado.
+- [x] 4.3 Comprobar en PostgreSQL el orden de la lista y que se resuelve en una consulta; verificar en `make ci`.
+- [x] 4.4 Actualizar la ficha del contrato («Estado por versión») y ARCHITECTURE §5 (interfaces); verificar que ninguna ruta responde ya con ejemplos.
 
 ## 5. Revisión y aprobación docente en la web (frontend) · #104
 
