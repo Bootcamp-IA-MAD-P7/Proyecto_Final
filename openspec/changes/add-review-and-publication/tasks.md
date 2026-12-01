@@ -80,13 +80,13 @@ Plan de la funcionalidad `add-review-and-publication` (E5, épica #6). Una secci
 
 **Depende de:** 1
 
-- [ ] 5.1 Regenerar los tipos con `make -C frontend generate-api` y añadir a MSW la corrección y la aprobación con estado de versiones, el detalle de la clase, los conflictos y los resultados publicados por la docente y al vencer el plazo; verificar con tests del cliente que los mocks cumplen los tipos.
-- [ ] 5.2 Mostrar en la vista de resultado el estado de la revisión, el plazo en la hora local y la publicación con su modo; verificar con tests de componentes los tres estados de la revisión y los dos modos.
-- [ ] 5.3 Añadir el modo de edición del resumen y de los elementos del repaso (editar, añadir, borrar y cambiar de categoría); verificar con tests de componentes y de teclado.
-- [ ] 5.4 Añadir la edición del texto de cada intervención y la asignación de voces con los participantes del detalle de la clase; verificar con tests que la transcripción muestra el nombre o el identificador asignado.
-- [ ] 5.5 Guardar con `expected_result_version` solo las secciones cambiadas, tratar el 409 y el 422 y aprobar con confirmación; verificar con tests de integración de React cada escenario de la spec.
-- [ ] 5.6 Tratar `published` como terminado en el progreso del trabajo; verificar con un test que abre el resultado.
-- [ ] 5.7 Comprobar la accesibilidad y la disposición en escritorio, tableta y móvil con las pruebas establecidas del frontend.
+- [x] 5.1 Regenerar los tipos con `make -C frontend generate-api` y añadir a MSW la corrección y la aprobación con estado de versiones, el detalle de la clase, los conflictos y los resultados publicados por la docente y al vencer el plazo; verificar con tests del cliente que los mocks cumplen los tipos.
+- [x] 5.2 Mostrar en la vista de resultado el estado de la revisión, el plazo en la hora local y la publicación con su modo; verificar con tests de componentes los tres estados de la revisión y los dos modos.
+- [x] 5.3 Añadir el modo de edición del resumen y de los elementos del repaso (editar, añadir, borrar y cambiar de categoría); verificar con tests de componentes y de teclado.
+- [x] 5.4 Añadir la edición del texto de cada intervención y la asignación de voces con los participantes del detalle de la clase; verificar con tests que la transcripción muestra el nombre o el identificador asignado.
+- [x] 5.5 Guardar con `expected_result_version` solo las secciones cambiadas, tratar el 409 y el 422 y aprobar con confirmación; verificar con tests de integración de React cada escenario de la spec.
+- [x] 5.6 Tratar `published` como terminado en el progreso del trabajo; verificar con un test que abre el resultado.
+- [x] 5.7 Comprobar la accesibilidad y la disposición en escritorio, tableta y móvil con las pruebas establecidas del frontend.
 
 ## 6. Lista de clases y espacio del alumnado en la web (frontend) · #105
 
