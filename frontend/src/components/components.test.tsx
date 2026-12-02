@@ -25,12 +25,17 @@ it("renders a labelled card as a region", () => {
 
 it("exposes badge text in a status region", () => {
   render(<StatusBadge tone="success">Procesada</StatusBadge>);
-  expect(screen.getByRole("status")).toHaveTextContent("Procesada");
+  const badge = screen.getByRole("status");
+  expect(badge).toHaveTextContent("Procesada");
+  expect(badge.querySelector("svg")).toBeTruthy();
+  expect(badge).not.toHaveTextContent("✓");
 });
 
 it("uses an alert for an error notice and a polite status for information", () => {
   const { rerender } = render(<InlineNotice tone="error">No se pudo enviar la clase.</InlineNotice>);
-  expect(screen.getByRole("alert")).toHaveTextContent("Error: No se pudo enviar la clase.");
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent("Error: No se pudo enviar la clase.");
+  expect(alert.querySelector("svg")).toBeTruthy();
   rerender(<InlineNotice>La clase se está procesando.</InlineNotice>);
   expect(screen.getByRole("status")).toHaveTextContent("Información: La clase se está procesando.");
 });

@@ -3,8 +3,8 @@
 .public-layout { align-content: start; display: grid; gap: var(--ct-space-6); margin: 0 auto; max-width: 72rem; min-height: 100vh; padding: clamp(var(--ct-space-4), 5vw, 4rem); }
 .login { align-items: center; display: grid; gap: clamp(var(--ct-space-4), 5vw, 3.5rem); grid-template-columns: minmax(0, 1.1fr) minmax(18rem, .9fr); }
 .login-intro { max-width: 34rem; }
-.login h1, h1 { color: var(--ct-color-ink); font-size: clamp(2rem, 4vw, 2.75rem); letter-spacing: -.04em; line-height: 1.1; margin: var(--ct-space-2) 0 var(--ct-space-4); }
-h2 { align-items: center; color: var(--ct-color-ink); display: flex; font-size: clamp(1.15rem, 2vw, 1.4rem); gap: var(--ct-space-2); margin: 0; }
+.login h1, h1 { color: var(--ct-color-ink); font-family: var(--ct-font-display); font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.08; margin: var(--ct-space-2) 0 var(--ct-space-4); }
+h2 { align-items: center; color: var(--ct-color-ink); display: flex; font-family: var(--ct-font-display); font-size: clamp(1.2rem, 2vw, 1.55rem); font-weight: 700; gap: var(--ct-space-2); margin: 0; }
 h2 svg { color: var(--ct-color-primary-strong); }
 .eyebrow { color: var(--ct-color-primary-strong); font-size: .75rem; font-weight: 800; letter-spacing: .12em; margin: 0; text-transform: uppercase; }
 .login-card { display: grid; gap: var(--ct-space-4); }
@@ -30,7 +30,9 @@ time { color: var(--ct-color-text-muted); display: inline-block; font-size: .875
 .classes p { margin: 0; }
 .classes-header { align-items: end; display: flex; flex-wrap: wrap; gap: var(--ct-space-4); justify-content: space-between; }
 .classes-header h1 { margin-bottom: var(--ct-space-2); }
-.primary-link { align-items: center; background: var(--ct-gradient-action); border-radius: var(--ct-radius-control); color: var(--ct-color-card); display: inline-flex; font-weight: 700; gap: var(--ct-space-2); min-height: 2.75rem; padding: var(--ct-space-3) var(--ct-space-4); text-decoration: none; }
+.primary-link { align-items: center; background: var(--ct-color-primary); border-radius: var(--ct-radius-control); color: var(--ct-color-card); display: inline-flex; font-weight: 700; gap: var(--ct-space-2); min-height: 2.75rem; padding: var(--ct-space-3) var(--ct-space-4); text-decoration: none; transition: background-color 150ms ease, transform 150ms ease; }
+.primary-link:hover { background: var(--ct-color-primary-strong); }
+.primary-link:active { transform: translateY(1px); }
 .empty-state { display: grid; gap: var(--ct-space-3); max-width: 38rem; }
 .empty-state > svg { color: var(--ct-color-teal); font-size: 2rem; }
 @media (max-width: 62rem) { .result-columns { grid-template-columns: 1fr; } }
