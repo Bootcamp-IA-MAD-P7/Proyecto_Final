@@ -125,20 +125,22 @@ models: env ## Download the fixed model revisions into the worker volume (needs 
 	$(COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 worker python -m app.inference.models download
 
 measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file>; OUT=<folder outside the repo> keeps transcript and analysis (needs make models)
-	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file> [OUT=<folder outside the repository>] [DIARIZATION_MAX_SPEAKERS=2]"; exit 1; }
+	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file> [OUT=<folder outside the repository> [REUSE=1]] [DIARIZATION_MAX_SPEAKERS=2] [ANALYSIS_REQUEST_TIMEOUT_SECONDS=600]"; exit 1; }
 	@set -e; \
 	folder=$$(cd "$$(dirname "$(AUDIO)")" && { pwd -W 2>/dev/null || pwd; }); \
 	name=$$(basename "$(AUDIO)"); \
 	set -- -v "$$folder:/measure:ro"; \
 	if [ -n "$(DIARIZATION_MAX_SPEAKERS)" ]; then set -- "$$@" -e "DIARIZATION_MAX_SPEAKERS=$(DIARIZATION_MAX_SPEAKERS)"; fi; \
-	if [ -n "$(ANALYSIS_REQUEST_TIMEOUT_SECONDS)" ]; then set -- "$$@" -e "ANALYSIS_REQUEST_TIMEOUT_SECONDS=$(ANALYSIS_REQUEST_TIMEOUT_SECONDS)"; fi; \
+	for setting in ANALYSIS_REQUEST_TIMEOUT_SECONDS=$(ANALYSIS_REQUEST_TIMEOUT_SECONDS) ANALYSIS_MAX_TOKENS=$(ANALYSIS_MAX_TOKENS) ANALYSIS_CONTEXT_TOKENS=$(ANALYSIS_CONTEXT_TOKENS); do \
+		case "$$setting" in *=) ;; *) set -- "$$@" -e "$$setting";; esac; \
+	done; \
 	keep=""; \
 	if [ -n "$(OUT)" ]; then \
 		mkdir -p "$(OUT)"; \
 		case "$$(cd "$(OUT)" && pwd)/" in "$$(pwd)/"*) echo "OUT must be outside the repository: it keeps transcripts of real classes." >&2; exit 1;; esac; \
 		set -- "$$@" -v "$$(cd "$(OUT)" && { pwd -W 2>/dev/null || pwd; }):/measure-out"; \
 		case "$$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) set -- "$$@" --user="$$(id -u):$$(id -g)" -e HOME=/tmp;; esac; \
-		keep="--out /measure-out"; \
+		keep="--out /measure-out$(if $(REUSE), --reuse)"; \
 	fi; \
 	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T "$$@" worker \
 		python scripts/measure-stages.py "/measure/$$name" $$keep

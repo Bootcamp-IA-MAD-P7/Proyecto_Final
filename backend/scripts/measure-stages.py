@@ -35,9 +35,15 @@ def _peak_mib(who: int) -> float:
 
 
 def _report(
-    stage: str, seconds: float, minutes: float, peak: float, *, chunks: int | None = None
-) -> dict[str, float | int | str]:
-    report: dict[str, float | int | str] = {
+    stage: str,
+    seconds: float,
+    minutes: float,
+    peak: float,
+    *,
+    chunks: int | None = None,
+    answers: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    report: dict[str, Any] = {
         "stage": stage,
         "audio_minutes": round(minutes, 2),
         "seconds": round(seconds, 1),
@@ -46,6 +52,8 @@ def _report(
     }
     if chunks is not None:
         report["chunks"] = chunks
+    if answers is not None:
+        report["answers"] = answers
     print(json.dumps(report), flush=True)
     return report
 
@@ -113,13 +121,19 @@ def run_stage(stage: str, wav: Path) -> None:
             _load_turns(_output_path(wav, "turns")),
         )
         chunks = 0
+        # Numbers of every answer, never its text: seconds, why it stopped and its tokens.
+        answers: list[dict[str, Any]] = []
 
         def counted_request(url: str, payload: object) -> object:
             nonlocal chunks
-            if url.endswith("/v1/chat/completions"):
-                chunks += 1
+            if not url.endswith("/v1/chat/completions"):
+                return post_json(url, payload, timeout=settings.analysis_request_timeout_seconds)
+            chunks += 1
+            asked = time.perf_counter()
             # Same wait for each llama.cpp answer as the worker: ANALYSIS_REQUEST_TIMEOUT_SECONDS.
-            return post_json(url, payload, timeout=settings.analysis_request_timeout_seconds)
+            response = post_json(url, payload, timeout=settings.analysis_request_timeout_seconds)
+            answers.append(_answer_numbers(response, time.perf_counter() - asked))
+            return response
 
         analyzer = PedagogicalAnalyzer(
             Path(settings.analysis_llama_server_path),
@@ -135,6 +149,11 @@ def run_stage(stage: str, wav: Path) -> None:
         try:
             analyzer.load()
             analysis = analyzer.analyze(transcript)
+        except Exception as error:
+            # A failed analysis still reports the numbers of the answers it got, never their text.
+            failure = {"stage": stage, "failed": type(error).__name__, "answers": answers}
+            print(json.dumps(failure), flush=True)
+            raise
         finally:
             analyzer.close()
         # Kept in the private temporary directory; main copies them only to an explicit --out.
@@ -143,18 +162,37 @@ def run_stage(stage: str, wav: Path) -> None:
         elapsed = time.perf_counter() - started
         # llama-server is a child process: its peak is added after the deterministic shutdown.
         peak = max(_peak_mib(resource.RUSAGE_SELF), _peak_mib(resource.RUSAGE_CHILDREN))
-        _report(stage, elapsed, minutes, peak, chunks=chunks)
+        _report(stage, elapsed, minutes, peak, chunks=chunks, answers=answers)
         return
     else:
         raise SystemExit(f"unknown stage: {stage}")
     _report(stage, time.perf_counter() - started, minutes, _peak_mib(resource.RUSAGE_SELF))
 
 
+def _answer_numbers(response: object, seconds: float) -> dict[str, Any]:
+    """Seconds, finish reason and token counts of one llama.cpp answer, without its content."""
+    numbers: dict[str, Any] = {"seconds": round(seconds, 1)}
+    try:
+        numbers["finish_reason"] = response["choices"][0].get("finish_reason")  # type: ignore[index]
+    except (KeyError, IndexError, TypeError, AttributeError):
+        numbers["finish_reason"] = None
+    usage = response.get("usage") if isinstance(response, dict) else None
+    if isinstance(usage, dict):
+        for key in ("prompt_tokens", "completion_tokens"):
+            if isinstance(usage.get(key), int):
+                numbers[key] = usage[key]
+    return numbers
+
+
+KEPT = ("phrases", "turns", "transcript", "analysis")
+"""Outputs copied to the review folder: raw stage outputs, transcript and analysis."""
+
+
 def _keep_results(wav: Path, stages: list[dict[str, Any]], destination: Path) -> None:
-    """Copy what has finished to the review folder: numbers, transcript and analysis if present."""
+    """Copy what has finished to the review folder: numbers and every output present."""
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "stages.json").write_text(json.dumps(stages, indent=2), encoding="utf-8")
-    for name in ("transcript", "analysis"):
+    for name in KEPT:
         source, kept = _output_path(wav, name), destination / f"{name}.json"
         if source.exists():
             kept.write_bytes(source.read_bytes())
@@ -162,7 +200,7 @@ def _keep_results(wav: Path, stages: list[dict[str, Any]], destination: Path) ->
             kept.unlink(missing_ok=True)
 
 
-def main(audio: Path, out: Path | None = None) -> None:
+def main(audio: Path, out: Path | None = None, *, reuse: bool = False) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import app.inference.models as models
 
@@ -185,20 +223,37 @@ def main(audio: Path, out: Path | None = None) -> None:
         with wave.open(str(wav), "rb") as source:
             minutes = source.getnframes() / source.getframerate() / 60
         stages = [_report("normalizing", elapsed, minutes, _peak_mib(resource.RUSAGE_CHILDREN))]
+        pending = ["transcribing", "diarizing", "analyzing"]
+        if reuse and out is not None:
+            # Analyze again what an earlier run kept, without transcribing and diarizing again.
+            kept = out / audio.stem
+            for name, stage in (("phrases", "transcribing"), ("turns", "diarizing")):
+                if (kept / f"{name}.json").exists():
+                    _output_path(wav, name).write_bytes((kept / f"{name}.json").read_bytes())
+                    pending.remove(stage)
+                    stages.append({"stage": stage, "reused": True})
         try:
-            for stage in ("transcribing", "diarizing", "analyzing"):
-                finished = subprocess.run(
-                    [sys.executable, __file__, "--stage", stage, str(wav)],
-                    check=True,
-                    stdout=subprocess.PIPE,
-                    text=True,
-                )
-                print(finished.stdout, end="", flush=True)
-                lines = finished.stdout.splitlines()
-                stages.extend(json.loads(line) for line in lines if line.startswith("{"))
+            for stage in pending:
+                try:
+                    finished = subprocess.run(
+                        [sys.executable, __file__, "--stage", stage, str(wav)],
+                        check=True,
+                        stdout=subprocess.PIPE,
+                        text=True,
+                    )
+                except subprocess.CalledProcessError as error:
+                    _record(error.stdout or "", stages)
+                    raise
+                _record(finished.stdout, stages)
         finally:
             if out is not None:
                 _keep_results(wav, stages, out / audio.stem)
+
+
+def _record(output: str, stages: list[dict[str, Any]]) -> None:
+    """Show the numbers a stage printed and keep them, also when the stage failed."""
+    print(output, end="", flush=True)
+    stages.extend(json.loads(line) for line in output.splitlines() if line.startswith("{"))
 
 
 if __name__ == "__main__":
@@ -207,7 +262,7 @@ if __name__ == "__main__":
         run_stage(sys.argv[2], Path(sys.argv[3]))
     elif len(sys.argv) == 2:
         main(Path(sys.argv[1]))
-    elif len(sys.argv) == 4 and sys.argv[2] == "--out":
-        main(Path(sys.argv[1]), Path(sys.argv[3]))
+    elif len(sys.argv) in (4, 5) and sys.argv[2] == "--out" and sys.argv[4:] in ([], ["--reuse"]):
+        main(Path(sys.argv[1]), Path(sys.argv[3]), reuse=sys.argv[4:] == ["--reuse"])
     else:
-        raise SystemExit("usage: python scripts/measure-stages.py <audio> [--out <folder>]")
+        raise SystemExit("usage: measure-stages.py <audio> [--out <folder> [--reuse]]")
