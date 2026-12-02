@@ -118,4 +118,4 @@ Plan de la funcionalidad `add-review-and-publication` (E5, épica #6). Una secci
 - [x] 7.2 Ampliar `make e2e` con la corrección, la asignación de una voz y la aprobación, y con lo que ven el alumno participante y el ajeno; verificar que pasa contra `make up-e2e`.
 - [x] 7.3 Ampliar `make e2e` con la publicación automática; verificar que pasa y que deja margen a la ruta de aprobación.
 - [x] 7.4 Actualizar ARCHITECTURE §3, §5, §6 y §8 y la ficha del contrato con lo construido; verificar que nada construido sigue marcado como Objetivo.
-- [ ] 7.5 Ejecutar `verify` del cambio completo, `sync` y `archive` (skill `pull-requests`) con `Closes #6`; verificar que `openspec validate --strict` pasa y que `result-review` y `result-publication` llegan a `openspec/specs/`.
+- [x] 7.5 Ejecutar `verify` del cambio completo, `sync` y `archive` (skill `pull-requests`) con `Closes #6`; verificar que `openspec validate --strict` pasa y que `result-review` y `result-publication` llegan a `openspec/specs/`.
