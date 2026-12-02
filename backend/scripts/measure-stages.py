@@ -5,8 +5,10 @@ Usage, inside the worker image with the models prepared (root `make measure-stag
     python scripts/measure-stages.py <audio>
 
 Each stage runs in its own process, so its peak memory is its own: FFmpeg normalizes the file to
-a private temporary WAV, then faster-whisper and Community-1 process that WAV with the adapters
-of the worker. Only numbers are printed, one JSON line per stage: never text, turns or names.
+a private temporary WAV, faster-whisper and Community-1 process that WAV with the adapters of the
+worker, and their output is kept only in that temporary directory for the pedagogical analysis.
+Only numbers are printed, one JSON line per stage: never text, turns or names. The analysis also
+prints its number of fragments and the peak of the llama-server child process.
 """
 
 from __future__ import annotations
@@ -19,31 +21,61 @@ import sys
 import tempfile
 import time
 import wave
+from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 
 def _peak_mib(who: int) -> float:
     return resource.getrusage(who).ru_maxrss / 1024  # KiB on Linux
 
 
-def _report(stage: str, seconds: float, minutes: float, peak: float) -> None:
-    print(
-        json.dumps(
-            {
-                "stage": stage,
-                "audio_minutes": round(minutes, 2),
-                "seconds": round(seconds, 1),
-                "seconds_per_minute": round(seconds / minutes, 2),
-                "peak_memory_mib": round(peak, 1),
-            }
-        ),
-        flush=True,
-    )
+def _report(
+    stage: str, seconds: float, minutes: float, peak: float, *, chunks: int | None = None
+) -> None:
+    report: dict[str, float | int | str] = {
+        "stage": stage,
+        "audio_minutes": round(minutes, 2),
+        "seconds": round(seconds, 1),
+        "seconds_per_minute": round(seconds / minutes, 2),
+        "peak_memory_mib": round(peak, 1),
+    }
+    if chunks is not None:
+        report["chunks"] = chunks
+    print(json.dumps(report), flush=True)
+
+
+def _output_path(wav: Path, name: str) -> Path:
+    """Keep every intermediate result next to the WAV, inside the private temporary directory."""
+    return wav.with_name(f"{wav.stem}.{name}.json")
+
+
+def _save_output(values: list[Any], path: Path) -> None:
+    path.write_text(json.dumps([asdict(value) for value in values]), encoding="utf-8")
+
+
+def _load_phrases(path: Path) -> list[Any]:
+    from app.inference.types import Phrase, Word
+
+    return [
+        Phrase(words=[Word(**word) for word in item["words"]])
+        for item in json.loads(path.read_text(encoding="utf-8"))
+    ]
+
+
+def _load_turns(path: Path) -> list[Any]:
+    from app.inference.types import Turn
+
+    return [Turn(**item) for item in json.loads(path.read_text(encoding="utf-8"))]
 
 
 def run_stage(stage: str, wav: Path) -> None:
     """One stage in this process: load its model, process the WAV and release it."""
     from app.inference.diarization import PyannoteDiarizer
+    from app.inference.llama_runtime import post_json
+    from app.inference.pedagogical import PedagogicalAnalyzer
+    from app.inference.pedagogical_model import model_path
+    from app.inference.speakers import assign_speakers
     from app.inference.transcription import FasterWhisperTranscriber
     from app.settings import Settings
 
@@ -61,18 +93,63 @@ def run_stage(stage: str, wav: Path) -> None:
             models_dir=models_dir,
         )
         transcriber.load()
-        transcriber.transcribe(wav)
+        phrases = transcriber.transcribe(wav)
         transcriber.close()
-    else:
+        _save_output(phrases, _output_path(wav, "phrases"))
+    elif stage == "diarizing":
         diarizer = PyannoteDiarizer(models_dir=models_dir)
         diarizer.load()
-        diarizer.diarize(wav, int(os.getenv("DIARIZATION_MAX_SPEAKERS", "2")))
+        turns = diarizer.diarize(wav, int(os.getenv("DIARIZATION_MAX_SPEAKERS", "2")))
         diarizer.close()
+        _save_output(turns, _output_path(wav, "turns"))
+    elif stage == "analyzing":
+        transcript = assign_speakers(
+            _load_phrases(_output_path(wav, "phrases")),
+            _load_turns(_output_path(wav, "turns")),
+        )
+        chunks = 0
+
+        def counted_request(url: str, payload: object) -> object:
+            nonlocal chunks
+            if url.endswith("/v1/chat/completions"):
+                chunks += 1
+            return post_json(url, payload)
+
+        analyzer = PedagogicalAnalyzer(
+            Path(settings.analysis_llama_server_path),
+            model_path(models_dir),
+            context_tokens=settings.analysis_context_tokens,
+            max_tokens=settings.analysis_max_tokens,
+            context_overhead_tokens=settings.analysis_context_overhead_tokens,
+            seed=settings.analysis_seed,
+            temperature=settings.analysis_temperature,
+            gpu_layers=settings.analysis_gpu_layers,
+            request=counted_request,
+        )
+        try:
+            analyzer.load()
+            analyzer.analyze(transcript)
+        finally:
+            analyzer.close()
+        elapsed = time.perf_counter() - started
+        # llama-server is a child process: its peak is added after the deterministic shutdown.
+        peak = max(_peak_mib(resource.RUSAGE_SELF), _peak_mib(resource.RUSAGE_CHILDREN))
+        _report(stage, elapsed, minutes, peak, chunks=chunks)
+        return
+    else:
+        raise SystemExit(f"unknown stage: {stage}")
     _report(stage, time.perf_counter() - started, minutes, _peak_mib(resource.RUSAGE_SELF))
 
 
 def main(audio: Path) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import app.inference.models as models
+
+    try:
+        models.main("check")
+    except SystemExit as error:
+        raise SystemExit(f"{error}; run make models (README, Modelos de inferencia).") from error
+
     with tempfile.TemporaryDirectory() as temporary:
         from app.inference.normalization import FfmpegNormalizer
 
@@ -82,7 +159,7 @@ def main(audio: Path) -> None:
         with wave.open(str(wav), "rb") as source:
             minutes = source.getnframes() / source.getframerate() / 60
         _report("normalizing", elapsed, minutes, _peak_mib(resource.RUSAGE_CHILDREN))
-        for stage in ("transcribing", "diarizing"):
+        for stage in ("transcribing", "diarizing", "analyzing"):
             subprocess.run([sys.executable, __file__, "--stage", stage, str(wav)], check=True)
 
 
