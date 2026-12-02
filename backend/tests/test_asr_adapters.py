@@ -10,6 +10,7 @@ import pytest
 from app.contract import JobErrorCode
 from app.inference import PipelineError
 from app.inference.normalization import FfmpegNormalizer
+from app.inference.speakers import assign_speakers
 from app.inference.transcription import (
     MODEL_ID,
     MODEL_REVISION,
@@ -19,6 +20,7 @@ from app.inference.transcription import (
     measure_transcription,
     word_error_rate,
 )
+from app.inference.types import Turn
 from tests.audio import make_audio, require_ffmpeg
 
 
@@ -225,6 +227,29 @@ def test_overlapping_words_are_clamped_inside_the_phrase(tmp_path: Path) -> None
     phrases = transcriber.transcribe(tmp_path / "audio.wav")
 
     assert [(word.start_ms, word.end_ms) for word in phrases[0].words] == [(0, 1000), (1000, 1001)]
+
+
+def test_words_overlapping_the_previous_segment_are_clamped_and_speakers_can_be_assigned(
+    tmp_path: Path,
+) -> None:
+    # faster-whisper may start a segment before the end of the previous one (#147).
+    model = FakeWhisperModel(
+        [
+            FakeSegment([FakeWord("uno", 0.0, 1.0), FakeWord("dos", 1.0, 2.0)]),
+            FakeSegment([FakeWord("tres", 1.8, 2.5), FakeWord("cuatro", 1.9, 1.95)]),
+        ]
+    )
+    transcriber, _ = make_transcriber(model)
+    transcriber.load()
+
+    phrases = transcriber.transcribe(tmp_path / "audio.wav")
+
+    assert [(word.start_ms, word.end_ms) for word in phrases[1].words] == [
+        (2000, 2500),
+        (2500, 2501),
+    ]
+    transcript = assign_speakers(phrases, [Turn(0, 3000, "speaker-1")])
+    assert " ".join(segment.text for segment in transcript.segments) == "uno dos tres cuatro"
 
 
 def test_language_comparison_uses_multilingual_on_phrase_excerpts(tmp_path: Path) -> None:

@@ -101,18 +101,19 @@ class FasterWhisperTranscriber(Transcriber):
     @staticmethod
     def _phrases(segments: list[object]) -> list[Phrase]:
         phrases: list[Phrase] = []
+        # Words never start before the previous one ends, also across segments: faster-whisper
+        # may start a segment before the end of the previous one (#147).
+        previous_end = 0
         for segment in segments:
             words: list[Word] = []
             for item in segment.words:  # type: ignore[attr-defined]
                 text = str(item.word).strip()
                 if not text:
                     continue
-                start = round(float(item.start) * 1000)
+                start = max(round(float(item.start) * 1000), previous_end)
                 end = max(round(float(item.end) * 1000), start + 1)
-                if words and start < words[-1].end_ms:
-                    start = words[-1].end_ms
-                    end = max(end, start + 1)
                 words.append(Word(text=text, start_ms=start, end_ms=end))
+                previous_end = end
             if words:
                 phrases.append(Phrase(words=words))
         return phrases
