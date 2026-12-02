@@ -46,14 +46,22 @@ class LlamaCppSettings:
             raise ValueError("gpu_layers must not be negative")
 
 
-def post_json(url: str, payload: Mapping[str, object]) -> Mapping[str, object]:
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 120.0
+
+
+def post_json(
+    url: str,
+    payload: Mapping[str, object],
+    *,
+    timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+) -> Mapping[str, object]:
     request = Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urlopen(request, timeout=120) as response:
+    with urlopen(request, timeout=timeout) as response:
         data = json.loads(response.read().decode("utf-8"))
     if not isinstance(data, dict):
         raise ValueError("llama.cpp returned a non-object response")

@@ -1,6 +1,25 @@
+import io
+import json
 from pathlib import Path
 
-from app.inference.llama_runtime import cgroup_peak_memory_mib
+import pytest
+
+from app.inference import llama_runtime
+from app.inference.llama_runtime import cgroup_peak_memory_mib, post_json
+
+
+@pytest.mark.parametrize(("given", "expected"), [({}, 120.0), ({"timeout": 600.0}, 600.0)])
+def test_post_json_waits_for_the_given_timeout(monkeypatch, given, expected) -> None:
+    waits: list[float] = []
+
+    def fake_urlopen(request, timeout):
+        waits.append(timeout)
+        return io.BytesIO(json.dumps({"ok": True}).encode("utf-8"))
+
+    monkeypatch.setattr(llama_runtime, "urlopen", fake_urlopen)
+
+    assert post_json("http://127.0.0.1:8089/completion", {}, **given) == {"ok": True}
+    assert waits == [expected]
 
 
 def test_cgroup_peak_memory_reports_the_whole_container_peak(tmp_path: Path) -> None:
