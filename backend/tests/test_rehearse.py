@@ -410,3 +410,109 @@ def test_a_class_measured_earlier_keeps_its_figures_when_sent_again(rehearse, tm
     assert len(report["classes"]) == 1
     assert report["classes"][0]["stages"] == STAGE_SECONDS
     assert report["classes"][0]["queue_wait_seconds"] == 0
+
+
+def test_files_without_an_audio_extension_are_skipped(rehearse, tmp_path):
+    folder = audio_folder(tmp_path, b"one")
+    (folder / "Thumbs.db").write_bytes(b"x")
+    (folder / "desktop.ini").write_bytes(b"x")
+
+    assert [path.name for path in rehearse.audio_files(folder)] == ["Clase de Ana 1.mp3"]
+
+
+def test_a_transient_api_error_while_waiting_does_not_end_the_batch(rehearse, tmp_path):
+    class Flaky(FakeService):
+        failures = 3
+
+        def request(self, method, path, **kwargs):
+            if path.startswith("/v1/jobs/") and self.failures:
+                self.failures -= 1
+                if self.failures % 2:
+                    raise ConnectionRefusedError
+                raise rehearse.ApiError(503, "service_unavailable")
+            return super().request(method, path, **kwargs)
+
+    clock = Clock()
+    folder = audio_folder(tmp_path, b"one")
+
+    batch = run_batch(rehearse, Flaky(rehearse, clock), folder, clock)
+
+    assert batch.complete
+    assert batch.finished_at is not None
+
+
+def test_the_whole_flow_writes_no_file_name(rehearse, tmp_path):
+    clock = Clock()
+    service = FakeService(rehearse, clock)
+    folder = audio_folder(tmp_path, b"one", b"two", voices={"Clase de Ana 2.mp3": 3})
+    work = tmp_path / "work"
+    work.mkdir()
+    api = rehearse.Api(service, monotonic=clock.monotonic)
+    batch = rehearse.submit_batch(
+        api,
+        folder,
+        probe=lambda path: 30.0,
+        timeout_seconds=600,
+        poll_seconds=30,
+        clock=clock.now,
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+        save=rehearse._save_to(work / "batch.json"),
+    )
+    out = tmp_path / "out"
+    out.mkdir()
+
+    rehearse.write_report(work, out)
+
+    assert batch.complete
+    for path in [work / "batch.json", out / "report.json", out / "report.md"]:
+        content = path.read_text(encoding="utf-8")
+        assert "Ana" not in content and ".mp3" not in content
+    for record in json.loads((out / "report.json").read_text(encoding="utf-8"))["classes"]:
+        assert len(record["key"]) == 16
+
+
+def test_processed_classes_without_timings_give_no_rate_per_hour(rehearse, tmp_path):
+    work = write_work(tmp_path / "work", [class_run("a" * 64, "job-1", "ready_for_review")], [])
+
+    report = rehearse.write_report(work, tmp_path)
+
+    assert report["batches"][0]["audio_minutes_per_hour"] is None
+    assert report["totals"]["audio_minutes_per_hour"] is None
+
+
+def test_a_class_refused_when_sent_again_keeps_its_state(rehearse, tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    rehearse.write_report(
+        write_work(
+            tmp_path / "w1",
+            [class_run("a" * 64, "job-1", "transcribing")],
+            [],
+        ),
+        out,
+    )
+    refused = class_run("a" * 64, None, "rejected", error_code="idempotency_conflict")
+
+    report = rehearse.write_report(write_work(tmp_path / "w2", [refused], []), out)
+
+    assert report["classes"][0]["state"] == "transcribing"
+    assert report["classes"][0]["job_id"] == "job-1"
+
+
+def test_the_report_is_complete_once_a_later_batch_finishes_what_timed_out(rehearse, tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    pending = class_run("a" * 64, "job-1", "transcribing")
+    first = write_work(tmp_path / "w1", [pending], [])
+    batch = json.loads((first / "batch.json").read_text(encoding="utf-8"))
+    batch["complete"] = False
+    (first / "batch.json").write_text(json.dumps(batch), encoding="utf-8")
+    assert not rehearse.write_report(first, out)["totals"]["complete"]
+
+    done = class_run("a" * 64, "job-1", "ready_for_review")
+    report = rehearse.write_report(
+        write_work(tmp_path / "w2", [done], worker_log("job-1", 1, START, STAGE_SECONDS)), out
+    )
+
+    assert report["totals"]["complete"]
