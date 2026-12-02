@@ -155,11 +155,12 @@ Si la versión nueva falla, vuelve a la anterior con la copia del paso 2. Las mi
 
    ```sh
    git switch --detach <versión anterior>
-   docker compose -f compose.yaml -f compose.production.yaml up -d --build --no-start
+   docker compose -f compose.yaml -f compose.production.yaml up --build --no-start
    docker compose -f compose.yaml -f compose.production.yaml up -d backend
    ```
 
-3. Restaura la copia: `make db-restore FILE=<copia del paso 2>`. Arranca `backend` y después el worker y `maintenance`, ya con la base restaurada.
+3. Restaura la copia: `make db-restore FILE=<copia del paso 2>`. Al terminar, el propio comando arranca `backend` y después el worker y `maintenance`, ya con la base restaurada.
+4. Arranca la web con `make up-prod` y comprueba el arranque como en la [puesta en marcha](#2-puesta-en-marcha).
 
 No restaures sin cambiar antes de versión: el `backend` nuevo volvería a migrar la base al arrancar.
 
@@ -235,7 +236,7 @@ make rehearse AUDIO_DIR=../lote-noche-2 RUN=lote-diciembre   # se suma al mismo 
 ## 9. Límites
 
 - **Capacidad:** un worker procesa una clase cada vez. Los segundos de cálculo por minuto de audio y los picos de memoria medidos en el equipo de referencia están en [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación), sin el análisis, y los del análisis, en las evidencias de la [integración](evaluation/pedagogical-analysis-integration.md) y del [worker](evaluation/pedagogical-analysis-worker.md); la capacidad diaria con un worker la medirá el ensayo del lote. En ese equipo, una clase tarda casi lo que dura sin contar el análisis, así que diez clases de una hora ocupan el equipo muchas horas al día. No hay varios workers ni GPU ([ARCHITECTURE §11](ARCHITECTURE.md#11-preguntas-abiertas)).
-- **Memoria:** 8 GB para Docker pueden no bastar: el análisis los superó en una prueba ([evidencias del worker](evaluation/pedagogical-analysis-worker.md)), y la transcripción crece con la duración de la clase ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Con 4 GB no puede procesar: solo sirve para enseñar lo ya procesado ([§10](#10-demo-local)).
+- **Memoria:** 8 GB para Docker no siempre bastan: en las pruebas del worker, el análisis llegó a unos 9 GiB ([evidencias del worker](evaluation/pedagogical-analysis-worker.md)), y la transcripción crece con la duración de la clase ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Con 4 GB no puede procesar: solo sirve para enseñar lo ya procesado ([§10](#10-demo-local)).
 - **Audio admitido:** formatos, tamaño (150 MB) y duración (de 1 minuto a 2 horas) están en el [contrato de la API](CONTRACTS/coteach-ai-api.md).
 - **Voces:** la diarización busca como máximo tantas voces como participantes tiene la clase.
 - **Solo en local:** no hay servidor, TLS ni dominio; la API y la web solo escuchan en `127.0.0.1` ([ADR-0005](ADR/0005-local-only-environment.md)).
