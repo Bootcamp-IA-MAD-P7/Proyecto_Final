@@ -17,6 +17,7 @@ pedagogical analysis and the numbers of every stage. Without it nothing about th
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import resource
@@ -151,7 +152,12 @@ def run_stage(stage: str, wav: Path) -> None:
             analysis = analyzer.analyze(transcript)
         except Exception as error:
             # A failed analysis still reports the numbers of the answers it got, never their text.
-            failure = {"stage": stage, "failed": type(error).__name__, "answers": answers}
+            failure = {
+                "stage": stage,
+                "failed": type(error).__name__,
+                "causes": _causes(error),
+                "answers": answers,
+            }
             print(json.dumps(failure), flush=True)
             raise
         finally:
@@ -167,6 +173,24 @@ def run_stage(stage: str, wav: Path) -> None:
     else:
         raise SystemExit(f"unknown stage: {stage}")
     _report(stage, time.perf_counter() - started, minutes, _peak_mib(resource.RUSAGE_SELF))
+
+
+def _causes(error: BaseException) -> list[dict[str, Any]]:
+    """Exception chain by type, and the type and location of validation errors: never values."""
+    causes: list[dict[str, Any]] = []
+    current: BaseException | None = error
+    while current is not None and len(causes) < 5:
+        cause: dict[str, Any] = {"type": type(current).__name__}
+        errors = getattr(current, "errors", None)
+        if callable(errors):
+            with contextlib.suppress(TypeError):  # only pydantic errors() take these options
+                cause["errors"] = [
+                    {"type": item.get("type"), "loc": [str(part) for part in item.get("loc", ())]}
+                    for item in errors(include_input=False, include_context=False)[:10]
+                ]
+        causes.append(cause)
+        current = current.__cause__ or current.__context__
+    return causes
 
 
 def _answer_numbers(response: object, seconds: float) -> dict[str, Any]:

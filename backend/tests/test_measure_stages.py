@@ -457,7 +457,24 @@ def test_a_failed_analysis_prints_the_numbers_of_its_answers_only(
     assert "class text" not in printed
     failure = json.loads(printed.strip().splitlines()[-1])
     assert failure["failed"] == "ValueError"
+    assert failure["causes"] == [{"type": "ValueError"}]
     [answer] = failure["answers"]
     assert answer["finish_reason"] == "stop"
     assert (answer["prompt_tokens"], answer["completion_tokens"]) == (120, 30)
     assert isinstance(answer["seconds"], float)
+
+
+def test_causes_give_validation_error_types_and_locations_without_values(measure) -> None:
+    from pydantic import ValidationError
+
+    try:
+        try:
+            Analysis.model_validate({"general_summary": "texto de la clase", "items": "x"})
+        except ValidationError as error:
+            raise RuntimeError("invalid") from error
+    except RuntimeError as error:
+        causes = measure._causes(error)
+
+    assert [cause["type"] for cause in causes] == ["RuntimeError", "ValidationError"]
+    assert causes[1]["errors"][0]["loc"] == ["items"]
+    assert "texto de la clase" not in json.dumps(causes)
