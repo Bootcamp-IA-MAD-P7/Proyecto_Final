@@ -16,6 +16,10 @@ Al procesar una clase, el servicio SHALL transcribir su audio guardado y SHALL i
 - **WHEN** el audio de una clase no contiene voz
 - **THEN** el trabajo termina en `ready_for_review` con una transcripción sin personas hablantes ni segmentos, sin texto inventado.
 
+#### Scenario: Marcas solapadas del reconocimiento
+- **WHEN** el reconocimiento devuelve una palabra que empieza antes de que acabe la anterior, en la misma frase o en la siguiente
+- **THEN** la palabra empieza donde acaba la anterior, su texto no cambia y el procesamiento sigue sin error.
+
 ### Requirement: Intervenciones por persona hablante
 El servicio SHALL atribuir cada segmento a una persona hablante detectada en la sesión, con identificadores propios de la sesión que se declaran en el orden en que cada voz interviene por primera vez. SHALL declarar solo las voces que tienen algún segmento, sin buscar más voces que participantes tiene la clase, y SHALL NOT asociar ninguna voz a un participante: todas quedan con `participant_id` nulo hasta que la docente las asigne (RF-02, RD-04).
 
