@@ -132,12 +132,20 @@ def test_pedagogical_analysis_allows_explicit_gpu_layers_without_a_fallback():
     assert settings.analysis_gpu_layers == 99
 
 
+def test_pedagogical_analysis_waits_minutes_for_each_cpu_answer():
+    assert Settings.from_env({}).analysis_request_timeout_seconds == 600
+    settings = Settings.from_env({"ANALYSIS_REQUEST_TIMEOUT_SECONDS": "900"})
+
+    assert settings.analysis_request_timeout_seconds == 900
+
+
 @pytest.mark.parametrize(
     ("name", "value"),
     [
         ("ANALYSIS_GPU_LAYERS", "-1"),
         ("ANALYSIS_CONTEXT_OVERHEAD_TOKENS", "-1"),
         ("ANALYSIS_CONTEXT_TOKENS", "1024"),
+        ("ANALYSIS_REQUEST_TIMEOUT_SECONDS", "0"),
     ],
 )
 def test_invalid_pedagogical_analysis_settings_are_rejected(name, value):
