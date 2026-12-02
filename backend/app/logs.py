@@ -17,6 +17,8 @@ FIELDS = (
     "stage",
     "state",
     "attempt",
+    "outcome",
+    "duration_seconds",
     "error_code",
     "error_type",
     "wait_seconds",
