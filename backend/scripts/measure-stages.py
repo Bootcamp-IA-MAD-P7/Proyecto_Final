@@ -118,7 +118,8 @@ def run_stage(stage: str, wav: Path) -> None:
             nonlocal chunks
             if url.endswith("/v1/chat/completions"):
                 chunks += 1
-            return post_json(url, payload)
+            # Same wait for each llama.cpp answer as the worker: ANALYSIS_REQUEST_TIMEOUT_SECONDS.
+            return post_json(url, payload, timeout=settings.analysis_request_timeout_seconds)
 
         analyzer = PedagogicalAnalyzer(
             Path(settings.analysis_llama_server_path),

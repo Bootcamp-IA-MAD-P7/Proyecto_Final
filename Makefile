@@ -131,6 +131,7 @@ measure-stages: ## Measure seconds per audio minute and peak memory of every sta
 	name=$$(basename "$(AUDIO)"); \
 	set -- -v "$$folder:/measure:ro"; \
 	if [ -n "$(DIARIZATION_MAX_SPEAKERS)" ]; then set -- "$$@" -e "DIARIZATION_MAX_SPEAKERS=$(DIARIZATION_MAX_SPEAKERS)"; fi; \
+	if [ -n "$(ANALYSIS_REQUEST_TIMEOUT_SECONDS)" ]; then set -- "$$@" -e "ANALYSIS_REQUEST_TIMEOUT_SECONDS=$(ANALYSIS_REQUEST_TIMEOUT_SECONDS)"; fi; \
 	keep=""; \
 	if [ -n "$(OUT)" ]; then \
 		mkdir -p "$(OUT)"; \
