@@ -248,7 +248,7 @@ class Worker:
         except PipelineError as error:
             finish("failed", error.error.code)
             raise
-        except BaseException:
+        except Exception:
             # Only the contract code: the message of an unexpected error may carry class data.
             finish("failed", JobErrorCode.PROCESSING_FAILED)
             raise
