@@ -35,6 +35,9 @@ frontend/e2e/generated/
 # Local PostgreSQL backups created by make db-backup
 backups/
 
+# Reports of make rehearse: numbers only, kept out of Git
+rehearsals/
+
 # Operating system
 .DS_Store
 Thumbs.db
