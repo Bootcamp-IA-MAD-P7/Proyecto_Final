@@ -93,8 +93,12 @@ def test_transcribing_and_diarizing_keep_their_output_for_the_analysis(
     measure.run_stage("diarizing", wav)
 
     assert json.loads((tmp_path / "audio.phrases.json").read_text(encoding="utf-8")) == [
-        {"words": [{"text": "Hola", "start_ms": 0, "end_ms": 500},
-                   {"text": "clase", "start_ms": 500, "end_ms": 1000}]}
+        {
+            "words": [
+                {"text": "Hola", "start_ms": 0, "end_ms": 500},
+                {"text": "clase", "start_ms": 500, "end_ms": 1000},
+            ]
+        }
     ]
     assert json.loads((tmp_path / "audio.turns.json").read_text(encoding="utf-8")) == [
         {"start_ms": 0, "end_ms": 1000, "speaker_id": "speaker-1"}
@@ -109,14 +113,25 @@ def test_analyzing_uses_the_saved_transcript_and_prints_only_numbers(
 
     (tmp_path / "audio.phrases.json").write_text(
         json.dumps(
-            [{"words": [{"text": word.text, "start_ms": word.start_ms, "end_ms": word.end_ms}
-                        for word in phrase.words]} for phrase in phrases()]
+            [
+                {
+                    "words": [
+                        {"text": word.text, "start_ms": word.start_ms, "end_ms": word.end_ms}
+                        for word in phrase.words
+                    ]
+                }
+                for phrase in phrases()
+            ]
         ),
         encoding="utf-8",
     )
     (tmp_path / "audio.turns.json").write_text(
-        json.dumps([{"start_ms": turn.start_ms, "end_ms": turn.end_ms,
-                     "speaker_id": turn.speaker_id} for turn in turns()]),
+        json.dumps(
+            [
+                {"start_ms": turn.start_ms, "end_ms": turn.end_ms, "speaker_id": turn.speaker_id}
+                for turn in turns()
+            ]
+        ),
         encoding="utf-8",
     )
 
