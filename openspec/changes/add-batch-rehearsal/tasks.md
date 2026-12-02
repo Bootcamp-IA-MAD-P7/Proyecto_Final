@@ -27,10 +27,10 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 
 **Depende de:** —
 
-- [ ] 2.1 Añadir `make db-backup` con `pg_dump` en formato personalizado dentro del servicio `db`, y `backups/` a `.gitignore`.
-- [ ] 2.2 Añadir `make db-restore FILE=…` con confirmación explícita, parada de `backend`, `worker` y `maintenance`, `pg_restore --clean --if-exists` y arranque de `backend` hasta `/ready` y después de `worker` y `maintenance`.
-- [ ] 2.3 Comprobar que los tests de E2 y E5 cubren el arranque tras una restauración (trabajo con el audio vencido, resultado con el plazo vencido y audio ausente) y añadir solo el que falte; enlazarlos en el PR.
-- [ ] 2.4 Probar a mano la copia y la restauración con `make up` y con `make up-prod`, describir el resultado en el PR y actualizar ARCHITECTURE §6 y §9: copias manuales sin audio, Actual; cifrado, programación y conservación, Objetivo.
+- [x] 2.1 Añadir `make db-backup` con `pg_dump` en formato personalizado dentro del servicio `db`, y `backups/` a `.gitignore`.
+- [x] 2.2 Añadir `make db-restore FILE=…` con confirmación explícita, parada de `backend`, `worker` y `maintenance`, `pg_restore --clean --if-exists` y arranque de `backend` hasta `/ready` y después de `worker` y `maintenance`.
+- [x] 2.3 Comprobar que los tests de E2 y E5 cubren el arranque tras una restauración (trabajo con el audio vencido, resultado con el plazo vencido y audio ausente) y añadir solo el que falte; enlazarlos en el PR.
+- [x] 2.4 Probar a mano la copia y la restauración con `make up` y con `make up-prod`, describir el resultado en el PR y actualizar ARCHITECTURE §6 y §9: copias manuales sin audio, Actual; cifrado, programación y conservación, Objetivo.
 
 ## 3. Medición del análisis pedagógico (inferencia) · #120
 
