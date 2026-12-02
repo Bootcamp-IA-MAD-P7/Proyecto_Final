@@ -135,6 +135,8 @@ class Settings:
     analysis_temperature: float = 0.2
     analysis_gpu_layers: int = 0
     """CPU is portable by default; GPU layers require an explicit validated deployment setting."""
+    analysis_request_timeout_seconds: float = 600.0
+    """Wait for each llama.cpp answer: on CPU a full context of Qwen3-8B takes minutes."""
 
     def __post_init__(self) -> None:
         if self.app_env == PRODUCTION_APP_ENV:
@@ -235,5 +237,10 @@ class Settings:
             ),
             analysis_gpu_layers=_nonnegative_whole(
                 env, "ANALYSIS_GPU_LAYERS", defaults.analysis_gpu_layers
+            ),
+            analysis_request_timeout_seconds=_number(
+                env,
+                "ANALYSIS_REQUEST_TIMEOUT_SECONDS",
+                defaults.analysis_request_timeout_seconds,
             ),
         )

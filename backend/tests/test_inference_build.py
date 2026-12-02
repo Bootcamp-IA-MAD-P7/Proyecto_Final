@@ -39,6 +39,14 @@ def test_models_builds_the_staged_pipeline_without_loading_anything(tmp_path):
     assert isinstance(pipeline._analyzer, PedagogicalAnalyzer)
 
 
+def test_the_analysis_waits_for_llama_cpp_as_long_as_the_settings_say(tmp_path):
+    settings = Settings(models_dir=str(tmp_path), analysis_request_timeout_seconds=900)
+
+    pipeline = build_pipeline(settings)
+
+    assert pipeline._analyzer._request.keywords == {"timeout": 900}
+
+
 def test_fake_keeps_the_synthetic_pipeline():
     assert isinstance(build_pipeline(Settings(inference_pipeline="fake")), FakePipeline)
 
