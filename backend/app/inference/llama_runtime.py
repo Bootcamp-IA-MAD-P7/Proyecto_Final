@@ -46,7 +46,8 @@ class LlamaCppSettings:
             raise ValueError("gpu_layers must not be negative")
 
 
-DEFAULT_REQUEST_TIMEOUT_SECONDS = 120.0
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 600.0
+"""On CPU a full context of Qwen3-8B takes minutes; 120 s cut the analysis of a short lesson."""
 
 
 def post_json(

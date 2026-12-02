@@ -8,7 +8,7 @@ from app.inference import llama_runtime
 from app.inference.llama_runtime import cgroup_peak_memory_mib, post_json
 
 
-@pytest.mark.parametrize(("given", "expected"), [({}, 120.0), ({"timeout": 600.0}, 600.0)])
+@pytest.mark.parametrize(("given", "expected"), [({}, 600.0), ({"timeout": 900.0}, 900.0)])
 def test_post_json_waits_for_the_given_timeout(monkeypatch, given, expected) -> None:
     waits: list[float] = []
 
