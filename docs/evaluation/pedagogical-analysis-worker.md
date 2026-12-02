@@ -41,7 +41,12 @@ ANALYSIS_CONTEXT_OVERHEAD_TOKENS=512
 ANALYSIS_SEED=42
 ANALYSIS_TEMPERATURE=0.2
 ANALYSIS_GPU_LAYERS=0
+ANALYSIS_REQUEST_TIMEOUT_SECONDS=600
 ```
+
+Cada petición a llama.cpp espera hasta `ANALYSIS_REQUEST_TIMEOUT_SECONDS`:
+en CPU, un contexto completo de Qwen3-8B tarda minutos, y con 120 s el análisis
+de una clase de dos minutos se cortaba siempre.
 
 El valor portátil y probado es CPU (`ANALYSIS_GPU_LAYERS=0`). La GPU solo se
 habilita con un valor explícito tras verificar que el servidor del cliente
