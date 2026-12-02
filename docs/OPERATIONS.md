@@ -7,9 +7,9 @@ Todos los comandos se ejecutan en la raíz del clon, con Bash (en Windows, Git B
 ## 1. Requisitos del equipo
 
 - **Herramientas:** Git, Docker con Compose, `make`, `curl` y `openssl`. Cómo instalar `make` en Windows está en el [README](../README.md#herramientas); Git Bash ya trae `curl` y `openssl`. No hacen falta Node.js, Python, GitHub CLI ni OpenSpec: todo se ejecuta en contenedores.
-- **Memoria para Docker:** la del equipo de referencia, 8 GB, es el mínimo con el que se ha procesado. En Docker Desktop se fija en *Settings → Resources* o, con el backend WSL2, en `.wslconfig`. El worker carga un modelo cada vez y su pico es el de la etapa mayor, el análisis; los picos medidos están en [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación) y en las [evidencias del análisis](evaluation/pedagogical-analysis-worker.md). Un equipo con 4 GB para Docker no puede procesar clases ([límites](#9-límites)).
-- **CPU:** basta, el worker no usa GPU. En el equipo de referencia, una clase tarda en procesarse casi lo que dura ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)).
-- **Disco:** las imágenes, los modelos (el mayor es el GGUF de Qwen3-8B), el audio de 14 días y la base de datos. El almacenamiento por clase lo mide el ensayo del lote y se registra en [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación).
+- **Memoria para Docker:** al menos los 8 GB del equipo de referencia. En Docker Desktop se fija en *Settings → Resources* o, con el backend WSL2, en `.wslconfig`. El worker carga un modelo cada vez y su pico es el de la etapa mayor. Con 8 GB se ha procesado el recorrido completo de una clase corta ([evidencias de la integración](evaluation/pedagogical-analysis-integration.md)), pero en otra prueba el análisis superó los 8 GB ([evidencias del worker](evaluation/pedagogical-analysis-worker.md)) y la transcripción crece con la duración ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)): hasta que el ensayo del lote mida clases largas, con más memoria hay más margen. Un equipo con 4 GB para Docker no puede procesar clases ([límites](#9-límites)).
+- **CPU:** basta, el worker no usa GPU. En el equipo de referencia, una clase tarda en procesarse casi lo que dura sin contar el análisis ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)), que añade su propio tiempo ([evidencias de la integración](evaluation/pedagogical-analysis-integration.md)).
+- **Disco:** las imágenes, los modelos (el mayor es el GGUF de Qwen3-8B), el audio de 14 días y la base de datos. El almacenamiento por clase está pendiente: lo medirá el ensayo del lote y se registrará en [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación).
 - **Red:** solo para construir las imágenes y descargar los modelos. Después, el worker procesa sin red ([ADR-0003](ADR/0003-private-inference.md)).
 - **Suspensión:** desactívala mientras haya clases en cola: con el equipo suspendido no se procesa nada.
 
@@ -142,12 +142,19 @@ Las versiones estables se publican en [Releases](https://github.com/Bootcamp-IA-
 5. Vuelve a levantar con `make up-prod`. Reconstruye las imágenes, y `backend` aplica las migraciones al arrancar, antes de que arranquen el worker y `maintenance`. Con modelos nuevos, el evento `stage model` del log del worker confirma la revisión de cada etapa.
 6. Comprueba el arranque como en la [puesta en marcha](#2-puesta-en-marcha) y procesa una clase de prueba.
 
-Si la versión nueva falla, vuelve a la anterior y restaura la copia del paso 2, en este orden, porque las migraciones no se deshacen solas y la copia devuelve la base al esquema anterior:
+Si la versión nueva falla, vuelve a la anterior con la copia del paso 2. Las migraciones no se deshacen solas: el `backend` anterior no arranca sobre una base migrada por la nueva, y `make db-restore` no borra las tablas que la migración nueva haya creado, que harían fallar la siguiente actualización. Por eso la copia se restaura sobre una base vacía, en este orden. Se pierde lo que haya entrado después de la copia.
 
-1. `git switch --detach <versión anterior>` y `make up-prod`. Si la versión nueva había migrado la base, este `make up-prod` termina con error: el `backend` anterior no reconoce la migración, se reinicia en bucle y el worker y `maintenance` no arrancan. Es lo esperado; los contenedores ya están creados.
-2. `make db-restore FILE=<copia del paso 2>`, que arranca `backend` con la base anterior y después los otros dos.
+1. Para el servicio y borra el volumen de la base (comprueba antes que tienes la copia del paso 2):
 
-No restaures antes de cambiar de versión: el `backend` nuevo volvería a migrar la base al arrancar.
+   ```sh
+   make down-prod
+   docker volume rm app_db-data
+   ```
+
+2. Vuelve a la versión anterior y levántala: `git switch --detach <versión anterior>` y `make up-prod`. `backend` crea la base vacía con las migraciones de esa versión.
+3. Restaura la copia: `make db-restore FILE=<copia del paso 2>`.
+
+No restaures sin cambiar antes de versión: el `backend` nuevo volvería a migrar la base al arrancar.
 
 ### De los modelos, con evaluación previa
 
@@ -220,8 +227,8 @@ make rehearse AUDIO_DIR=../lote-noche-2 RUN=lote-diciembre   # se suma al mismo 
 
 ## 9. Límites
 
-- **Capacidad:** un worker procesa una clase cada vez. Los segundos de cálculo por minuto de audio, los picos de memoria y la capacidad diaria medidos en el equipo de referencia están en [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación). En ese equipo, una clase tarda casi lo que dura, así que diez clases de una hora ocupan el equipo muchas horas al día. No hay varios workers ni GPU ([ARCHITECTURE §11](ARCHITECTURE.md#11-preguntas-abiertas)).
-- **Memoria:** con 8 GB para Docker el worker va justo en el análisis y en la transcripción de clases largas ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Con 4 GB no puede procesar: solo sirve para enseñar lo ya procesado ([§10](#10-demo-local)).
+- **Capacidad:** un worker procesa una clase cada vez. Los segundos de cálculo por minuto de audio y los picos de memoria medidos en el equipo de referencia están en [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación), sin el análisis, y los del análisis, en sus [evidencias](evaluation/pedagogical-analysis-integration.md); la capacidad diaria con un worker la medirá el ensayo del lote. En ese equipo, una clase tarda casi lo que dura sin contar el análisis, así que diez clases de una hora ocupan el equipo muchas horas al día. No hay varios workers ni GPU ([ARCHITECTURE §11](ARCHITECTURE.md#11-preguntas-abiertas)).
+- **Memoria:** con 8 GB para Docker el worker va justo en el análisis ([evidencias del worker](evaluation/pedagogical-analysis-worker.md)) y en la transcripción de clases largas ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Con 4 GB no puede procesar: solo sirve para enseñar lo ya procesado ([§10](#10-demo-local)).
 - **Audio admitido:** formatos, tamaño (150 MB) y duración (de 1 minuto a 2 horas) están en el [contrato de la API](CONTRACTS/coteach-ai-api.md).
 - **Voces:** la diarización busca como máximo tantas voces como participantes tiene la clase.
 - **Solo en local:** no hay servidor, TLS ni dominio; la API y la web solo escuchan en `127.0.0.1` ([ADR-0005](ADR/0005-local-only-environment.md)).
