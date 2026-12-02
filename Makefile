@@ -32,7 +32,7 @@ CI_COMPOSE := $(COMPOSE)
 CI_COMPOSE_PROD := $(COMPOSE_PROD)
 endif
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e models measure-stages db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e models measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -129,6 +129,43 @@ measure-stages: ## Measure seconds per audio minute and peak memory of every sta
 	@folder=$$(cd "$(dir $(AUDIO))" && { pwd -W 2>/dev/null || pwd; }); \
 	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T -v "$$folder:/measure:ro" worker \
 		python scripts/measure-stages.py "/measure/$(notdir $(AUDIO))"
+
+# --- Batch rehearsal: send a folder of audio through the API and measure it (E6) ---
+
+# Every batch of the same RUN (today by default) adds to one report: rehearsals/<RUN>/report.md.
+REHEARSAL_DIR := rehearsals/$(or $(RUN),$(shell date -u +%Y-%m-%d))
+
+rehearse: ## Send every audio of AUDIO_DIR=<folder> as a class and add a numbers-only report to rehearsals/<RUN>/ (RUN=today, TIMEOUT_HOURS=12)
+	@set -euo pipefail; \
+	test -d "$(AUDIO_DIR)" || { echo "Usage: make rehearse AUDIO_DIR=<folder> [RUN=<name>] [TIMEOUT_HOURS=12]" >&2; exit 2; }; \
+	curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-prod (or make up) first." >&2; exit 1; }; \
+	mkdir -p "$(REHEARSAL_DIR)"; \
+	audio="$$(cd "$(AUDIO_DIR)" && { pwd -W 2>/dev/null || pwd; })"; \
+	target="$$(cd "$(REHEARSAL_DIR)" && { pwd -W 2>/dev/null || pwd; })"; \
+	in_worker() { MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T -v "$$target:/rehearse/out" "$$@"; }; \
+	in_worker worker python scripts/rehearse.py prepare --work /rehearse/out/.work; \
+	db_size() { $(COMPOSE) exec -T db sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -tAc "SELECT pg_database_size(current_database())"'; }; \
+	db_size > "$(REHEARSAL_DIR)/.work/db-before" || true; \
+	since="$$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
+	echo "Restarting the worker, so that its memory peak is the one of this batch."; \
+	$(COMPOSE) restart worker; \
+	status=0; \
+	in_worker -v "$$audio:/rehearse/audio:ro" worker python scripts/rehearse.py submit \
+		--audio-dir /rehearse/audio --work /rehearse/out/.work --timeout-hours "$(or $(TIMEOUT_HOURS),12)" || status=$$?; \
+	if [ ! -f "$(REHEARSAL_DIR)/.work/batch.json" ]; then exit "$$(( status == 0 ? 1 : status ))"; fi; \
+	db_size > "$(REHEARSAL_DIR)/.work/db-after" || true; \
+	$(COMPOSE) logs --no-log-prefix --since "$$since" worker > "$(REHEARSAL_DIR)/.work/worker.log" 2> /dev/null || true; \
+	for service in worker backend maintenance db frontend; do \
+		id="$$($(COMPOSE) ps -q "$$service")"; \
+		if [ -n "$$id" ]; then \
+			docker exec "$$id" sh -c 'cat /sys/fs/cgroup/memory.peak 2>/dev/null || cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2>/dev/null' \
+				> "$(REHEARSAL_DIR)/.work/memory-$$service" 2> /dev/null || true; \
+		fi; \
+	done; \
+	in_worker worker python scripts/rehearse.py report --work /rehearse/out/.work --out /rehearse/out; \
+	echo "Report: $(REHEARSAL_DIR)/report.md"; \
+	if [ "$$status" -ne 0 ]; then echo "The batch did not complete: the report keeps the last state of each class." >&2; fi; \
+	exit "$$status"
 
 # --- Database backup ---
 
