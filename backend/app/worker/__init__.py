@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import shutil
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -21,6 +22,7 @@ from app.contract import (
     Job,
     JobError,
     JobErrorCode,
+    JobStage,
     JobState,
     Publication,
     PublicationStatus,
@@ -55,6 +57,7 @@ class Worker:
         work_dir: Path | None = None,
         max_attempts: int = 3,
         retry_delay: timedelta = timedelta(seconds=60),
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._store = store
         self._pipeline = pipeline
@@ -64,6 +67,7 @@ class Worker:
         self._work_dir = work_dir
         self._max_attempts = max_attempts
         self._retry_delay = retry_delay
+        self._monotonic = monotonic
 
     def start(self, limit_attempts: bool = True) -> int:
         """Expire jobs whose audio is past its date, then requeue those still in progress.
@@ -208,18 +212,48 @@ class Worker:
     def _run_pipeline(
         self, job: Job, stored: StoredClass, attempt_dir: Path | None
     ) -> PipelineOutput:
-        def on_stage(stage):
+        running: list[tuple[JobStage, float]] = []
+
+        def finish(outcome: str, error_code: JobErrorCode | None = None) -> None:
+            """Log `job stage finished` for the stage in progress, if any."""
+            if not running:
+                return
+            stage, started = running.pop()
+            extra: dict[str, object] = {
+                "job_id": job.job_id,
+                "stage": stage,
+                "attempt": job.attempt,
+                "outcome": outcome,
+                "duration_seconds": round(self._monotonic() - started, 3),
+            }
+            if error_code is not None:
+                extra["error_code"] = error_code
+            logger.info("job stage finished", extra=extra)
+
+        def on_stage(stage: JobStage) -> None:
+            finish("succeeded")
             try:
                 self._store.advance(job.job_id, stage)
             except Exception as error:
                 raise StoreError from error
+            running.append((stage, self._monotonic()))
             logger.info("job stage", extra={"job_id": job.job_id, "stage": stage})
 
         audio_path = self._audio_path(job, attempt_dir)
         job_input = PipelineInput(
             class_id=job.class_id, metadata=stored.metadata, audio_path=audio_path
         )
-        return self._pipeline.run(job_input, on_stage)
+        try:
+            output = self._pipeline.run(job_input, on_stage)
+        except PipelineError as error:
+            finish("failed", error.error.code)
+            raise
+        except BaseException:
+            # Only the contract code: the message of an unexpected error may carry class data.
+            finish("failed", JobErrorCode.PROCESSING_FAILED)
+            raise
+        finish("succeeded")
+        return output
 
     def _result(self, job: Job, output: PipelineOutput) -> Result:
         """First version of the result: pending review and unpublished. Validated by the model."""

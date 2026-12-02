@@ -349,3 +349,106 @@ def test_a_store_failure_during_a_stage_does_not_fail_the_job(metadata):
 
     assert job.state is JobState.READY_FOR_REVIEW
     assert job.attempt == 2
+
+
+class SteppingClock:
+    """Monotonic clock that advances a fixed number of seconds each time it is read."""
+
+    def __init__(self, step: float) -> None:
+        self.now = 100.0
+        self.step = step
+
+    def __call__(self) -> float:
+        value = self.now
+        self.now += self.step
+        return value
+
+
+def finished_stages(caplog) -> list[logging.LogRecord]:
+    return [record for record in caplog.records if record.message == "job stage finished"]
+
+
+def timed_worker(store: JobStore, pipeline=None, step: float = 2.5) -> Worker:
+    return Worker(
+        store,
+        pipeline or FakePipeline(),
+        timedelta(hours=24),
+        clock=lambda: NOW,
+        monotonic=SteppingClock(step),
+    )
+
+
+def test_logs_the_duration_of_every_finished_stage(metadata, caplog):
+    store = InMemoryJobStore()
+    stored = store.create_class(metadata, "demo-teacher")
+
+    with caplog.at_level(logging.INFO, logger="app.worker"):
+        timed_worker(store, step=2.5).run_once()
+
+    finished = finished_stages(caplog)
+    assert [record.stage for record in finished] == list(JobStage)
+    for record in finished:
+        assert record.job_id == stored.job_id
+        assert record.attempt == 1
+        assert record.outcome == "succeeded"
+        assert record.duration_seconds == 2.5
+        assert not hasattr(record, "error_code")
+
+
+def test_logs_the_duration_and_error_code_of_a_failed_stage(metadata, caplog):
+    store = InMemoryJobStore()
+    store.create_class(metadata, "demo-teacher")
+    error = PipelineError(JobErrorCode.INVALID_AUDIO, "El audio no se puede leer.")
+
+    with caplog.at_level(logging.INFO, logger="app.worker"):
+        timed_worker(store, FailingPipeline(JobStage.TRANSCRIBING, error), step=4).run_once()
+
+    finished = finished_stages(caplog)
+    assert [(r.stage, r.outcome) for r in finished] == [
+        (JobStage.NORMALIZING, "succeeded"),
+        (JobStage.TRANSCRIBING, "failed"),
+    ]
+    assert finished[1].duration_seconds == 4
+    assert finished[1].error_code is JobErrorCode.INVALID_AUDIO
+
+
+def test_an_unexpected_error_in_a_stage_is_logged_as_processing_failed(metadata, caplog):
+    store = InMemoryJobStore()
+    store.create_class(metadata, "demo-teacher")
+    pipeline = FailingPipeline(JobStage.ANALYZING, RuntimeError("Ana dijo algo privado"))
+    formatter = JsonFormatter("worker")
+
+    with caplog.at_level(logging.INFO, logger="app.worker"):
+        timed_worker(store, pipeline).run_once()
+
+    failed = finished_stages(caplog)[-1]
+    assert failed.stage is JobStage.ANALYZING
+    assert failed.error_code is JobErrorCode.PROCESSING_FAILED
+    line = json.loads(formatter.format(failed))
+    assert line["duration_seconds"] == 2.5
+    assert line["outcome"] == "failed"
+    assert "Ana" not in json.dumps(line)
+
+
+def test_a_retried_job_logs_the_stages_of_each_attempt(metadata, caplog):
+    store = InMemoryJobStore()
+    store.create_class(metadata, "demo-teacher")
+    error = PipelineError(
+        JobErrorCode.PROCESSING_FAILED, "No se ha podido procesar la clase.", retryable=True
+    )
+    retrying = Worker(
+        store,
+        FailingPipeline(JobStage.DIARIZING, error),
+        timedelta(hours=24),
+        clock=lambda: NOW,
+        monotonic=SteppingClock(1),
+        retry_delay=timedelta(0),
+    )
+
+    with caplog.at_level(logging.INFO, logger="app.worker"):
+        retrying.run_once()
+        timed_worker(store).run_once()
+
+    finished = finished_stages(caplog)
+    assert [r.attempt for r in finished] == [1, 1, 1, 2, 2, 2, 2]
+    assert finished[2].outcome == "failed"
