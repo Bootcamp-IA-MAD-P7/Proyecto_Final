@@ -49,18 +49,21 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 ## 4. Ensayo del lote y capacidad diaria (operación) · #121
 
 **Criterios de aceptación:**
-- En el equipo de referencia y con `make up-prod`, un lote con el volumen de un día (diez clases de 30 a 60 minutos, de dos y de varias voces, con la composición confirmada por Glezino) recorre el servicio con `make rehearse`, y su informe queda fuera de Git.
-- Las clases reales autorizadas se miden solo con `make measure-stages`, sin pasar por la API ni guardar su transcripción ni sus hablantes.
-- ARCHITECTURE §7 registra el equipo, el volumen, los segundos por minuto de cada etapa en el lote y en las clases reales, los picos de memoria, los fallos y reintentos, el almacenamiento por clase y para 14 días, y la capacidad diaria con un worker frente a OBJ-5, sin contenido de clase (RNF-04).
+- `make extract-audio IN=<carpeta> OUT=<carpeta>` deja el audio de cada vídeo de una carpeta en Opus mono, aceptado por la API, sin tocar los originales.
+- `make measure-stages AUDIO=<archivo> OUT=<carpeta>` guarda en `<carpeta>/<nombre del audio>/` la transcripción con sus hablantes, el análisis y los números de cada etapa; sin `OUT` no guarda nada, como hasta ahora.
+- En el equipo de referencia, las 3 clases reales autorizadas se miden con `make measure-stages OUT=…`, sin pasar por la API ni por la base de datos, y sus resultados quedan solo en una carpeta local de Glezino, fuera de Git.
+- Con `make up-prod`, uno o dos debates públicos de 30 a 60 minutos y cinco o más voces recorren el servicio con `make rehearse`, y su informe queda fuera de Git (composición confirmada por Glezino en #121).
+- ARCHITECTURE §7 registra el equipo, el volumen, los segundos por minuto de cada etapa en las clases reales y en los debates, los picos de memoria, los fallos y reintentos, el almacenamiento por clase y para 14 días, y la capacidad diaria con un worker frente a OBJ-5, deducida y señalada como tal, sin contenido de clase (RNF-04).
 - `make e2e` pasa contra `make up-prod`.
 
 **Depende de:** 1, 3
 
-- [ ] 4.1 Confirmar con Glezino la composición del lote y preparar la carpeta y el archivo de voces en el equipo de referencia, fuera del repositorio; los debates públicos solo se usan en este ensayo interno.
-- [ ] 4.2 Hacer un piloto con una clase larga (`make rehearse`) y `make e2e` contra `make up-prod`; si el worker no cabe en la memoria de Docker o algo falla, parar, documentarlo y proponer el ajuste a Glezino o abrir un bug.
-- [ ] 4.3 Ejecutar el lote completo con `make rehearse` y guardar el informe fuera de Git.
-- [ ] 4.4 Medir las clases reales autorizadas con `make measure-stages` en el mismo equipo y guardar solo sus números.
-- [ ] 4.5 Registrar en ARCHITECTURE §7 los resultados y la capacidad diaria con un worker, y actualizar §11 con lo que cambie en las preguntas abiertas.
+- [x] 4.1 Confirmar con Glezino la composición: las 3 clases reales (dos de unos 45 minutos y una de unos 56, de dos y tres voces) con sus resultados en local, y uno o dos debates de cinco o más voces por la API; los sintéticos no entran.
+- [x] 4.2 Añadir `make extract-audio` y la opción `OUT` de `measure-stages`; verificar con dobles que sin `OUT` no queda nada, que con `OUT` se guardan la transcripción, el análisis y los números, y que un fallo no deja temporales. Documentar ambos en el README.
+- [ ] 4.3 Extraer el audio de las clases reales a una carpeta fuera del repositorio y hacer un piloto con `make measure-stages OUT=…` sobre la más larga; si el worker no cabe en la memoria de Docker o algo falla, parar, documentarlo y proponer el ajuste a Glezino o abrir un bug.
+- [ ] 4.4 Medir las otras dos clases reales con `make measure-stages OUT=…`, con `DIARIZATION_MAX_SPEAKERS` según sus voces, y guardar solo sus números para §7.
+- [ ] 4.5 Con `make up-prod`, pasar los debates elegidos por `make rehearse` con un `voices.json` de 8 voces, en tandas con el mismo `RUN`, y ejecutar `make e2e`.
+- [ ] 4.6 Registrar en ARCHITECTURE §7 los resultados y la capacidad diaria con un worker, y actualizar §11 con lo que cambie en las preguntas abiertas.
 
 ## 5. Guía de operación para CoTeach (docs) · #122
 

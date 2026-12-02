@@ -16,7 +16,7 @@ Ver [proposal.md](proposal.md). Lo que ya existe y condiciona el enfoque:
 
 **Goals:**
 
-- Medir con las imágenes y la configuración de la demo un lote con el volumen de un día y deducir la capacidad diaria con un worker, sin que salga contenido de ninguna clase del equipo.
+- Medir con las imágenes y la configuración de la demo clases reales y de varias voces de duración real y deducir la capacidad diaria con un worker, sin que salga contenido de ninguna clase del equipo de referencia.
 - Poder repetir el ensayo con otro lote u otro equipo con un solo comando.
 - Llegar al 15 con la demo procesada, copiada y ensayada, con un plan B que no dependa de procesar en directo.
 - Que CoTeach pueda operar, copiar, restaurar y actualizar el servicio con una guía que otra persona ya ha seguido.
@@ -54,12 +54,22 @@ Un trabajo fallido no detiene el ensayo. Si vence el tiempo máximo, el informe 
 
 ### Medición del análisis
 
-`measure-stages.py` guarda la salida de la transcripción y de la diarización en su directorio temporal privado, la combina con `assign_speakers` y añade la etapa `analyzing`, en su propio proceso, con el `PedagogicalAnalyzer` y la configuración del worker. Como en las demás etapas, imprime sus segundos por minuto de audio y su pico de memoria, que incluye el proceso de llama-server, y además el número de fragmentos. La transcripción no se imprime ni sale del directorio temporal, que se borra al terminar, también si una etapa falla. Antes de medir comprueba los modelos, como `make e2e`. `DIARIZATION_MAX_SPEAKERS` fija las voces de la grabación medida.
+`measure-stages.py` guarda la salida de la transcripción y de la diarización en su directorio temporal privado, la combina con `assign_speakers` y añade la etapa `analyzing`, en su propio proceso, con el `PedagogicalAnalyzer` y la configuración del worker. Como en las demás etapas, imprime sus segundos por minuto de audio y su pico de memoria, que incluye el proceso de llama-server, y además el número de fragmentos. La transcripción no se imprime ni sale del directorio temporal, que se borra al terminar, también si una etapa falla, salvo que se pida una carpeta de salida (`OUT`, abajo). Antes de medir comprueba los modelos, como `make e2e`. `DIARIZATION_MAX_SPEAKERS` fija las voces de la grabación medida.
+
+Con `OUT=<carpeta>` (fuera del repositorio), y solo entonces, la medición conserva el resultado para revisarlo: la transcripción con sus hablantes y el análisis de Qwen, en JSON, junto con los números de cada etapa, en `<carpeta>/<nombre del audio>/`. Es lo que permite verificar la inferencia sobre las clases reales sin que pasen por la base de datos (decisión de Glezino en #121): la carpeta solo existe en el equipo de quien mide, no se versiona ni se sube a ningún sitio, y quien la tiene decide si la comparte con CoTeach. Sin `OUT`, la medición no guarda nada, como hasta ahora. Alternativa descartada: pasar las clases reales por `make rehearse` y exportarlas después, que deja su contenido en PostgreSQL y en cualquier copia hecha mientras tanto, y necesita un comando para borrar clases concretas que no existe.
+
+### Audio de las grabaciones de vídeo
+
+Las clases reales disponibles son vídeos MP4 (Teams y otras plataformas), que la API rechaza (`unsupported_audio`) por la pista de vídeo y, por tamaño, superan `UPLOAD_MAX_BYTES`. `make extract-audio IN=<carpeta> OUT=<carpeta>` extrae el audio de cada vídeo de una carpeta a Opus mono en Ogg, con el FFmpeg de la imagen del worker y sin tocar los originales, a una carpeta fuera del repositorio. Es una herramienta del ensayo, no un cambio del servicio: que la API acepte vídeo es una decisión de producto aparte, porque las grabaciones de CoTeach llegarán como audio.
 
 ### Composición del lote y equipo del ensayo
 
-- **Volumen:** el de un día de OBJ-5, diez clases de 30 a 60 minutos (de 5 a 10 horas de audio), con clases de dos voces y de tres a cinco (modalidades 1–1 y 1–4). Los clips sintéticos de uno o dos minutos no cuentan como clases del lote: no se extrapolan diez clases diarias desde clips cortos (#32).
-- **Origen:** los 5 debates vienen de sitios públicos como YouTube y no tienen una licencia conocida, así que solo se usan en este ensayo interno: no se versionan, no se publican y no se enseñan en la demo (decisión de Glezino). Si faltan horas, se añaden grabaciones conversacionales con licencia o simuladas con el consentimiento de quien habla, como propuso Lay (pregunta 11). Las clases reales autorizadas no pasan por la API: se miden con `make measure-stages`, que no guarda su transcripción ni sus hablantes. La composición final la confirma Glezino en la historia del ensayo.
+- **Composición** (confirmada por Glezino en #121, que sustituye al lote de diez clases del plan inicial): lo que importa a CoTeach es ver la inferencia sobre clases reales, y diez clases con el análisis no caben en el tiempo disponible (unos 150 s de cálculo por minuto de audio con Qwen, unas 2,5 horas por clase de 60 minutos). El ensayo usa:
+  - **Las 3 clases reales autorizadas** (dos de unos 45 minutos y una de unos 56, de dos y tres voces), con `make measure-stages OUT=<carpeta>` tras `make extract-audio`. No pasan por la API ni por la base de datos; sus resultados quedan solo en el equipo de Glezino.
+  - **Uno o dos de los 5 debates públicos**, de 30 a 60 minutos, con `make rehearse` y un tope holgado de voces (8), porque ninguna clase real tiene más de cuatro hablantes y el caso 1–4 (cinco voces) lo pide CoTeach. Recorren el servicio completo: API, cola, worker y base de datos.
+  - Los clips sintéticos de uno o dos minutos no entran: no se extrapolan clases diarias desde clips cortos (#32).
+- **Capacidad diaria:** con cuatro o cinco clases no se mide un día de OBJ-5; ARCHITECTURE §7 la deduce de los segundos por minuto medidos y lo dice así.
+- **Origen:** los 5 debates vienen de sitios públicos como YouTube y no tienen una licencia conocida, así que solo se usan en este ensayo interno: no se versionan, no se publican y no se enseñan en la demo (decisión de Glezino). Sus clases se quedan en la base de datos local del equipo de referencia hasta que se purguen. De las clases reales, el repositorio solo recibe números, en ARCHITECTURE §7: ni su audio, ni su transcripción, ni sus hablantes, ni el informe de la medición.
 - **Equipo:** el de referencia de ARCHITECTURE §7. Antes del lote completo, un piloto con una sola clase larga comprueba que el worker cabe en la memoria de Docker. Si no cabe, se documenta y Glezino decide el ajuste (más memoria para Docker o la configuración del análisis), sin cambiar de modelo (ADR-0006).
 - **Independiente de E5:** el lote solo necesita el procesamiento, que está completo en `dev` desde E4, así que se ensaya en cuanto existen `make rehearse` y la medición del análisis, sin esperar a #106. Así los límites se conocen con margen antes del 15.
 
@@ -76,8 +86,9 @@ Un trabajo fallido no detiene el ensayo. Si vence el tiempo máximo, el informe 
 ## Risks / Trade-offs
 
 - **Memoria del worker con clases largas:** el pico de la transcripción crece con la duración y el del análisis llegó a 9.305 MiB en #75, con 8 GB para Docker en el equipo de referencia → piloto antes del lote, pico de cada contenedor en el informe y límite documentado.
-- **Duración del ensayo:** de 5 a 10 horas de audio, a unos 54 s por minuto más el análisis, ocupan el equipo durante horas → lanzarlo de noche, con la suspensión del equipo desactivada y el tiempo máximo por encima de la estimación.
-- **Representatividad:** debates y audio simulado no tienen la dinámica de una clase → las clases reales se miden aparte con `make measure-stages`, ARCHITECTURE §7 compara ambas mediciones y la diferencia queda escrita.
+- **Duración del ensayo:** unas 2,5 horas de clases reales más uno o dos debates, a unos 150 s de cálculo por minuto con el análisis, ocupan el equipo de 8 a 10 horas → lanzarlo de noche, con la suspensión del equipo desactivada y el tiempo máximo por encima de la estimación.
+- **Representatividad:** los debates no tienen la dinámica de una clase y las clases reales no llegan a cinco voces → las clases reales se miden con `make measure-stages`, los debates cubren las cinco o más voces, y ARCHITECTURE §7 compara ambas mediciones y deja escrita la diferencia. Sin referencia, en los debates no se puede comprobar si la diarización acierta el número de voces, solo cuántas detecta.
+- **Resultados de clases reales fuera del repositorio:** la carpeta de `OUT` contiene datos personales → solo se crea si se pide, fuera del repositorio, y la guía lo advierte.
 - **Calendario:** la integración depende de #106 y de un único equipo de referencia que también se usa en la presentación del 11 → el ensayo del lote no espera a #106, y lo que ocupa el equipo se reparte en noches distintas.
 - **Restauración sobre datos vivos:** la base de datos es la misma con `make up` y con `make up-prod` → confirmación explícita, copia previa recomendada y aviso en la guía.
 - **Copias sin cifrar:** con clases reales contendrían datos personales → la guía lo advierte; cifrado y conservación quedan como Objetivo.
