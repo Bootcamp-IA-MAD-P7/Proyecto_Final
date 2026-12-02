@@ -12,7 +12,7 @@ La épica [#139](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/139
 - Adaptar el logotipo existente a la paleta Persimmon sin cambiar la denominación CoTeach-AI.
 - Rediseñar la composición, proporciones, jerarquía tipográfica, distribución, espaciado, tarjetas, navegación y estados de acceso, clases, subida, seguimiento, resultado, revisión y publicación; no se trata de una sustitución aislada de colores y fuentes.
 - Añadir filtros locales por estado y ordenación por fecha sobre las clases ya devueltas por el contrato, como mejora secundaria que no bloquea la fidelidad visual principal.
-- Validar iterativamente la interfaz real con Playwright, datos sintéticos y capturas externas para escritorio, tableta y móvil, sometidas a aprobación humana antes de cerrar cada historia.
+- Validar los fundamentos cromáticos, tipográficos y los componentes compartidos con una captura de escritorio y aprobación humana en la historia de fundamentos; validar visualmente cada pantalla adaptada en su historia y completar la matriz responsive transversal en la historia de integración.
 - Documentar la procedencia y licencia de fuentes, las referencias visuales, los activos autorizados y la limitación de `philosophy.md`.
 
 ## Capabilities
