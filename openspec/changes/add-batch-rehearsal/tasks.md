@@ -41,9 +41,9 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 
 **Depende de:** —
 
-- [ ] 3.1 Guardar la salida de la transcripción y de la diarización en el directorio temporal y combinarla con `assign_speakers` para el análisis.
-- [ ] 3.2 Añadir la etapa `analyzing` con el `PedagogicalAnalyzer` y la configuración del worker, midiendo también llama-server; verificar con dobles que solo se imprimen números y que el temporal se borra también si una etapa falla.
-- [ ] 3.3 Comprobar los modelos antes de medir, como `make e2e`; verificar el mensaje cuando faltan.
+- [x] 3.1 Guardar la salida de la transcripción y de la diarización en el directorio temporal y combinarla con `assign_speakers` para el análisis.
+- [x] 3.2 Añadir la etapa `analyzing` con el `PedagogicalAnalyzer` y la configuración del worker, midiendo también llama-server; verificar con dobles que solo se imprimen números y que el temporal se borra también si una etapa falla.
+- [x] 3.3 Comprobar los modelos antes de medir, como `make e2e`; verificar el mensaje cuando faltan.
 - [ ] 3.4 Medir un audio público o sintético en un equipo con los modelos, describir el resultado en el PR y actualizar la descripción del comando (`DIARIZATION_MAX_SPEAKERS` para grabaciones de más de dos voces).
 
 ## 4. Ensayo del lote y capacidad diaria (operación) · #121
