@@ -12,3 +12,5 @@ Los mockups aprobados son referencias visuales, no pantallas funcionales ni fuen
 Los calendarios, listas, recursos, métricas y datos que aparecen en ellos solo orientan composición y jerarquía. No deben incorporarse como contenido simulado hasta que una historia funcional aporte rutas y datos que los sustenten.
 
 El sistema visual implementable está en [frontend-design-system.md](frontend-design-system.md).
+
+Los activos autorizados, la matriz de referencias Persimmon y la procedencia y licencia de las fuentes locales están en [persimmon-assets.md](persimmon-assets.md).
