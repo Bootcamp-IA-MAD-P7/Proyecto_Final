@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "../../ui/Icon/Icon";
 import styles from "./InlineNotice.module.css";
 
 type NoticeTone = "info" | "success" | "warning" | "error";
@@ -8,5 +9,6 @@ interface InlineNoticeProps { children: ReactNode; tone?: NoticeTone; }
 
 export function InlineNotice({ children, tone = "info" }: InlineNoticeProps) {
   const isError = tone === "error";
-  return <div aria-live={isError ? "assertive" : "polite"} className={[styles.notice, styles[tone]].join(" ")} role={isError ? "alert" : "status"}><span aria-hidden="true">{isError ? "!" : "i"}</span><div><strong>{labels[tone]}: </strong>{children}</div></div>;
+  const icon = tone === "success" ? "checkCircle" : tone === "error" || tone === "warning" ? "alert" : "info";
+  return <div aria-live={isError ? "assertive" : "polite"} className={[styles.notice, styles[tone]].join(" ")} role={isError ? "alert" : "status"}><Icon className={styles.icon} name={icon} /><div><strong>{labels[tone]}: </strong>{children}</div></div>;
 }

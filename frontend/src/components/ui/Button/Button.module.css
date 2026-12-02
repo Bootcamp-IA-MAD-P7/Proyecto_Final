@@ -1,9 +1,12 @@
 @import "../../../styles/tokens.css";
 
-.button { align-items: center; border: 1px solid transparent; border-radius: var(--ct-radius-control); cursor: pointer; display: inline-flex; font: 700 1rem/1.25 var(--ct-font-sans); gap: var(--ct-space-2); justify-content: center; min-height: 2.75rem; padding: var(--ct-space-3) var(--ct-space-4); transition: filter 160ms ease; }
-.button:hover:not(:disabled) { filter: brightness(.95); }
+.button { align-items: center; border: 1px solid transparent; border-radius: var(--ct-radius-control); cursor: pointer; display: inline-flex; font: 700 1rem/1.25 var(--ct-font-sans); gap: var(--ct-space-2); justify-content: center; min-height: 2.75rem; padding: var(--ct-space-3) var(--ct-space-4); transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease; }
 .button:disabled { cursor: not-allowed; opacity: .55; }
-.primary { background: var(--ct-gradient-action); color: var(--ct-color-card); }
-.secondary { background: var(--ct-color-card); border-color: var(--ct-color-primary); color: var(--ct-color-primary-strong); }
+.button:not(:disabled):active { transform: translateY(1px); }
+.primary { background: var(--ct-color-primary); box-shadow: var(--ct-shadow-primary); color: var(--ct-color-card); }
+.primary:hover:not(:disabled) { background: var(--ct-color-primary-strong); }
+.secondary { background: transparent; border-color: var(--ct-color-border); color: var(--ct-color-ink-soft); }
+.secondary:hover:not(:disabled) { background: var(--ct-color-surface-subtle); border-color: var(--ct-color-ink-soft); }
 .text { background: transparent; color: var(--ct-color-primary-strong); padding-inline: var(--ct-space-2); }
+.text:hover:not(:disabled) { background: var(--ct-color-primary-soft); }
 @media (prefers-reduced-motion: reduce) { .button { transition: none; } }

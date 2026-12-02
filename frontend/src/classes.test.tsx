@@ -37,7 +37,7 @@ it("shows each teacher class with its localized state, from most recent to oldes
   renderApp(["/classes"], teacher);
   const items = await classItems();
   expect(items.map((item) => within(item).getByRole("heading").textContent)).toEqual(teacherClasses.classes.map(({ external_class_id }) => `Clase ${external_class_id}`));
-  expect(items.map((item) => item.querySelector("h2 + span")?.textContent?.slice(1))).toEqual(["En proceso", "En espera de reintento", "Pendiente de revisión", "En revisión", "Fallida", "Publicada", "Publicada", "Caducada"]);
+  expect(items.map((item) => item.querySelector("h2 + span")?.textContent)).toEqual(["En proceso", "En espera de reintento", "Pendiente de revisión", "En revisión", "Fallida", "Publicada", "Publicada", "Caducada"]);
 });
 
 it("tells the teacher when each unpublished result will be published", async () => {
@@ -101,7 +101,7 @@ it("shows the student her published classes and opens one only for reading", asy
   expect(await screen.findByRole("heading", { level: 1, name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
   const items = await classItems();
   expect(items).toHaveLength(2);
-  expect(items.map((item) => item.querySelector("h2 + span")?.textContent?.slice(1))).toEqual(["Publicada", "Publicada"]);
+  expect(items.map((item) => item.querySelector("h2 + span")?.textContent)).toEqual(["Publicada", "Publicada"]);
   expect(itemOf("demo-class-approved")).toHaveTextContent(`Publicada el ${formatDateTime("2026-12-10T12:00:00Z")}.`);
   expect(itemOf("demo-class-approved")).not.toHaveTextContent(/aprobada/i);
   expect(screen.queryByRole("link", { name: /ver progreso/i })).not.toBeInTheDocument();
