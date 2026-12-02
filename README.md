@@ -88,24 +88,15 @@ make help    # todos los comandos
 
 ### Demo en local
 
-`make up` levanta `backend`, `worker`, `maintenance`, `frontend` y `db` en modo desarrollo. La web queda en <http://localhost:5173> y la API en <http://localhost:8000>. Entra con un usuario de prueba (el docente puede subir clases), sube un audio admitido por el [contrato](docs/CONTRACTS/coteach-ai-api.md) y sigue su avance hasta la transcripción por persona hablante y el análisis pedagógico pendiente de revisión docente. Antes de la primera clase hay que descargar los modelos (abajo).
+`make up` levanta `backend`, `worker`, `maintenance`, `frontend` y `db` en modo desarrollo. La web queda en <http://localhost:5173> y la API en <http://localhost:8000>. Entra con un usuario de prueba (el docente puede subir clases), sube un audio admitido por el [contrato](docs/CONTRACTS/coteach-ai-api.md) y sigue su avance hasta la transcripción por persona hablante y el análisis pedagógico pendiente de revisión docente. Antes de la primera clase hay que preparar los modelos (abajo).
 
-Con la configuración de producción, backend, worker y maintenance requieren un `AUTH_SECRET` propio de al menos 32 caracteres; no aceptan el secreto documentado para desarrollo. Guárdalo solo en el `.env` sin versionar de este clon o pásalo desde la shell. Puedes generar uno localmente sin mostrarlo con `openssl rand -hex 32`. El emisor de tokens de prueba está apagado; para una demo local, actívalo de forma explícita al levantarla. La web queda en el puerto `FRONTEND_PORT` del `.env` de la raíz (5173 en el de ejemplo; 8080 si no está):
-
-```sh
-AUTH_SECRET="$(openssl rand -hex 32)" AUTH_DEV_ISSUER=true make up-prod
-make down-prod
-```
+La configuración de producción (`make up-prod`), con la que se hacen las demos y opera el servicio, está en la [guía de operación](docs/OPERATIONS.md#2-puesta-en-marcha), junto con la purga del audio, las copias de la base de datos, la actualización, el diagnóstico, el ensayo por lotes y cómo preparar una demo.
 
 #### Modelos de inferencia
 
-El worker transcribe con faster-whisper `small`, diariza con pyannote Community-1 y genera el repaso con Qwen3-8B Q4_K_M mediante llama.cpp, en CPU y sin red: lee los modelos del volumen privado `models-data` (`MODELS_DIR`, `/app/data/models`) y nunca los descarga mientras procesa una clase ([ADR-0003](docs/ADR/0003-private-inference.md), [ADR-0006](docs/ADR/0006-select-qwen3-8b-for-pedagogical-analysis.md)). Su imagen (objetivo `worker` del `Dockerfile` de `backend`) lleva PyTorch para CPU y llama.cpp, así que el primer `make up` tarda varios minutos más. Para preparar los modelos, una vez por equipo:
+El worker transcribe, diariza y genera el repaso con modelos que se descargan una vez por equipo con `make models` en un volumen privado; los pasos, con el token de Hugging Face que necesita la diarización, están en la [guía de operación](docs/OPERATIONS.md#3-modelos-de-inferencia). La imagen del worker lleva PyTorch para CPU y llama.cpp, así que el primer `make up` tarda varios minutos más.
 
-1. Crea una cuenta en [Hugging Face](https://huggingface.co), abre [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) y acepta sus condiciones de uso.
-2. Crea un token de lectura en <https://huggingface.co/settings/tokens> y ponlo en `backend/.env` como `HF_TOKEN=...`. Ese archivo no se versiona ni entra en ninguna imagen. Compose pasa al worker `HF_TOKEN` vacío; en desarrollo `backend/` está montado en el contenedor, y de ahí lo lee `make models`, pero el worker no lo usa al procesar. Con `make up-prod`, el worker no tiene el archivo.
-3. Ejecuta `make models`: descarga y verifica las revisiones fijadas de los modelos al volumen, incluido el GGUF de Qwen3-8B. Solo hace falta repetirlo si cambia una revisión o borras el volumen.
-
-Si falta un modelo de ASR o diarización, el trabajo falla temporalmente como `processing_unavailable`, agota sus intentos (esperas de 60 y 120 s) y termina en `failed`. Un GGUF pedagógico ausente, corrupto o incompatible es una configuración permanente y falla sin reintento inútil; no se sustituye por otro modelo ni contenido sintético. Para trabajar sin modelos, por ejemplo en el frontend, pon `INFERENCE_PIPELINE=fake` en `backend/.env` y vuelve a levantar con `make up`: el worker devuelve el resultado sintético del walking skeleton. La configuración, límites y evidencias técnicas del análisis están en [la guía del worker](docs/evaluation/pedagogical-analysis-worker.md).
+Para trabajar sin modelos, por ejemplo en el frontend, pon `INFERENCE_PIPELINE=fake` en `backend/.env` y vuelve a levantar con `make up`: el worker devuelve el resultado sintético del walking skeleton. La configuración, límites y evidencias técnicas del análisis están en [la guía del worker](docs/evaluation/pedagogical-analysis-worker.md).
 
 #### Prueba de extremo a extremo
 
@@ -119,20 +110,9 @@ make up-e2e        # plazo de revisión corto; vuelve a make up al terminar
 make e2e           # con los puertos del .env de la raíz
 ```
 
-#### Ensayo por lotes
+#### Ensayo por lotes, audio y copias
 
-`make rehearse AUDIO_DIR=<carpeta>` envía por la API cada audio de una carpeta como una clase sintética, igual que lo haría CoTeach: sin nombres, con una referencia de consentimiento de ensayo y con 2 voces, o las que diga un `voices.json` opcional de la carpeta (`{"archivo.mp3": 4}`). Espera a que todos los trabajos lleguen a un estado final o a `TIMEOUT_HOURS` (12 por defecto) y escribe en `rehearsals/<RUN>/` un `report.md` y un `report.json` solo con números, estados y códigos: por clase, la duración y el tamaño del audio, la espera en la cola, los segundos de cada etapa, los intentos y el estado; por tanda y en total, los segundos de cálculo por minuto de audio, los minutos de audio por hora, el pico de memoria de cada contenedor y el crecimiento de la base de datos. Las clases figuran con un número, nunca con el nombre de su archivo, y `rehearsals/` no se versiona.
-
-Las tandas con el mismo `RUN` (por defecto, la fecha del día en UTC) se acumulan en un solo informe, así que un lote largo se puede repartir, por ejemplo, en noches de dos o tres clases. Volver a enviar un audio no crea otra clase: la clave de idempotencia es el hash de su contenido. Una clase fallida no detiene el lote, y si vence el tiempo máximo el informe guarda el último estado y el comando termina con error. Se niega a empezar si hay trabajos en cola o en curso (por ejemplo, el de una tanda que agotó su tiempo), porque reinicia el worker para medir su pico de memoria. Ese pico se lee del cgroup del contenedor (`memory.peak`, que necesita un kernel 5.19 o posterior, o `memory.max_usage_in_bytes` en cgroup v1); si no existe, el informe lo da como no disponible. Solo cuentan los archivos con extensión de audio admitida (`.mp3`, `.ogg`, `.opus`, `.m4a`, `.mp4`, `.webm`…). Está pensado para `make up-prod` con `AUTH_DEV_ISSUER=true` (el emisor de pruebas da el token, que el ensayo renueva solo); con `make up` e `INFERENCE_PIPELINE=fake` sirve para probarlo en cualquier equipo.
-
-```sh
-make rehearse AUDIO_DIR=../lote-noche-1 RUN=lote-diciembre
-make rehearse AUDIO_DIR=../lote-noche-2 RUN=lote-diciembre   # se suma al mismo informe
-```
-
-El audio original se guarda en el volumen con nombre `audio-data`, montado en `/app/data/audio` en `backend`, `worker` y `maintenance`. No está dentro de Git ni se incluye en copias de seguridad. Con `make up` o `make up-prod`, la ruta del montaje la fija `AUDIO_STORAGE_DIR` en el `.env` de la raíz, como ruta absoluta dentro del contenedor; el mismo valor se pasa a los tres servicios. La imagen de producción solo prepara permisos para la ruta por defecto `/app/data/audio`: si se cambia, hay que asegurar que el nuevo punto de montaje sea escribible por el usuario `app` (uid 10001). `backend/.env` sigue usando `data/audio` para ejecutar el servicio sin Compose. El plazo de conservación se configura con `AUDIO_RETENTION_DAYS` en `backend/.env`.
-
-Para comprobar la purga sin esperar 14 días, edita `backend/.env` con `AUDIO_RETENTION_DAYS=0.001` (unas 86 segundos) y `MAINTENANCE_INTERVAL_SECONDS=5`, y levanta de nuevo con `make up`. Sube una clase y detén el worker (`docker compose stop worker`) para que el trabajo quede sin terminar: en el siguiente ciclo, `maintenance` lo deja en `expired` y borra el audio del volumen. Recuerda restaurar los valores después. La web y la API no fijan ese plazo: el servicio es quien decide.
+`make rehearse` (ensayo por lotes con informe numérico), la purga del audio y cómo comprobarla, y `make db-backup` y `make db-restore` están en la [guía de operación](docs/OPERATIONS.md). Con `make up` e `INFERENCE_PIPELINE=fake`, el ensayo sirve para probarlo en cualquier equipo. Dónde vive el audio y cómo se configura su volumen está en [ARCHITECTURE §7](docs/ARCHITECTURE.md#7-entorno-local-y-operación).
 
 ## Contribuir
 
