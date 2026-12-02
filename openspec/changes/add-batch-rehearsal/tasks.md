@@ -12,11 +12,11 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 
 **Depende de:** —
 
-- [ ] 1.1 Registrar `job stage finished` con `attempt`, `outcome`, `duration_seconds` (reloj monótono) y, si falla, `error_code`, y añadir los campos a la lista de `app/logs.py`; verificar con tests del worker y un reloj controlado la etapa terminada y la fallida, sin contenido de la clase.
-- [ ] 1.2 Escribir el envío y la espera de `backend/scripts/rehearse.py`: token del emisor de pruebas renovado al caducar, metadatos sintéticos con las voces del archivo opcional de la carpeta, clave de idempotencia por contenido y consulta hasta un estado final o el tiempo máximo; verificar con la API simulada el lote completo, el fallo, el tiempo agotado, el relanzamiento y el token caducado.
-- [ ] 1.3 Escribir el informe a partir de los estados, el log del worker, los picos de memoria y el tamaño de la base de datos; verificar con datos sintéticos los cálculos por clase y por lote, el dato no disponible y que no aparecen nombres de archivo ni texto.
-- [ ] 1.4 Añadir `make rehearse AUDIO_DIR=… [TIMEOUT_HOURS=…]`, que reinicia el worker, mide la base de datos, llama al script, recoge el log del worker y el pico de cada contenedor en su cgroup (v1 o v2) y genera el informe; añadir `rehearsals/` a `.gitignore`.
-- [ ] 1.5 Comprobar el ensayo con dos clases sintéticas contra `make up` con `INFERENCE_PIPELINE=fake`, que sirve en cualquier equipo, y documentar el comando en el README.
+- [x] 1.1 Registrar `job stage finished` con `attempt`, `outcome`, `duration_seconds` (reloj monótono) y, si falla, `error_code`, y añadir los campos a la lista de `app/logs.py`; verificar con tests del worker y un reloj controlado la etapa terminada y la fallida, sin contenido de la clase.
+- [x] 1.2 Escribir el envío y la espera de `backend/scripts/rehearse.py`: token del emisor de pruebas renovado al caducar, metadatos sintéticos con las voces del archivo opcional de la carpeta, clave de idempotencia por contenido y consulta hasta un estado final o el tiempo máximo; verificar con la API simulada el lote completo, el fallo, el tiempo agotado, el relanzamiento y el token caducado.
+- [x] 1.3 Escribir el informe a partir de los estados, el log del worker, los picos de memoria y el tamaño de la base de datos; verificar con datos sintéticos los cálculos por clase y por lote, el dato no disponible y que no aparecen nombres de archivo ni texto.
+- [x] 1.4 Añadir `make rehearse AUDIO_DIR=… [RUN=…] [TIMEOUT_HOURS=…]`, que reinicia el worker, mide la base de datos, llama al script, recoge el log del worker y el pico de cada contenedor en su cgroup (v1 o v2) y genera el informe; añadir `rehearsals/` a `.gitignore`.
+- [x] 1.5 Comprobar el ensayo con dos clases sintéticas contra `make up` con `INFERENCE_PIPELINE=fake`, que sirve en cualquier equipo, y documentar el comando en el README.
 
 ## 2. Copia y restauración de la base de datos (backend) · #119
 
