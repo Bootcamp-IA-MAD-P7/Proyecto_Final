@@ -148,7 +148,12 @@ def main(audio: Path) -> None:
     try:
         models.main("check")
     except SystemExit as error:
-        raise SystemExit(f"{error}; run make models (README, Modelos de inferencia).") from error
+        hint = (
+            "run make models (README, Modelos de inferencia)"
+            if "models not downloaded" in str(error)
+            else "set INFERENCE_PIPELINE=models in backend/.env"
+        )
+        raise SystemExit(f"{error}; {hint}.") from error
 
     with tempfile.TemporaryDirectory() as temporary:
         from app.inference.normalization import FfmpegNormalizer
