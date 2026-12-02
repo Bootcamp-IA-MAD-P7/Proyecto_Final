@@ -1,0 +1,239 @@
+# Guía de operación
+
+Cómo se opera CoTeach-AI en el equipo de la demo o en el de CoTeach con la configuración de producción (`make up-prod`): ponerlo en marcha, preparar los modelos, purgar el audio, copiar y restaurar la base de datos, actualizarlo, diagnosticarlo, ensayarlo con un lote y preparar una demo. La puesta en marcha para desarrollar está en el [README](../README.md#puesta-en-marcha); el diseño, las mediciones y las decisiones, en [ARCHITECTURE](ARCHITECTURE.md) y los [ADR](ADR/README.md). Esta guía enlaza a ellos en lugar de repetirlos.
+
+Todos los comandos se ejecutan en la raíz del clon, con Bash (en Windows, Git Bash). `make help` los lista todos.
+
+## 1. Requisitos del equipo
+
+- **Herramientas:** Git, Docker con Compose, `make`, `curl` y `openssl`. Cómo instalar `make` en Windows está en el [README](../README.md#herramientas); Git Bash ya trae `curl` y `openssl`. No hacen falta Node.js, Python, GitHub CLI ni OpenSpec: todo se ejecuta en contenedores.
+- **Memoria para Docker:** al menos 8 GB, como el equipo de referencia. En Docker Desktop se fija en *Settings → Resources* o, con el backend WSL2, en `.wslconfig`. El worker carga un modelo cada vez y su pico es el de la etapa mayor: el análisis con Qwen3-8B ha llegado a unos 9 GiB y un equipo con 4 GB para Docker no puede procesar clases ([límites](#9-límites)).
+- **CPU:** basta, el worker no usa GPU. En el equipo de referencia, una clase tarda en procesarse casi lo que dura ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)).
+- **Disco:** las imágenes, los modelos (solo el GGUF de Qwen3-8B ocupa unos 5 GB), el audio de 14 días y la base de datos. El tamaño por clase está pendiente de medir en el ensayo del lote.
+- **Red:** solo para construir las imágenes y descargar los modelos. Después, el worker procesa sin red ([ADR-0003](ADR/0003-private-inference.md)).
+- **Suspensión:** desactívala mientras haya clases en cola: con el equipo suspendido no se procesa nada.
+
+## 2. Puesta en marcha
+
+1. Clona el repositorio y sitúate en la última versión publicada en [Releases](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/releases):
+
+   ```sh
+   git clone https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final.git coteach-ai
+   cd coteach-ai
+   git switch --detach vX.Y.Z
+   ```
+
+2. Crea los archivos `.env` a partir de sus ejemplos. No se versionan:
+
+   ```sh
+   make env
+   ```
+
+3. Fija el secreto de firma en el `.env` de la raíz. `make up-prod` no arranca sin un `AUTH_SECRET` propio de al menos 32 caracteres, y backend, worker y maintenance rechazan el de desarrollo. Esto lo genera y lo añade sin mostrarlo:
+
+   ```sh
+   printf 'AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+   ```
+
+   Guarda el mismo secreto mientras el servicio esté en uso: si cambia, los tokens emitidos dejan de valer. No lo copies a ningún archivo versionado.
+
+4. Para una demo local, activa el emisor de tokens de prueba en el `.env` de la raíz (`AUTH_DEV_ISSUER=true`). Firma a una docente y a dos alumnos sintéticos y está apagado por defecto: con CoTeach de verdad, la identidad la da su emisor, cuyo contrato sigue pendiente ([ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos)).
+5. Prepara los modelos ([§3](#3-modelos-de-inferencia)) y levanta el servicio. La primera vez construye las imágenes y tarda varios minutos:
+
+   ```sh
+   make up-prod
+   ```
+
+6. Comprueba que está listo: `make ps` muestra `backend` como `healthy` y `curl -fsS http://localhost:8000/ready` devuelve `"status":"ready"`. La web queda en `http://localhost:<FRONTEND_PORT>` (el puerto del `.env` de la raíz; 8080 si no está) y la API en el puerto `BACKEND_PORT` (8000), los dos solo en `127.0.0.1`.
+
+Para pararlo, `make down-prod`. Los volúmenes (`db-data`, `audio-data` y `models-data`) se conservan.
+
+La base de datos, el audio y los modelos son los mismos con `make up` y con `make up-prod`, porque comparten el proyecto de Compose. En un equipo de operación usa solo `make up-prod` y `make down-prod`: `make up`, `make worker-up` y `make maintenance-up` vuelven a crear los contenedores con la configuración de desarrollo.
+
+La configuración de cada servicio está en `backend/.env` (plazo de revisión, conservación del audio, intentos, límites de subida y del análisis) y la de Compose, en el `.env` de la raíz (puertos, credenciales de la base y rutas de los volúmenes). Qué significa cada variable está en sus `.env.example` y en [ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos). Tras cambiar un `.env`, vuelve a ejecutar `make up-prod`, que recrea los contenedores afectados. La imagen de producción solo prepara los permisos de la ruta por defecto del audio (`AUDIO_STORAGE_DIR=/app/data/audio`): si la cambias, el nuevo punto de montaje tiene que poder escribirlo el usuario `app` (uid 10001).
+
+## 3. Modelos de inferencia
+
+El worker transcribe con faster-whisper `small`, diariza con pyannote Community-1 y genera el repaso con Qwen3-8B Q4_K_M mediante llama.cpp, en CPU. Lee los modelos del volumen privado `models-data` y nunca los descarga mientras procesa una clase ([ADR-0003](ADR/0003-private-inference.md), [ADR-0006](ADR/0006-select-qwen3-8b-for-pedagogical-analysis.md)). Se preparan una vez por equipo:
+
+1. Crea una cuenta en [Hugging Face](https://huggingface.co), abre [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) y acepta sus condiciones de uso.
+2. Crea un token de lectura en <https://huggingface.co/settings/tokens> y ponlo en `backend/.env` como `HF_TOKEN=...`. Ese archivo no se versiona ni entra en ninguna imagen, y el worker no usa el token al procesar.
+3. Ejecuta `make models`: descarga y verifica en el volumen las revisiones fijadas en el código. Solo hay que repetirlo si cambia una revisión ([§6](#6-actualización)) o si se borra el volumen.
+
+Para comprobar que están todos sin procesar nada:
+
+```sh
+docker compose run --rm --no-deps -T worker python -m app.inference.models check
+```
+
+Si falta un modelo de transcripción o de diarización, cada trabajo falla como `processing_unavailable`, se reintenta (esperas de 60 y 120 s) y termina en `failed`. Si falta o está dañado el GGUF del análisis, el trabajo falla sin reintentos. En ningún caso se sustituye por otro modelo ni por un resultado sintético. `INFERENCE_PIPELINE=fake`, que devuelve un resultado sintético, es solo para desarrollo ([README](../README.md#demo-en-local)).
+
+## 4. Purga del audio
+
+La purga es automática, no tiene comando propio. El servicio `maintenance` hace un ciclo al arrancar y después cada `MAINTENANCE_INTERVAL_SECONDS` (60 por defecto):
+
+- deja en `expired` los trabajos sin terminar cuyo audio ha vencido, que ya no se procesan;
+- publica los resultados cuyo plazo de revisión ha vencido;
+- borra el audio vencido, que conserva `AUDIO_RETENTION_DAYS` (14) desde su recepción ([RNF-02](PRD.md), [ADR-0004](ADR/0004-access-and-retention.md));
+- borra, pasada una hora, los archivos de audio que la base de datos no conoce.
+
+Un resultado ya terminado se conserva aunque se purgue su audio. Si un borrado falla, se registra (`audio deletion failed` u `orphan deletion failed`) y se reintenta en el ciclo siguiente. Al arrancar, el worker también caduca lo vencido antes de reclamar ningún trabajo, así que un equipo que ha estado apagado no procesa audio fuera de plazo.
+
+Para comprobar la purga sin esperar 14 días, en un equipo de pruebas: pon en `backend/.env` `AUDIO_RETENTION_DAYS=0.001` (unos 86 segundos) y `MAINTENANCE_INTERVAL_SECONDS=5`, vuelve a levantar, sube una clase y para el worker (`docker compose stop worker`) para que el trabajo quede sin terminar. En el siguiente ciclo, `maintenance` lo deja en `expired` y borra el audio. Después, restaura los valores y vuelve a levantar.
+
+Para borrarlo todo, por ejemplo al retirar un equipo de demo, para el servicio con `make down-prod` y borra los volúmenes `app_db-data` y `app_audio-data` con `docker volume rm` (el prefijo es `COMPOSE_PROJECT_NAME`). No se puede deshacer: haz antes una copia si la vas a necesitar.
+
+## 5. Copia y restauración
+
+### Qué incluye la copia
+
+`make db-backup` copia la base de datos con `pg_dump` en `backups/coteach-<fecha UTC>.dump`, fuera de Git. Incluye las clases, sus participantes, los trabajos, los resultados con todas sus versiones y el estado de la revisión y la publicación, con su plazo.
+
+No incluye el audio ni los modelos: los volúmenes `audio-data` y `models-data` no se copian nunca ([ADR-0004](ADR/0004-access-and-retention.md)). Tampoco los `.env` ni el `AUTH_SECRET`.
+
+Con clases reales, la copia contiene transcripciones y nombres de participantes: trátala como un dato personal. Guárdala solo en el equipo o en un soporte cifrado, no la subas a ningún servicio y bórrala cuando deje de hacer falta. Las copias cifradas, programadas y con una política de conservación siguen pendientes de la retención que decida CoTeach ([ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos)).
+
+```sh
+make db-backup
+```
+
+Haz una copia antes de cada actualización ([§6](#6-actualización)) y antes de restaurar otra.
+
+### Restaurar
+
+`make db-restore FILE=<copia>` sustituye **toda** la base de datos por la de la copia, también la de desarrollo, que es la misma. Necesita el servicio levantado (o al menos sus contenedores creados) y comprueba primero que el archivo es una copia válida. Después pide escribir `RESTORE`; cualquier otra respuesta lo cancela sin cambiar nada.
+
+```sh
+make db-backup                                        # por si hay que volver al estado actual
+make db-restore FILE=backups/coteach-20261210T180000Z.dump
+```
+
+Para `backend`, `worker` y `maintenance`, restaura la base y los vuelve a arrancar con la configuración que tenían: primero `backend`, que aplica las migraciones pendientes, y cuando responde en `/ready`, los otros dos. Si la restauración falla, la base queda como estaba y los servicios vuelven a arrancar.
+
+### Efectos al arrancar
+
+La restauración no tiene pasos propios para el audio ni para los plazos: los aplica el arranque normal ([§4](#4-purga-del-audio)).
+
+- Los resultados cuyo plazo de revisión venció mientras tanto se publican en el primer ciclo de `maintenance`. El plazo se guarda con cada resultado al procesarlo, así que restaurar una copia antigua publica todo lo que estaba pendiente de revisión.
+- Los trabajos sin terminar cuyo audio ha vencido quedan en `expired`.
+- En otro equipo, sin el audio: los resultados terminados se consultan igual, un trabajo sin terminar falla con `processing_failed` y, si queda audio en el volumen que la copia no conoce, se borra a la hora.
+
+## 6. Actualización
+
+### Del servicio
+
+Las versiones estables se publican en [Releases](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/releases); sus notas dicen qué cambia.
+
+1. Espera a que no haya trabajos en cola ni en curso: la actualización reinicia el worker y el trabajo en curso volvería a empezar.
+2. Haz una copia: `make db-backup`.
+3. Cambia a la nueva versión y vuelve a levantar. `make up-prod` reconstruye las imágenes, y `backend` aplica las migraciones al arrancar, antes de que arranquen el worker y `maintenance`:
+
+   ```sh
+   git fetch --tags
+   git switch --detach vX.Y.Z
+   make up-prod
+   ```
+
+4. Si las notas de la versión cambian una revisión de modelo, ejecuta `make models`.
+5. Comprueba el arranque como en la [puesta en marcha](#2-puesta-en-marcha) y procesa una clase de prueba.
+
+Si la versión nueva falla, vuelve a la anterior (`git switch --detach <versión anterior>` y `make up-prod`) y restaura la copia del paso 2, porque las migraciones no se deshacen solas: la copia devuelve la base al esquema anterior.
+
+### De los modelos, con evaluación previa
+
+Los modelos y sus revisiones están fijados en el código (`MODEL_REVISION` en `backend/app/inference/transcription.py`, `diarization.py` y `pedagogical_model.py`), no en la configuración, así que cambiarlos es un cambio del servicio que llega en una versión nueva, nunca en el equipo de operación. Antes de cambiar uno:
+
+- **Decisión técnica:** cambiar de modelo, y no solo de revisión, necesita un ADR que reemplace al vigente ([ADR-0003](ADR/0003-private-inference.md), [ADR-0006](ADR/0006-select-qwen3-8b-for-pedagogical-analysis.md)).
+- **Evaluación de calidad:** para el análisis, el corpus sintético y la [rúbrica](evaluation/pedagogical-analysis-rubric.md), comparando con la evaluación que eligió el modelo actual ([evaluación en Kaggle](evaluation/kaggle-pedagogical-model-evaluation.md)); para transcripción y diarización, las métricas de [ARCHITECTURE §8](ARCHITECTURE.md#8-calidad-tests-ci-y-observabilidad). Los umbrales de aceptación siguen pendientes ([PRD §14](PRD.md)).
+- **Recursos:** `make measure-stages AUDIO=<archivo>` en el equipo de referencia, comparado con [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación). Un modelo que no cabe en la memoria de Docker no se adopta.
+
+Con la versión publicada, se actualiza como cualquier otra y se ejecuta `make models`.
+
+## 7. Diagnóstico
+
+| Comprobación | Comando |
+|---|---|
+| Estado de los contenedores | `make ps` |
+| La API está viva | `curl -fsS http://localhost:8000/health` |
+| La API tiene la base de datos | `curl -fsS http://localhost:8000/ready` (503 si no) |
+| Logs de todos los servicios | `make logs` |
+| Logs del worker o de `maintenance` | `make worker-logs` / `make maintenance-logs` |
+| Modelos preparados | `docker compose run --rm --no-deps -T worker python -m app.inference.models check` |
+
+Los logs son JSON, uno por línea, con marca de tiempo y sin audio, nombres, transcripciones ni tokens: se pueden compartir para pedir ayuda. Los eventos que sirven para seguir una clase, por su `job_id`:
+
+| Servicio | Evento | Qué indica |
+|---|---|---|
+| worker | `worker ready` | Ha arrancado; `count` son los trabajos a medias que ha devuelto a la cola |
+| worker | `job claimed` | Empieza un trabajo, con su intento |
+| worker | `job stage` / `job stage finished` | Empieza o termina una etapa, con su resultado y su duración en segundos |
+| worker | `job ready for review` | El resultado está listo para la revisión docente |
+| worker | `job will be retried` / `job failed` | Fallo transitorio con reintento, o fallo final, con su código |
+| worker | `worker loop failed` | Error inesperado del bucle: revisa la base de datos y la memoria |
+| maintenance | `maintenance cycle completed` | Un ciclo terminado |
+| maintenance | `results published automatically` | Resultados publicados al vencer su plazo |
+| maintenance | `audio deletion failed` / `orphan deletion failed` | Un borrado de audio ha fallado y se reintentará |
+
+Problemas habituales:
+
+- **`make up-prod` dice que falta `AUTH_SECRET`:** no está en el `.env` de la raíz ni en la shell ([§2](#2-puesta-en-marcha)).
+- **Los trabajos terminan en `failed` con `processing_unavailable`:** faltan los modelos o no cabe uno en memoria. Comprueba los modelos y la memoria de Docker.
+- **El worker se reinicia en mitad de una clase** (`docker inspect` da `OOMKilled` o el código 137): se ha quedado sin memoria. Da más memoria a Docker; el trabajo vuelve a la cola al arrancar.
+- **`worker` y `maintenance` no arrancan:** esperan a que `backend` esté `healthy`. Mira los logs de `backend` y de `db`.
+- **La web no carga datos:** la API y la web deben ir en los puertos de `BACKEND_PORT` y `FRONTEND_PORT` con los que se construyó la web; si los cambias, vuelve a ejecutar `make up-prod`.
+
+Los estados de un trabajo y los códigos de error están en el [contrato de la API](CONTRACTS/coteach-ai-api.md).
+
+## 8. Ensayo por lotes
+
+Sirve para medir un equipo con la carga de un día antes de usarlo, o tras cambiar de equipo, de versión o de modelo. Funciona contra lo que esté levantado; está pensado para `make up-prod` con `AUTH_DEV_ISSUER=true`.
+
+`make rehearse AUDIO_DIR=<carpeta>` envía por la API cada audio de la carpeta como una clase sintética, igual que lo haría CoTeach: sin nombres, con una referencia de consentimiento de ensayo y con 2 voces, o las que diga un `voices.json` opcional de la carpeta (`{"archivo.mp3": 4}`). Solo cuentan los archivos con extensión de audio admitida (`.mp3`, `.ogg`, `.opus`, `.m4a`, `.mp4`, `.webm`…). Espera a que todos los trabajos lleguen a un estado final o a `TIMEOUT_HOURS` (12 por defecto) y escribe en `rehearsals/<RUN>/` un `report.md` y un `report.json`, fuera de Git:
+
+- por clase, numerada y nunca con el nombre de su archivo: la duración y el tamaño del audio, la espera en la cola, los segundos de cada etapa, los intentos, el estado y el código de error;
+- por tanda y en total: los segundos de cálculo por minuto de audio, los minutos de audio por hora, el pico de memoria de cada contenedor y el crecimiento de la base de datos.
+
+```sh
+make rehearse AUDIO_DIR=../lote-noche-1 RUN=lote-diciembre
+make rehearse AUDIO_DIR=../lote-noche-2 RUN=lote-diciembre   # se suma al mismo informe
+```
+
+- Las tandas con el mismo `RUN` (por defecto, la fecha del día en UTC) se acumulan en un solo informe, así que un lote largo se puede repartir en varias noches.
+- Volver a enviar un audio no crea otra clase: la clave de idempotencia es el hash de su contenido.
+- Una clase fallida no detiene el lote. Si vence el tiempo máximo, el informe guarda el último estado y el comando termina con error.
+- Se niega a empezar si hay trabajos en cola o en curso, porque reinicia el worker para medir su pico de memoria. Ese pico se lee del cgroup del contenedor (`memory.peak`, con un kernel 5.19 o posterior, o `memory.max_usage_in_bytes` en cgroup v1); si no existe, el informe lo da como no disponible.
+- Las clases del ensayo quedan en la base de datos como cualquier otra y su audio se purga a su plazo. Haz una copia antes si luego quieres volver al estado anterior.
+- Usa solo audio que se pueda procesar: sintético, con licencia o con el consentimiento de quien habla. Las grabaciones de clases reales no se envían por la API, porque el servicio guardaría su transcripción y sus participantes; se miden aparte con `make measure-stages AUDIO=<archivo>`, que solo imprime números.
+
+## 9. Límites
+
+- **Capacidad:** un worker procesa una clase cada vez. Los segundos de cálculo por minuto de audio, los picos de memoria y la capacidad diaria medidos en el equipo de referencia están en [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación); con unos 54 segundos por minuto sin el análisis, diez clases de una hora ocupan el equipo casi todo el día. No hay varios workers ni GPU ([ARCHITECTURE §11](ARCHITECTURE.md#11-preguntas-abiertas)).
+- **Memoria:** con 8 GB para Docker el worker va justo en el análisis y en la transcripción de clases largas. Con 4 GB no puede procesar: solo sirve para enseñar lo ya procesado ([§10](#10-demo-local)).
+- **Audio admitido:** formatos, tamaño (150 MB) y duración (de 1 minuto a 2 horas) están en el [contrato de la API](CONTRACTS/coteach-ai-api.md).
+- **Voces:** la diarización busca como máximo tantas voces como participantes tiene la clase.
+- **Solo en local:** no hay servidor, TLS ni dominio; la API y la web solo escuchan en `127.0.0.1` ([ADR-0005](ADR/0005-local-only-environment.md)).
+- **Identidad:** el emisor de pruebas es solo para demos; la integración con el de CoTeach sigue pendiente.
+- **Copias:** manuales, sin cifrar y sin audio ([§5](#5-copia-y-restauración)).
+- **Calidad:** no hay umbrales de calidad acordados para la transcripción ni el repaso ([PRD §14](PRD.md)); la revisión docente es la garantía.
+
+## 10. Demo local
+
+Procesar una clase tarda casi lo que dura, así que la demo enseña clases ya procesadas y el plan B es restaurar una copia.
+
+### Preparar
+
+En el equipo que procesa (el de referencia u otro con memoria suficiente), con la versión que se va a enseñar:
+
+1. Fija en `backend/.env` un `REVIEW_PERIOD_HOURS` que llegue más allá del día de la demo, contando desde que se procesan las clases (por ejemplo, 168 para una semana), y vuelve a levantar con `AUTH_DEV_ISSUER=true` y `make up-prod`. El plazo se guarda con cada resultado al procesarlo: cambiarlo después no afecta a las clases ya procesadas.
+2. Sube las clases de la demo desde la web con la docente de prueba. Usa solo audio sintético o grabado con el consentimiento de quien habla; nunca clases reales sin autorización para la demo ([ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos)).
+3. Deja cada clase en el estado que quieras enseñar: pendientes de revisión, una corregida y aprobada... Para enseñar una publicada al vencer el plazo, procésala antes con un plazo corto y espera a que `maintenance` la publique.
+4. Copia el estado: `make db-backup`. Guarda el archivo de `backups/` fuera del repositorio, y una segunda copia en otro soporte si la demo es en otro equipo.
+5. Ensaya el plan B: restaura la copia ([§5](#5-copia-y-restauración)) y comprueba en la web que se ve igual que antes.
+
+### Presentar
+
+- **En el mismo equipo:** el servicio levantado con `AUTH_DEV_ISSUER=true` y `make up-prod`. Si algo se tuerce durante la demo, restaura la copia.
+- **En otro equipo:** clona la misma versión, sigue la [puesta en marcha](#2-puesta-en-marcha) sin preparar los modelos si no vas a procesar, y restaura la copia. El audio no viaja con la copia: se ven las transcripciones, los repasos y su estado, pero las clases sin terminar no se pueden procesar. Un equipo con 4 GB para Docker sirve así, sin subir clases en directo.
+- **Fechas:** si la copia se restaura después del plazo de revisión de sus clases, se publican al arrancar. Por eso el plazo se alarga en el paso 1.
+
+Al terminar, borra la copia y los datos de demo que no vayas a conservar ([§4](#4-purga-del-audio)).
