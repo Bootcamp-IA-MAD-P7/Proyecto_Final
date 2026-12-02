@@ -212,6 +212,20 @@ def test_model_check_runs_before_measuring_and_remits_to_make_models(
     assert calls == ["check"]
 
 
+def test_wrong_pipeline_error_remits_to_the_configuration(
+    measure, tmp_path: Path, monkeypatch
+) -> None:
+    import app.inference.models as models
+
+    def wrong_pipeline(command: str) -> None:
+        raise SystemExit("INFERENCE_PIPELINE is not 'models' in backend/.env")
+
+    monkeypatch.setattr(models, "main", wrong_pipeline)
+
+    with pytest.raises(SystemExit, match="INFERENCE_PIPELINE=models"):
+        measure.main(tmp_path / "audio.ogg")
+
+
 def test_temporary_directory_is_removed_when_a_stage_fails(
     measure, tmp_path: Path, monkeypatch
 ) -> None:
