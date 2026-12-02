@@ -1,6 +1,6 @@
 """Batch rehearsal through the API, with a report of numbers only (E6, spec service-operation).
 
-Usage, inside the worker-dev image on the Compose network (root `make rehearse AUDIO_DIR=...`):
+Usage, in a container of the worker service on the Compose network (`make rehearse AUDIO_DIR=...`):
 
     python scripts/rehearse.py prepare --work <dir>
     python scripts/rehearse.py submit --audio-dir <folder> --work <dir> [--timeout-hours 12]
@@ -46,10 +46,28 @@ FINAL_STATES = frozenset({"ready_for_review", "published", "failed", "expired"})
 PROCESSED_STATES = frozenset({"ready_for_review", "published"})
 SERVICES = ("worker", "backend", "maintenance", "db", "frontend")
 VOICES_FILE = "voices.json"
+# Containers of Opus, MP3 and AAC (contract): the API still checks the content.
+AUDIO_EXTENSIONS = frozenset(
+    {
+        ".mp3",
+        ".ogg",
+        ".opus",
+        ".oga",
+        ".webm",
+        ".mka",
+        ".mkv",
+        ".m4a",
+        ".aac",
+        ".mp4",
+        ".mov",
+        ".3gp",
+    }
+)
 DEFAULT_VOICES = 2
 TOKEN_MARGIN_SECONDS = 120
 CHUNK_BYTES = 1024 * 1024
 TIMEOUT_EXIT = 3
+KEY_LENGTH = 16
 
 
 def _now() -> datetime:
@@ -243,10 +261,13 @@ def _sha256(path: Path) -> str:
 
 
 def audio_files(folder: Path) -> list[Path]:
+    """Files with the extension of an admitted container; Thumbs.db and the like are skipped."""
     return sorted(
         path
         for path in folder.iterdir()
-        if path.is_file() and not path.name.startswith(".") and path.name != VOICES_FILE
+        if path.is_file()
+        and not path.name.startswith(".")
+        and path.suffix.lower() in AUDIO_EXTENSIONS
     )
 
 
@@ -295,6 +316,11 @@ def submit_batch(
     if not files:
         raise SystemExit("The folder has no audio files.")
     voices = read_voices(folder)
+    skipped = sum(
+        1 for p in folder.iterdir() if p.is_file() and p not in files and p.name != VOICES_FILE
+    )
+    if skipped:
+        _say(f"Skipped {skipped} file(s) without an audio extension.")
     unknown = set(voices) - {path.name for path in files}
     if unknown:
         raise SystemExit(f"{VOICES_FILE} names {len(unknown)} file(s) that are not in the folder.")
@@ -324,11 +350,27 @@ def submit_batch(
         batch.classes.append(run)
         save(batch)
 
+    try:
+        _wait(api, batch, deadline, poll_seconds, monotonic, sleep, save)
+    finally:
+        batch.finished_at = _iso(clock())
+        save(batch)
+    return batch
+
+
+def _wait(api, batch, deadline, poll_seconds, monotonic, sleep, save) -> None:
     last_states: list[str] = []
     while True:
         pending = [run for run in batch.classes if run.state not in FINAL_STATES | {"rejected"}]
         for run in pending:
-            job = api.job(run.job_id)
+            try:
+                job = api.job(run.job_id)
+            except (ApiError, OSError) as error:
+                # A restarted API or a network cut must not end a batch of hours: try next round.
+                if isinstance(error, ApiError) and error.status < 500:
+                    raise
+                _say(f"The API did not answer ({type(error).__name__}); trying again.")
+                break
             run.state, run.attempts = job["state"], job["attempt"]
             run.error_code = (job.get("error") or {}).get("code")
         done = len(batch.classes) - sum(
@@ -343,15 +385,11 @@ def submit_batch(
             last_states = states
         if done == len(batch.classes):
             batch.complete = True
-            break
+            return
         if monotonic() >= deadline:
             _say(f"Timeout: {done}/{len(batch.classes)} classes in a final state.")
-            break
+            return
         sleep(poll_seconds)
-
-    batch.finished_at = _iso(clock())
-    save(batch)
-    return batch
 
 
 def _summary(states: list[str]) -> str:
@@ -472,6 +510,7 @@ def build_report(work: Path, previous: dict[str, Any] | None) -> dict[str, Any]:
 
     report = previous or {"batches": [], "classes": []}
     by_key = {record["key"]: record for record in report["classes"]}
+    measured = []
     batch_number = len(report["batches"]) + 1
     batch_records = []
     for run in batch["classes"]:
@@ -491,14 +530,24 @@ def build_report(work: Path, previous: dict[str, Any] | None) -> dict[str, Any]:
             "error_code": run["error_code"],
             "job_id": run["job_id"],
         }
-        record = by_key.get(run["key"])
+        # Enough to merge batches; the whole hash would let anyone confirm which file it was.
+        key = run["key"][:KEY_LENGTH]
+        record = by_key.get(key)
         if record is None:
-            record = {"class": len(report["classes"]) + 1, "batch": batch_number, "key": run["key"]}
+            record = {"class": len(report["classes"]) + 1, "batch": batch_number, "key": key}
             record.update(fresh)
             report["classes"].append(record)
-            by_key[run["key"]] = record
+            by_key[key] = record
+            measured.append(fresh)
+        elif record["state"] in FINAL_STATES:
+            # Finished in an earlier batch: this one did not process it again.
+            pass
+        elif fresh["state"] == "rejected":
+            # Its metadata changed (voices.json): the API refused it, the class keeps its state.
+            pass
         else:
-            # Sent again: keep what an earlier batch measured unless this one measured it anew.
+            # Unfinished in an earlier batch: keep what it measured unless this one measured anew.
+            measured.append(fresh)
             for name, value in fresh.items():
                 if name == "stages":
                     if any(value[stage] is not None for stage in STAGES):
@@ -509,7 +558,7 @@ def build_report(work: Path, previous: dict[str, Any] | None) -> dict[str, Any]:
 
     started, finished = _parse_time(batch["started_at"]), _parse_time(batch["finished_at"])
     duration = (finished - started).total_seconds() if started and finished else None
-    rates, minutes = compute_rates(batch_records)
+    rates, minutes = compute_rates(measured)
     db_before, db_after = _read_number(work / "db-before"), _read_number(work / "db-after")
     report["batches"].append(
         {
@@ -523,7 +572,7 @@ def build_report(work: Path, previous: dict[str, Any] | None) -> dict[str, Any]:
             "tokens_issued": batch.get("tokens_issued"),
             "processed_audio_minutes": minutes,
             "compute_seconds_per_audio_minute": rates,
-            "audio_minutes_per_hour": round(minutes / duration * 3600, 1) if duration else None,
+            "audio_minutes_per_hour": _per_hour(measured, minutes, duration),
             "memory_peak_mib": {
                 service: _mib(_read_number(work / f"memory-{service}")) for service in SERVICES
             },
@@ -536,12 +585,25 @@ def build_report(work: Path, previous: dict[str, Any] | None) -> dict[str, Any]:
     return report
 
 
+def _per_hour(records: list[dict[str, Any]], minutes: float, seconds: float | None):
+    """Minutes of audio processed per hour, or None if a processed class was not timed."""
+    untimed = [
+        r
+        for r in records
+        if r["state"] in PROCESSED_STATES and None in [r["stages"].get(s) for s in STAGES]
+    ]
+    if not seconds or untimed:
+        return None
+    return round(minutes / seconds * 3600, 1)
+
+
 def _totals(report: dict[str, Any]) -> dict[str, Any]:
     batches = report["batches"]
     rates, minutes = compute_rates(report["classes"])
     durations = [b["duration_seconds"] for b in batches]
     duration = sum(durations) if None not in durations else None
     processed = sum(b["processed_audio_minutes"] for b in batches)
+    per_hour = [b["audio_minutes_per_hour"] for b in batches]
     peaks = {}
     for service in SERVICES:
         values = [b["memory_peak_mib"][service] for b in batches]
@@ -550,14 +612,17 @@ def _totals(report: dict[str, Any]) -> dict[str, Any]:
     growths = [b["db_growth_mib"] for b in batches]
     return {
         "batches": len(batches),
-        "complete": all(b["complete"] for b in batches),
+        # Every class in a final state, even if an earlier batch timed out before it finished.
+        "complete": all(r["state"] in FINAL_STATES | {"rejected"} for r in report["classes"]),
         "classes": len(report["classes"]),
         "states": _count_states(report["classes"]),
         "audio_minutes": round(sum(r["audio_minutes"] or 0 for r in report["classes"]), 2),
         "processed_audio_minutes": minutes,
         "duration_seconds": round(duration, 1) if duration is not None else None,
         "compute_seconds_per_audio_minute": rates,
-        "audio_minutes_per_hour": round(processed / duration * 3600, 1) if duration else None,
+        "audio_minutes_per_hour": round(processed / duration * 3600, 1)
+        if duration and None not in per_hour
+        else None,
         "memory_peak_mib": peaks,
         "db_growth_mib": round(sum(growths), 2) if None not in growths else None,
     }
@@ -585,7 +650,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "| Dato | Valor |",
         "|---|---|",
         f"| Tandas | {totals['batches']} |",
-        f"| Todas completas | {_cell(totals['complete'])} |",
+        f"| Todas las clases en un estado final | {_cell(totals['complete'])} |",
         f"| Clases | {totals['classes']} |",
         f"| Estados | {', '.join(f'{k}: {v}' for k, v in totals['states'].items())} |",
         f"| Minutos de audio enviados | {totals['audio_minutes']} |",
@@ -685,9 +750,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "prepare":
-        # A work directory left by an interrupted batch must not mix with this one.
-        shutil.rmtree(args.work, ignore_errors=True)
-        args.work.mkdir(parents=True)
+        # Files left by an interrupted batch must not mix with this one. The directory itself
+        # belongs to the host, which writes the worker log and the figures into it.
+        args.work.mkdir(parents=True, exist_ok=True)
+        for entry in args.work.iterdir():
+            if entry.is_dir():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
         return 0
 
     if args.command == "submit":
@@ -703,7 +773,8 @@ def main(argv: list[str] | None = None) -> int:
 
     totals = write_report(args.work, args.out)["totals"]
     # The copy of the worker log and the other inputs are not kept: only the report stays.
-    shutil.rmtree(args.work, ignore_errors=True)
+    for entry in args.work.iterdir():
+        entry.unlink()
     rate = totals["compute_seconds_per_audio_minute"]["total"]
     print(
         f"Report updated: {totals['classes']} classes in {totals['batches']} batch(es), "
