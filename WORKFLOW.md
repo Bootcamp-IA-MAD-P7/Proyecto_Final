@@ -40,7 +40,7 @@ Cada dato tiene un único documento dueño; los demás lo enlazan en lugar de co
 
 | Documento | Fuente de verdad de |
 |---|---|
-| [`README.md`](README.md) | Presentación del proyecto, herramientas y puesta en marcha |
+| [`README.md`](README.md) | Presentación del proyecto, herramientas y puesta en marcha de desarrollo |
 | [`WORKFLOW.md`](WORKFLOW.md) | Fases, paradas y mapa de documentación |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Idioma, modelo de trabajo, Ready/Done, ramas, commits, Issues, PRs, CI y versiones |
 | [`AGENTS.md`](AGENTS.md) | Índice para la IA: qué leer en cada tarea, principios, límites, OpenSpec y subagentes |
@@ -51,6 +51,7 @@ Cada dato tiene un único documento dueño; los demás lo enlazan en lugar de co
 | `compose*.yaml` y `.env.example` | Servicios y variables de cada entorno |
 | [`docs/PRD.md`](docs/PRD.md) | Visión, objetivos (`OBJ`), alcance, requisitos (`RF`, `RNF`, `RD`), glosario y decisiones de producto (`DEC`) |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Stack, componentes, datos, operación, calidad y despliegue (actual y objetivo) |
+| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Operación del servicio con `make up-prod` en el equipo de la demo o de CoTeach: requisitos, puesta en marcha, modelos, purga, copia y restauración, actualización, diagnóstico, ensayo por lotes, límites y demo local |
 | [`docs/ADR/`](docs/ADR/README.md) | Razonamiento de las decisiones técnicas significativas |
 | [`docs/CONTRACTS/`](docs/CONTRACTS/README.md) | Interfaces estables entre componentes y su versionado |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Hitos, épicas, los cambios de OpenSpec de cada épica y las dependencias entre ellas |
@@ -80,6 +81,7 @@ Al cerrar una historia solo se actualiza lo que el cambio afecta:
 | Toma una decisión técnica significativa | Un ADR nuevo y su índice (skill `adr`) |
 | Cambia una interfaz entre componentes | El contrato y su versión (skill `contracts`) |
 | Cambia cómo se arranca o se levanta algo | Los objetivos del `Makefile` y, si cambian los requisitos previos, ARCHITECTURE §7 |
+| Cambia cómo se opera, se copia, se actualiza o se diagnostica el servicio | OPERATIONS |
 | Muestra que el plan de la funcionalidad debe cambiar | El cambio de OpenSpec, con `update` y aprobación de la persona |
 | Muestra que el plan del producto debe cambiar | El ROADMAP, solo con aprobación: se propone, no se aplica |
 
