@@ -13,7 +13,7 @@ La base es `dev` tras el archivado de E5: los requisitos de revisión, publicaci
 - Reproducir con máxima fidelidad posible la composición y el acabado visual de las referencias en todas las rutas existentes.
 - Centralizar Persimmon en tokens y componentes compartidos para evitar estilos divergentes.
 - Conservar permisos, privacidad, estados, rutas, contrato, caché por identidad y flujos existentes.
-- Validar cada historia con capturas Playwright externas, tres viewports y aprobación humana.
+- Validar los fundamentos y componentes compartidos en escritorio; validar las pantallas que se adapten en sus historias y completar la matriz responsive transversal en la integración, siempre con capturas externas y aprobación humana.
 
 **Non-Goals:**
 
@@ -61,7 +61,9 @@ La biblioteca podrá derivar filtros solo de `job_state`, `review` y `publicatio
 
 El foco visible será un contorno terracota de 2 px con offset de 2 px; se conserva la semántica, el orden de tabulación y los nombres accesibles actuales. Las transiciones serán sutiles y se desactivarán con `prefers-reduced-motion`. Las pruebas de contraste validarán textos, controles, foco y estados contra WCAG AA.
 
-Cada historia ejecutará el frontend real con MSW y datos sintéticos existentes. Playwright generará capturas para escritorio, tableta y móvil fuera del repositorio; se conservarán con la referencia aplicada y se presentarán a aprobación humana. No se marcará la historia como terminada sin esa aprobación.
+La historia de fundamentos ejecutará el frontend real con MSW y datos sintéticos existentes y conservará fuera del repositorio una captura de escritorio de los tokens y componentes compartidos. Esa aprobación humana acredita la base cromática, tipográfica y de componentes, no la composición definitiva de las pantallas ni su respuesta completa en todos los anchos.
+
+Las historias que adapten pantallas generarán con Playwright sus capturas de escritorio, tableta y móvil fuera del repositorio; las compararán con sus referencias concretas y las presentarán para aprobación humana. La historia de integración completará la matriz responsive transversal de todas las rutas y recorridos críticos antes del cierre del cambio.
 
 ## Risks / Trade-offs
 

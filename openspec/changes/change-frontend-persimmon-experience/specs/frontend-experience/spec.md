@@ -61,12 +61,26 @@ La interfaz SHALL conservar la estructura y experiencia de los mockups originale
 - **WHEN** se rediseña una ruta de acceso, clases, subida, procesamiento o resultado
 - **THEN** su composición, proporciones, jerarquía, alineación, espaciado, tarjetas, navegación e iconografía se ajustan a las referencias concretas de esa pantalla sin alterar su comportamiento.
 
-### Requirement: Validación visual iterativa
-Cada incremento de interfaz SHALL validar el frontend real con datos sintéticos mediante capturas en escritorio, tableta y móvil, comparadas con sus referencias aprobadas y sometidas a aprobación humana antes de cerrarlo.
+### Requirement: Validación de fundamentos compartidos
+La interfaz SHALL validar los fundamentos cromáticos, tipográficos y componentes compartidos con una captura de escritorio y aprobación humana, sin declarar por ello validada la composición definitiva de las pantallas.
 
-#### Scenario: Capturas de un incremento visual
-- **WHEN** se terminan las pruebas técnicas de una historia de interfaz
-- **THEN** se conservan fuera del repositorio capturas de los tres rangos de pantalla, junto con la referencia comparada y el resultado de la aprobación humana.
+#### Scenario: Validación de fundamentos compartidos
+- **WHEN** se terminan las pruebas técnicas de los tokens, la tipografía y los componentes compartidos
+- **THEN** se conserva fuera del repositorio una captura de escritorio junto con la aprobación humana de esos fundamentos, sin atribuirle aprobación de pantallas ni de responsive completo.
+
+### Requirement: Validación visual de pantallas
+Cada historia que adapte una pantalla SHALL validar el frontend real con datos sintéticos mediante capturas de escritorio, tableta y móvil comparadas con sus referencias aprobadas y sometidas a aprobación humana antes de cerrarla.
+
+#### Scenario: Capturas de una pantalla adaptada
+- **WHEN** se terminan las pruebas técnicas de una historia que adapta una pantalla
+- **THEN** se conservan fuera del repositorio capturas de escritorio, tableta y móvil, junto con la referencia comparada y el resultado de la aprobación humana.
+
+### Requirement: Validación responsive de integración
+La historia de integración SHALL completar la matriz responsive transversal de la experiencia.
+
+#### Scenario: Matriz responsive de integración
+- **WHEN** se completa la historia de integración de la experiencia
+- **THEN** se conserva y aprueba la matriz responsive transversal de las rutas y recorridos críticos en escritorio, tableta y móvil.
 
 #### Scenario: Se detecta una discrepancia visual
 - **WHEN** la comparación muestra una diferencia relevante de composición, proporción, alineación o densidad dentro del alcance de la historia
