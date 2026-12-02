@@ -32,6 +32,9 @@ test-results/
 playwright-report/
 frontend/e2e/generated/
 
+# Local PostgreSQL backups created by make db-backup
+backups/
+
 # Operating system
 .DS_Store
 Thumbs.db
