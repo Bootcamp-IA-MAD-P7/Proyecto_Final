@@ -51,6 +51,21 @@ El ensayo SHALL escribir fuera del repositorio un informe con la duración y el 
 - **WHEN** el ensayo no puede leer un dato del informe, como el pico de memoria de un servicio
 - **THEN** el informe lo indica como no disponible en lugar de estimarlo.
 
+### Requirement: Medición de clases reales con resultados locales
+La medición de etapas SHALL procesar una grabación sin pasar por la API ni por la base de datos e imprimir solo números. Solo cuando se le indique una carpeta de salida, SHALL guardar en ella, para su revisión, la transcripción con sus hablantes, el análisis pedagógico y los números de cada etapa; sin esa carpeta SHALL no conservar nada de la grabación (RNF-01, RNF-04).
+
+#### Scenario: Medición sin carpeta de salida
+- **WHEN** se mide una grabación sin indicar una carpeta de salida
+- **THEN** solo se imprimen números y no queda ningún archivo con su transcripción, sus hablantes ni su análisis.
+
+#### Scenario: Medición con carpeta de salida
+- **WHEN** se mide una grabación indicando una carpeta de salida
+- **THEN** la carpeta recibe la transcripción con sus hablantes, el análisis y los números de cada etapa, y la base de datos no cambia.
+
+#### Scenario: Etapa fallida con carpeta de salida
+- **WHEN** una etapa falla durante una medición con carpeta de salida
+- **THEN** la medición termina con error, no deja archivos temporales y la carpeta solo contiene lo ya terminado.
+
 ### Requirement: Copia y restauración de la base de datos sin audio
 El servicio SHALL permitir copiar la base de datos a un archivo fuera del repositorio y restaurarla desde él. La copia SHALL excluir el audio de las clases y la restauración SHALL pedir una confirmación explícita. Tras restaurar, el servicio SHALL aplicar los plazos de conservación del audio y de revisión ya vencidos antes de retomar trabajos (RNF-02, ADR-0004).
 
