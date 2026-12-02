@@ -121,7 +121,7 @@ e2e: ## Run the end-to-end tests against `make up` with the models (first time: 
 models: env ## Download the fixed model revisions into the worker volume (needs HF_TOKEN in backend/.env)
 	$(COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 worker python -m app.inference.models download
 
-measure-stages: ## Print seconds per audio minute and peak memory of each stage on AUDIO=<file> (never versioned)
+measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file> (needs make models)
 	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file>"; exit 1; }
 	@folder=$$(cd "$(dir $(AUDIO))" && { pwd -W 2>/dev/null || pwd; }); \
 	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T -v "$$folder:/measure:ro" worker \
