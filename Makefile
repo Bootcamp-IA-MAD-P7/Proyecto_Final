@@ -124,11 +124,43 @@ e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first ti
 models: env ## Download the fixed model revisions into the worker volume (needs HF_TOKEN in backend/.env)
 	$(COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 worker python -m app.inference.models download
 
-measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file> (needs make models)
-	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file>"; exit 1; }
-	@folder=$$(cd "$(dir $(AUDIO))" && { pwd -W 2>/dev/null || pwd; }); \
-	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T -v "$$folder:/measure:ro" worker \
-		python scripts/measure-stages.py "/measure/$(notdir $(AUDIO))"
+measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file>; OUT=<folder outside the repo> keeps transcript and analysis (needs make models)
+	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file> [OUT=<folder outside the repository>] [DIARIZATION_MAX_SPEAKERS=2]"; exit 1; }
+	@set -e; \
+	folder=$$(cd "$$(dirname "$(AUDIO)")" && { pwd -W 2>/dev/null || pwd; }); \
+	name=$$(basename "$(AUDIO)"); \
+	set -- -v "$$folder:/measure:ro"; \
+	if [ -n "$(DIARIZATION_MAX_SPEAKERS)" ]; then set -- "$$@" -e "DIARIZATION_MAX_SPEAKERS=$(DIARIZATION_MAX_SPEAKERS)"; fi; \
+	keep=""; \
+	if [ -n "$(OUT)" ]; then \
+		mkdir -p "$(OUT)"; \
+		case "$$(cd "$(OUT)" && pwd)/" in "$$(pwd)/"*) echo "OUT must be outside the repository: it keeps transcripts of real classes." >&2; exit 1;; esac; \
+		set -- "$$@" -v "$$(cd "$(OUT)" && { pwd -W 2>/dev/null || pwd; }):/measure-out"; \
+		case "$$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) set -- "$$@" --user="$$(id -u):$$(id -g)" -e HOME=/tmp;; esac; \
+		keep="--out /measure-out"; \
+	fi; \
+	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T "$$@" worker \
+		python scripts/measure-stages.py "/measure/$$name" $$keep
+
+extract-audio: ## Extract the audio of every video (mp4, mkv, mov, webm) of IN=<folder> to Opus mono in OUT=<folder>, leaving the originals untouched
+	@test -d "$(IN)" && test -n "$(OUT)" || { echo "Usage: make extract-audio IN=<folder of videos> OUT=<folder for the audio>"; exit 1; }
+	@mkdir -p "$(OUT)"; \
+	case "$$(cd "$(OUT)" && pwd)/" in "$$(pwd)/"*) echo "OUT must be outside the repository: the audio of real classes is never versioned." >&2; exit 1;; esac; \
+	source=$$(cd "$(IN)" && { pwd -W 2>/dev/null || pwd; }); \
+	target=$$(cd "$(OUT)" && { pwd -W 2>/dev/null || pwd; }); \
+	user=""; \
+	case "$$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) user="--user=$$(id -u):$$(id -g)";; esac; \
+	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T $$user -v "$$source:/videos:ro" -v "$$target:/audio" worker sh -c '\
+		found=0; \
+		for video in /videos/*.mp4 /videos/*.MP4 /videos/*.mkv /videos/*.MKV /videos/*.mov /videos/*.MOV /videos/*.webm /videos/*.WEBM; do \
+			[ -f "$$video" ] || continue; found=1; \
+			name=$$(basename "$${video%.*}"); \
+			if [ -e "/audio/$$name.ogg" ]; then echo "Skipped, already extracted: $$name.ogg"; continue; fi; \
+			ffmpeg -nostdin -loglevel error -i "$$video" -vn -ac 1 -c:a libopus -b:a 32k -f ogg -y "/audio/.$$name.ogg.part" || { rm -f "/audio/.$$name.ogg.part"; exit 1; }; \
+			mv "/audio/.$$name.ogg.part" "/audio/$$name.ogg"; \
+			echo "Extracted: $$name.ogg"; \
+		done; \
+		[ "$$found" = 1 ] || { echo "No videos (mp4, mkv, mov, webm) in IN." >&2; exit 1; }'
 
 # --- Batch rehearsal: send a folder of audio through the API and measure it (E6) ---
 
