@@ -48,7 +48,11 @@ def wav_file(path: Path) -> Path:
     return path
 
 
-def fake_analysis_request(url: str, payload: object) -> dict[str, object]:
+REQUEST_TIMEOUTS: list[float] = []
+
+
+def fake_analysis_request(url: str, payload: object, *, timeout: float) -> dict[str, object]:
+    REQUEST_TIMEOUTS.append(timeout)
     content = Analysis(general_summary="Resumen.", items=[]).model_dump_json()
     return {"choices": [{"message": {"content": content}}]}
 
@@ -155,6 +159,8 @@ def test_analyzing_uses_the_saved_transcript_and_prints_only_numbers(
 
     monkeypatch.setattr(pedagogical, "PedagogicalAnalyzer", FakeAnalyzer)
     monkeypatch.setattr(runtime, "post_json", fake_analysis_request)
+    monkeypatch.setenv("ANALYSIS_REQUEST_TIMEOUT_SECONDS", "1800")
+    REQUEST_TIMEOUTS.clear()
 
     measure.run_stage("analyzing", wav_file(tmp_path / "audio.wav"))
 
@@ -163,6 +169,8 @@ def test_analyzing_uses_the_saved_transcript_and_prints_only_numbers(
     report = json.loads(lines[0])
     assert report["stage"] == "analyzing"
     assert report["chunks"] == 2
+    # Each llama.cpp answer waits as long as in the worker (ANALYSIS_REQUEST_TIMEOUT_SECONDS).
+    assert REQUEST_TIMEOUTS == [1800.0, 1800.0]
     assert all(isinstance(report[key], (int, float)) for key in report if key != "stage")
     assert captured["transcript"] == assign_speakers(phrases(), turns())
     assert captured["closed"] is True
