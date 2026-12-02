@@ -54,7 +54,10 @@ REQUEST_TIMEOUTS: list[float] = []
 def fake_analysis_request(url: str, payload: object, *, timeout: float) -> dict[str, object]:
     REQUEST_TIMEOUTS.append(timeout)
     content = Analysis(general_summary="Resumen.", items=[]).model_dump_json()
-    return {"choices": [{"message": {"content": content}}]}
+    return {
+        "choices": [{"message": {"content": content}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 120, "completion_tokens": 30},
+    }
 
 
 def test_transcribing_and_diarizing_keep_their_output_for_the_analysis(
@@ -171,7 +174,9 @@ def test_analyzing_uses_the_saved_transcript_and_prints_only_numbers(
     assert report["chunks"] == 2
     # Each llama.cpp answer waits as long as in the worker (ANALYSIS_REQUEST_TIMEOUT_SECONDS).
     assert REQUEST_TIMEOUTS == [1800.0, 1800.0]
-    assert all(isinstance(report[key], (int, float)) for key in report if key != "stage")
+    numbers = {key: value for key, value in report.items() if key not in ("stage", "answers")}
+    assert all(isinstance(value, (int, float)) for value in numbers.values())
+    assert [answer["finish_reason"] for answer in report["answers"]] == ["stop", "stop"]
     assert captured["transcript"] == assign_speakers(phrases(), turns())
     assert captured["closed"] is True
     # Transcript and analysis stay next to the WAV, in the private temporary directory.
@@ -301,8 +306,13 @@ def fake_stages(
 
     def stage_run(command: list[str], **kwargs) -> SimpleNamespace:
         stage, wav = command[3], Path(command[4])
+        created.setdefault("stages", []).append(stage)  # type: ignore[union-attr]
         if stage == fail_at:
             raise RuntimeError("stage failed")
+        if stage == "transcribing":
+            (wav.parent / "audio.phrases.json").write_text("[]", encoding="utf-8")
+        if stage == "diarizing":
+            (wav.parent / "audio.turns.json").write_text("[]", encoding="utf-8")
         if stage == "analyzing":
             transcript = assign_speakers(phrases(), turns())
             (wav.parent / "audio.transcript.json").write_text(
@@ -342,8 +352,10 @@ def test_with_out_the_transcript_analysis_and_numbers_are_kept_for_review(
     kept = out / "class"
     assert sorted(path.name for path in kept.iterdir()) == [
         "analysis.json",
+        "phrases.json",
         "stages.json",
         "transcript.json",
+        "turns.json",
     ]
     stages = json.loads((kept / "stages.json").read_text(encoding="utf-8"))
     assert [stage["stage"] for stage in stages] == [
@@ -375,8 +387,77 @@ def test_a_failed_stage_keeps_only_the_finished_numbers_and_no_temporary_files(
         measure.main(audio, out)
 
     kept = out / "class"
-    assert sorted(path.name for path in kept.iterdir()) == ["stages.json"]
+    # The raw outputs of the finished stages stay, so the analysis can be repeated alone.
+    assert sorted(path.name for path in kept.iterdir()) == [
+        "phrases.json",
+        "stages.json",
+        "turns.json",
+    ]
     stages = json.loads((kept / "stages.json").read_text(encoding="utf-8"))
     assert [stage["stage"] for stage in stages] == ["normalizing", "transcribing", "diarizing"]
     assert sorted(path.name for path in tmp_path.iterdir()) == ["class.ogg", "results"]
     assert not created["dir"].exists()
+
+
+def test_reuse_analyzes_again_what_an_earlier_run_kept(
+    measure, tmp_path: Path, monkeypatch
+) -> None:
+    audio, created = fake_stages(measure, monkeypatch, tmp_path, fail_at="analyzing")
+    out = tmp_path / "results"
+    with pytest.raises(RuntimeError, match="stage failed"):
+        measure.main(audio, out)
+    created["stages"] = []  # type: ignore[assignment]
+
+    audio, created = fake_stages(measure, monkeypatch, tmp_path)
+    measure.main(audio, out, reuse=True)
+
+    assert created["stages"] == ["analyzing"]
+    stages = json.loads((out / "class" / "stages.json").read_text(encoding="utf-8"))
+    assert [stage["stage"] for stage in stages] == [
+        "normalizing",
+        "transcribing",
+        "diarizing",
+        "analyzing",
+    ]
+    assert [stage.get("reused") for stage in stages[1:3]] == [True, True]
+    assert (out / "class" / "analysis.json").exists()
+
+
+def test_a_failed_analysis_prints_the_numbers_of_its_answers_only(
+    measure, tmp_path: Path, monkeypatch, capsys
+) -> None:
+    import app.inference.llama_runtime as runtime
+    import app.inference.pedagogical as pedagogical
+
+    measure_wav = wav_file(tmp_path / "audio.wav")
+    (tmp_path / "audio.phrases.json").write_text("[]", encoding="utf-8")
+    (tmp_path / "audio.turns.json").write_text("[]", encoding="utf-8")
+
+    class InvalidAnalyzer:
+        def __init__(self, *args, **kwargs) -> None:
+            self.request = kwargs["request"]
+
+        def load(self) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+        def analyze(self, transcript) -> Analysis:
+            self.request("http://local/v1/chat/completions", {})
+            raise ValueError("invalid analysis with class text")
+
+    monkeypatch.setattr(pedagogical, "PedagogicalAnalyzer", InvalidAnalyzer)
+    monkeypatch.setattr(runtime, "post_json", fake_analysis_request)
+
+    with pytest.raises(ValueError):
+        measure.run_stage("analyzing", measure_wav)
+
+    printed = capsys.readouterr().out
+    assert "class text" not in printed
+    failure = json.loads(printed.strip().splitlines()[-1])
+    assert failure["failed"] == "ValueError"
+    [answer] = failure["answers"]
+    assert answer["finish_reason"] == "stop"
+    assert (answer["prompt_tokens"], answer["completion_tokens"]) == (120, 30)
+    assert isinstance(answer["seconds"], float)
