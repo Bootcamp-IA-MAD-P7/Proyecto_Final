@@ -130,6 +130,17 @@ make rehearse AUDIO_DIR=../lote-noche-1 RUN=lote-diciembre
 make rehearse AUDIO_DIR=../lote-noche-2 RUN=lote-diciembre   # se suma al mismo informe
 ```
 
+#### Medición de una grabación sin la API
+
+`make measure-stages AUDIO=<archivo>` procesa una grabación con los modelos reales (`make models`) sin pasar por la API ni por la base de datos, y solo imprime números: segundos por minuto de audio y pico de memoria de cada etapa, también del análisis. `DIARIZATION_MAX_SPEAKERS` es el tope de voces que busca la diarización (2 por defecto). Sin más, no guarda nada de la grabación. Con `OUT=<carpeta>`, deja en `<carpeta>/<nombre del audio>/` la transcripción con sus hablantes (`transcript.json`), el análisis (`analysis.json`) y los números de cada etapa (`stages.json`), para revisar el resultado. Con clases reales esa carpeta contiene datos personales: ponla fuera del repositorio y no la subas a ningún sitio.
+
+La API no acepta vídeo. `make extract-audio IN=<carpeta> OUT=<carpeta>` saca el audio de cada vídeo (`.mp4`, `.mkv`, `.mov`, `.webm`, también en mayúsculas) a Opus mono en Ogg, sin tocar los originales y saltando los que ya están extraídos. Los dos comandos se niegan a escribir dentro del repositorio.
+
+```sh
+make extract-audio IN=../grabaciones OUT=../audio
+make measure-stages AUDIO="../audio/clase 1.ogg" OUT=../resultados DIARIZATION_MAX_SPEAKERS=3
+```
+
 El audio original se guarda en el volumen con nombre `audio-data`, montado en `/app/data/audio` en `backend`, `worker` y `maintenance`. No está dentro de Git ni se incluye en copias de seguridad. Con `make up` o `make up-prod`, la ruta del montaje la fija `AUDIO_STORAGE_DIR` en el `.env` de la raíz, como ruta absoluta dentro del contenedor; el mismo valor se pasa a los tres servicios. La imagen de producción solo prepara permisos para la ruta por defecto `/app/data/audio`: si se cambia, hay que asegurar que el nuevo punto de montaje sea escribible por el usuario `app` (uid 10001). `backend/.env` sigue usando `data/audio` para ejecutar el servicio sin Compose. El plazo de conservación se configura con `AUDIO_RETENTION_DAYS` en `backend/.env`.
 
 Para comprobar la purga sin esperar 14 días, edita `backend/.env` con `AUDIO_RETENTION_DAYS=0.001` (unas 86 segundos) y `MAINTENANCE_INTERVAL_SECONDS=5`, y levanta de nuevo con `make up`. Sube una clase y detén el worker (`docker compose stop worker`) para que el trabajo quede sin terminar: en el siguiente ciclo, `maintenance` lo deja en `expired` y borra el audio del volumen. Recuerda restaurar los valores después. La web y la API no fijan ese plazo: el servicio es quien decide.
