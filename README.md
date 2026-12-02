@@ -119,6 +119,17 @@ make up-e2e        # plazo de revisión corto; vuelve a make up al terminar
 make e2e           # con los puertos del .env de la raíz
 ```
 
+#### Ensayo por lotes
+
+`make rehearse AUDIO_DIR=<carpeta>` envía por la API cada audio de una carpeta como una clase sintética, igual que lo haría CoTeach: sin nombres, con una referencia de consentimiento de ensayo y con 2 voces, o las que diga un `voices.json` opcional de la carpeta (`{"archivo.mp3": 4}`). Espera a que todos los trabajos lleguen a un estado final o a `TIMEOUT_HOURS` (12 por defecto) y escribe en `rehearsals/<RUN>/` un `report.md` y un `report.json` solo con números, estados y códigos: por clase, la duración y el tamaño del audio, la espera en la cola, los segundos de cada etapa, los intentos y el estado; por tanda y en total, los segundos de cálculo por minuto de audio, los minutos de audio por hora, el pico de memoria de cada contenedor y el crecimiento de la base de datos. Las clases figuran con un número, nunca con el nombre de su archivo, y `rehearsals/` no se versiona.
+
+Las tandas con el mismo `RUN` (por defecto, la fecha del día en UTC) se acumulan en un solo informe, así que un lote largo se puede repartir, por ejemplo, en noches de dos o tres clases. Volver a enviar un audio no crea otra clase: la clave de idempotencia es el hash de su contenido. Una clase fallida no detiene el lote, y si vence el tiempo máximo el informe guarda el último estado y el comando termina con error. Lánzalo sin trabajos en curso: reinicia el worker para medir su pico de memoria. Está pensado para `make up-prod` con `AUTH_DEV_ISSUER=true` (el emisor de pruebas da el token, que el ensayo renueva solo); con `make up` e `INFERENCE_PIPELINE=fake` sirve para probarlo en cualquier equipo.
+
+```sh
+make rehearse AUDIO_DIR=../lote-noche-1 RUN=lote-diciembre
+make rehearse AUDIO_DIR=../lote-noche-2 RUN=lote-diciembre   # se suma al mismo informe
+```
+
 El audio original se guarda en el volumen con nombre `audio-data`, montado en `/app/data/audio` en `backend`, `worker` y `maintenance`. No está dentro de Git ni se incluye en copias de seguridad. Con `make up` o `make up-prod`, la ruta del montaje la fija `AUDIO_STORAGE_DIR` en el `.env` de la raíz, como ruta absoluta dentro del contenedor; el mismo valor se pasa a los tres servicios. La imagen de producción solo prepara permisos para la ruta por defecto `/app/data/audio`: si se cambia, hay que asegurar que el nuevo punto de montaje sea escribible por el usuario `app` (uid 10001). `backend/.env` sigue usando `data/audio` para ejecutar el servicio sin Compose. El plazo de conservación se configura con `AUDIO_RETENTION_DAYS` en `backend/.env`.
 
 Para comprobar la purga sin esperar 14 días, edita `backend/.env` con `AUDIO_RETENTION_DAYS=0.001` (unas 86 segundos) y `MAINTENANCE_INTERVAL_SECONDS=5`, y levanta de nuevo con `make up`. Sube una clase y detén el worker (`docker compose stop worker`) para que el trabajo quede sin terminar: en el siguiente ciclo, `maintenance` lo deja en `expired` y borra el audio del volumen. Recuerda restaurar los valores después. La web y la API no fijan ese plazo: el servicio es quien decide.
