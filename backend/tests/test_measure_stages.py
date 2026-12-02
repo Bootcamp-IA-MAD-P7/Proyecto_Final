@@ -166,6 +166,13 @@ def test_analyzing_uses_the_saved_transcript_and_prints_only_numbers(
     assert all(isinstance(report[key], (int, float)) for key in report if key != "stage")
     assert captured["transcript"] == assign_speakers(phrases(), turns())
     assert captured["closed"] is True
+    # Transcript and analysis stay next to the WAV, in the private temporary directory.
+    assert json.loads((tmp_path / "audio.transcript.json").read_text(encoding="utf-8")) == (
+        json.loads(assign_speakers(phrases(), turns()).model_dump_json())
+    )
+    assert json.loads((tmp_path / "audio.analysis.json").read_text(encoding="utf-8")) == (
+        json.loads(Analysis(general_summary="Resumen.", items=[]).model_dump_json())
+    )
     kwargs = captured["kwargs"]
     assert {"context_tokens", "max_tokens", "gpu_layers", "request"} <= set(kwargs)
 
@@ -266,4 +273,102 @@ def test_temporary_directory_is_removed_when_a_stage_fails(
     with pytest.raises(RuntimeError, match="stage failed"):
         measure.main(audio)
 
+    assert not created["dir"].exists()
+
+
+def fake_stages(
+    measure, monkeypatch, tmp_path: Path, *, fail_at: str | None = None
+) -> tuple[Path, dict[str, Path]]:
+    """Normalizer and stage processes replaced: each stage leaves its output and prints a number."""
+    import app.inference.models as models
+    import app.inference.normalization as normalization
+
+    monkeypatch.setattr(models, "main", lambda command: None)
+    created: dict[str, Path] = {}
+
+    class FakeNormalizer:
+        def normalize(self, audio: Path, work_dir: Path) -> Path:
+            created["dir"] = work_dir
+            return wav_file(work_dir / "audio.wav")
+
+    def stage_run(command: list[str], **kwargs) -> SimpleNamespace:
+        stage, wav = command[3], Path(command[4])
+        if stage == fail_at:
+            raise RuntimeError("stage failed")
+        if stage == "analyzing":
+            transcript = assign_speakers(phrases(), turns())
+            (wav.parent / "audio.transcript.json").write_text(
+                transcript.model_dump_json(), encoding="utf-8"
+            )
+            (wav.parent / "audio.analysis.json").write_text(
+                Analysis(general_summary="Resumen.", items=[]).model_dump_json(), encoding="utf-8"
+            )
+        return SimpleNamespace(stdout=json.dumps({"stage": stage, "seconds": 1.0}) + "\n")
+
+    monkeypatch.setattr(normalization, "FfmpegNormalizer", FakeNormalizer)
+    monkeypatch.setattr(measure.subprocess, "run", stage_run)
+    audio = tmp_path / "class.ogg"
+    audio.write_bytes(b"fake")
+    return audio, created
+
+
+def test_without_out_nothing_about_the_recording_is_kept(
+    measure, tmp_path: Path, monkeypatch
+) -> None:
+    audio, created = fake_stages(measure, monkeypatch, tmp_path)
+
+    measure.main(audio)
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["class.ogg"]
+    assert not created["dir"].exists()
+
+
+def test_with_out_the_transcript_analysis_and_numbers_are_kept_for_review(
+    measure, tmp_path: Path, monkeypatch, capsys
+) -> None:
+    audio, _ = fake_stages(measure, monkeypatch, tmp_path)
+    out = tmp_path / "results"
+
+    measure.main(audio, out)
+
+    kept = out / "class"
+    assert sorted(path.name for path in kept.iterdir()) == [
+        "analysis.json",
+        "stages.json",
+        "transcript.json",
+    ]
+    stages = json.loads((kept / "stages.json").read_text(encoding="utf-8"))
+    assert [stage["stage"] for stage in stages] == [
+        "normalizing",
+        "transcribing",
+        "diarizing",
+        "analyzing",
+    ]
+    transcript = json.loads((kept / "transcript.json").read_text(encoding="utf-8"))
+    assert transcript == json.loads(assign_speakers(phrases(), turns()).model_dump_json())
+    assert json.loads((kept / "analysis.json").read_text(encoding="utf-8"))["general_summary"]
+    # The console still gets only numbers, one JSON line per stage.
+    printed = [json.loads(line) for line in capsys.readouterr().out.strip().splitlines()]
+    assert [line["stage"] for line in printed] == [stage["stage"] for stage in stages]
+
+
+def test_a_failed_stage_keeps_only_the_finished_numbers_and_no_temporary_files(
+    measure, tmp_path: Path, monkeypatch
+) -> None:
+    audio, created = fake_stages(measure, monkeypatch, tmp_path, fail_at="analyzing")
+    out = tmp_path / "results"
+    # The result of an earlier, finished run must not stay next to the new numbers.
+    earlier = out / "class"
+    earlier.mkdir(parents=True)
+    (earlier / "transcript.json").write_text("{}", encoding="utf-8")
+    (earlier / "analysis.json").write_text("{}", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="stage failed"):
+        measure.main(audio, out)
+
+    kept = out / "class"
+    assert sorted(path.name for path in kept.iterdir()) == ["stages.json"]
+    stages = json.loads((kept / "stages.json").read_text(encoding="utf-8"))
+    assert [stage["stage"] for stage in stages] == ["normalizing", "transcribing", "diarizing"]
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["class.ogg", "results"]
     assert not created["dir"].exists()

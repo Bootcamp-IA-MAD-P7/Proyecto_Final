@@ -2,13 +2,17 @@
 
 Usage, inside the worker image with the models prepared (root `make measure-stages AUDIO=...`):
 
-    python scripts/measure-stages.py <audio>
+    python scripts/measure-stages.py <audio> [--out <folder>]
 
 Each stage runs in its own process, so its peak memory is its own: FFmpeg normalizes the file to
 a private temporary WAV, faster-whisper and Community-1 process that WAV with the adapters of the
 worker, and their output is kept only in that temporary directory for the pedagogical analysis.
 Only numbers are printed, one JSON line per stage: never text, turns or names. The analysis also
 prints its number of fragments and the peak of the llama-server child process.
+
+Only with --out (a folder outside the repository, root `make measure-stages ... OUT=...`) the
+result is kept for review in <folder>/<audio name>/: the transcript with its speakers, the
+pedagogical analysis and the numbers of every stage. Without it nothing about the recording is kept.
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ def _peak_mib(who: int) -> float:
 
 def _report(
     stage: str, seconds: float, minutes: float, peak: float, *, chunks: int | None = None
-) -> None:
+) -> dict[str, float | int | str]:
     report: dict[str, float | int | str] = {
         "stage": stage,
         "audio_minutes": round(minutes, 2),
@@ -43,6 +47,7 @@ def _report(
     if chunks is not None:
         report["chunks"] = chunks
     print(json.dumps(report), flush=True)
+    return report
 
 
 def _output_path(wav: Path, name: str) -> Path:
@@ -128,9 +133,12 @@ def run_stage(stage: str, wav: Path) -> None:
         )
         try:
             analyzer.load()
-            analyzer.analyze(transcript)
+            analysis = analyzer.analyze(transcript)
         finally:
             analyzer.close()
+        # Kept in the private temporary directory; main copies them only to an explicit --out.
+        _output_path(wav, "transcript").write_text(transcript.model_dump_json(), encoding="utf-8")
+        _output_path(wav, "analysis").write_text(analysis.model_dump_json(), encoding="utf-8")
         elapsed = time.perf_counter() - started
         # llama-server is a child process: its peak is added after the deterministic shutdown.
         peak = max(_peak_mib(resource.RUSAGE_SELF), _peak_mib(resource.RUSAGE_CHILDREN))
@@ -141,7 +149,19 @@ def run_stage(stage: str, wav: Path) -> None:
     _report(stage, time.perf_counter() - started, minutes, _peak_mib(resource.RUSAGE_SELF))
 
 
-def main(audio: Path) -> None:
+def _keep_results(wav: Path, stages: list[dict[str, Any]], destination: Path) -> None:
+    """Copy what has finished to the review folder: numbers, transcript and analysis if present."""
+    destination.mkdir(parents=True, exist_ok=True)
+    (destination / "stages.json").write_text(json.dumps(stages, indent=2), encoding="utf-8")
+    for name in ("transcript", "analysis"):
+        source, kept = _output_path(wav, name), destination / f"{name}.json"
+        if source.exists():
+            kept.write_bytes(source.read_bytes())
+        else:  # never leave the result of an earlier run next to these numbers
+            kept.unlink(missing_ok=True)
+
+
+def main(audio: Path, out: Path | None = None) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import app.inference.models as models
 
@@ -163,9 +183,21 @@ def main(audio: Path) -> None:
         elapsed = time.perf_counter() - started
         with wave.open(str(wav), "rb") as source:
             minutes = source.getnframes() / source.getframerate() / 60
-        _report("normalizing", elapsed, minutes, _peak_mib(resource.RUSAGE_CHILDREN))
-        for stage in ("transcribing", "diarizing", "analyzing"):
-            subprocess.run([sys.executable, __file__, "--stage", stage, str(wav)], check=True)
+        stages = [_report("normalizing", elapsed, minutes, _peak_mib(resource.RUSAGE_CHILDREN))]
+        try:
+            for stage in ("transcribing", "diarizing", "analyzing"):
+                finished = subprocess.run(
+                    [sys.executable, __file__, "--stage", stage, str(wav)],
+                    check=True,
+                    stdout=subprocess.PIPE,
+                    text=True,
+                )
+                print(finished.stdout, end="", flush=True)
+                lines = finished.stdout.splitlines()
+                stages.extend(json.loads(line) for line in lines if line.startswith("{"))
+        finally:
+            if out is not None:
+                _keep_results(wav, stages, out / audio.stem)
 
 
 if __name__ == "__main__":
@@ -174,5 +206,7 @@ if __name__ == "__main__":
         run_stage(sys.argv[2], Path(sys.argv[3]))
     elif len(sys.argv) == 2:
         main(Path(sys.argv[1]))
+    elif len(sys.argv) == 4 and sys.argv[2] == "--out":
+        main(Path(sys.argv[1]), Path(sys.argv[3]))
     else:
-        raise SystemExit("usage: python scripts/measure-stages.py <audio>")
+        raise SystemExit("usage: python scripts/measure-stages.py <audio> [--out <folder>]")
