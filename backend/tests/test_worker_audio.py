@@ -104,17 +104,23 @@ def test_work_copy_is_removed_after_a_pipeline_failure(metadata, audio_storage, 
     assert not (work_dir / stored.job_id).exists()
 
 
-def test_missing_audio_file_fails_the_job_without_a_result(metadata, audio_storage, tmp_path):
+def test_missing_audio_file_fails_after_worker_restart_without_a_result(
+    metadata, audio_storage, tmp_path
+):
     store = InMemoryJobStore()
-    store.create_class(metadata, "demo-teacher", audio=audio_asset("missing"))
+    stored = store.create_class(metadata, "demo-teacher", audio=audio_asset("missing"))
     pipeline = PathRecordingPipeline()
 
-    done = worker(store, pipeline, tmp_path / "work", audio_storage).run_once()
+    restarted = worker(store, pipeline, tmp_path / "work", audio_storage)
+
+    assert restarted.start() == 0
+    done = restarted.run_once()
 
     assert done.state == JobState.FAILED
     assert done.error is not None
     assert done.error.code == JobErrorCode.PROCESSING_FAILED
     assert pipeline.paths == []
+    assert store.get_result(stored.class_id) is None
 
 
 def test_worker_cleans_work_copies_left_by_a_crashed_worker(metadata, tmp_path):
