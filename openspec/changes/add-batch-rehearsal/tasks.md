@@ -1,0 +1,92 @@
+# Tasks
+
+Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas)). Las secciones 1, 2 y 3 solo dependen de lo que ya está en `dev` y pueden avanzar en paralelo. La 4 ensaya el lote en el equipo de referencia en cuanto están la 1 y la 3, sin esperar a E5, para conocer los límites con margen. La 6 ensaya la demo completa y espera a la integración de E5 (#106); la de E4 (#77) ya está en `dev`.
+
+## 1. Ensayo por lotes con informe numérico (backend) · #118
+
+**Criterios de aceptación:**
+- El worker registra `job stage finished` al terminar cada etapa, bien o con error, con el trabajo, la etapa, el intento, el resultado y su duración, sin contenido de la clase.
+- `make rehearse AUDIO_DIR=<carpeta>` envía cada audio como una clase por la API, espera a que todos lleguen a un estado final o al tiempo máximo y escribe en `rehearsals/<fecha>/` un `report.json` y un `report.md` con los datos por clase y por lote del diseño, solo con números, estados y códigos.
+- Un trabajo fallido no detiene el ensayo; el tiempo máximo agotado deja en el informe el último estado y termina con error; relanzar la misma carpeta no duplica clases, y un lote más largo que la vigencia del token termina igual.
+- `rehearsals/` está fuera de Git y el comando figura en `make help` y en el README.
+
+**Depende de:** —
+
+- [ ] 1.1 Registrar `job stage finished` con `attempt`, `outcome`, `duration_seconds` (reloj monótono) y, si falla, `error_code`, y añadir los campos a la lista de `app/logs.py`; verificar con tests del worker y un reloj controlado la etapa terminada y la fallida, sin contenido de la clase.
+- [ ] 1.2 Escribir el envío y la espera de `backend/scripts/rehearse.py`: token del emisor de pruebas renovado al caducar, metadatos sintéticos con las voces del archivo opcional de la carpeta, clave de idempotencia por contenido y consulta hasta un estado final o el tiempo máximo; verificar con la API simulada el lote completo, el fallo, el tiempo agotado, el relanzamiento y el token caducado.
+- [ ] 1.3 Escribir el informe a partir de los estados, el log del worker, los picos de memoria y el tamaño de la base de datos; verificar con datos sintéticos los cálculos por clase y por lote, el dato no disponible y que no aparecen nombres de archivo ni texto.
+- [ ] 1.4 Añadir `make rehearse AUDIO_DIR=… [TIMEOUT_HOURS=…]`, que reinicia el worker, mide la base de datos, llama al script, recoge el log del worker y el pico de cada contenedor en su cgroup (v1 o v2) y genera el informe; añadir `rehearsals/` a `.gitignore`.
+- [ ] 1.5 Comprobar el ensayo con dos clases sintéticas contra `make up` con `INFERENCE_PIPELINE=fake`, que sirve en cualquier equipo, y documentar el comando en el README.
+
+## 2. Copia y restauración de la base de datos (backend) · #119
+
+**Criterios de aceptación:**
+- `make db-backup` deja en `backups/` una copia de la base de datos, fuera de Git y sin audio.
+- `make db-restore FILE=<copia>` no cambia nada sin una confirmación explícita; con ella, restaura la copia y vuelve a arrancar `backend`, `worker` y `maintenance` con la configuración que tenían, `backend` primero.
+- Tras restaurar, el servicio devuelve las clases y los resultados de la copia, los trabajos con el audio vencido quedan en `expired` sin procesarse y los resultados con el plazo vencido se publican, sin pasos propios de la restauración.
+
+**Depende de:** —
+
+- [x] 2.1 Añadir `make db-backup` con `pg_dump` en formato personalizado dentro del servicio `db`, y `backups/` a `.gitignore`.
+- [x] 2.2 Añadir `make db-restore FILE=…` con confirmación explícita, parada de `backend`, `worker` y `maintenance`, `pg_restore --clean --if-exists` y arranque de `backend` hasta `/ready` y después de `worker` y `maintenance`.
+- [x] 2.3 Comprobar que los tests de E2 y E5 cubren el arranque tras una restauración (trabajo con el audio vencido, resultado con el plazo vencido y audio ausente) y añadir solo el que falte; enlazarlos en el PR.
+- [x] 2.4 Probar a mano la copia y la restauración con `make up` y con `make up-prod`, describir el resultado en el PR y actualizar ARCHITECTURE §6 y §9: copias manuales sin audio, Actual; cifrado, programación y conservación, Objetivo.
+
+## 3. Medición del análisis pedagógico (inferencia) · #120
+
+**Criterios de aceptación:**
+- `make measure-stages AUDIO=<archivo>` mide también la etapa de análisis sobre la transcripción que produce, en su propio proceso, con sus segundos por minuto de audio, su pico de memoria con llama-server incluido y el número de fragmentos.
+- La transcripción no se imprime ni sale del directorio temporal, que se borra al terminar, también si una etapa falla.
+- Sin los modelos preparados, el comando termina antes de medir con un mensaje que remite a `make models`.
+
+**Depende de:** —
+
+- [x] 3.1 Guardar la salida de la transcripción y de la diarización en el directorio temporal y combinarla con `assign_speakers` para el análisis.
+- [x] 3.2 Añadir la etapa `analyzing` con el `PedagogicalAnalyzer` y la configuración del worker, midiendo también llama-server; verificar con dobles que solo se imprimen números y que el temporal se borra también si una etapa falla.
+- [x] 3.3 Comprobar los modelos antes de medir, como `make e2e`; verificar el mensaje cuando faltan.
+- [ ] 3.4 Medir un audio público o sintético en un equipo con los modelos, describir el resultado en el PR y actualizar la descripción del comando (`DIARIZATION_MAX_SPEAKERS` para grabaciones de más de dos voces).
+
+## 4. Ensayo del lote y capacidad diaria (operación) · #121
+
+**Criterios de aceptación:**
+- En el equipo de referencia y con `make up-prod`, un lote con el volumen de un día (diez clases de 30 a 60 minutos, de dos y de varias voces, con la composición confirmada por Glezino) recorre el servicio con `make rehearse`, y su informe queda fuera de Git.
+- Las clases reales autorizadas se miden solo con `make measure-stages`, sin pasar por la API ni guardar su transcripción ni sus hablantes.
+- ARCHITECTURE §7 registra el equipo, el volumen, los segundos por minuto de cada etapa en el lote y en las clases reales, los picos de memoria, los fallos y reintentos, el almacenamiento por clase y para 14 días, y la capacidad diaria con un worker frente a OBJ-5, sin contenido de clase (RNF-04).
+- `make e2e` pasa contra `make up-prod`.
+
+**Depende de:** 1, 3
+
+- [ ] 4.1 Confirmar con Glezino la composición del lote y preparar la carpeta y el archivo de voces en el equipo de referencia, fuera del repositorio; los debates públicos solo se usan en este ensayo interno.
+- [ ] 4.2 Hacer un piloto con una clase larga (`make rehearse`) y `make e2e` contra `make up-prod`; si el worker no cabe en la memoria de Docker o algo falla, parar, documentarlo y proponer el ajuste a Glezino o abrir un bug.
+- [ ] 4.3 Ejecutar el lote completo con `make rehearse` y guardar el informe fuera de Git.
+- [ ] 4.4 Medir las clases reales autorizadas con `make measure-stages` en el mismo equipo y guardar solo sus números.
+- [ ] 4.5 Registrar en ARCHITECTURE §7 los resultados y la capacidad diaria con un worker, y actualizar §11 con lo que cambie en las preguntas abiertas.
+
+## 5. Guía de operación para CoTeach (docs) · #122
+
+**Criterios de aceptación:**
+- `docs/OPERATIONS.md` explica los requisitos del equipo, la puesta en marcha con `make up-prod`, los modelos, la purga, la copia y la restauración (qué incluyen, qué no y sus efectos), la actualización del servicio y de los modelos con evaluación previa, el diagnóstico, el ensayo, los límites y cómo preparar y restaurar una demo local, y enlaza en lugar de copiar lo que tiene otro dueño.
+- WORKFLOW §2 la registra como dueña de la operación del servicio; README y ARCHITECTURE enlazan a ella sin repetir sus pasos.
+- Otra persona del equipo la sigue en un clon limpio hasta levantar el servicio y hacer una copia y una restauración.
+
+**Depende de:** 1, 2
+
+- [ ] 5.1 Escribir `docs/OPERATIONS.md` con las secciones de los criterios, con los comandos de las secciones 1 y 2 y los límites enlazados a ARCHITECTURE §7.
+- [ ] 5.2 Registrarla en el mapa de WORKFLOW §2 y enlazarla desde el README, que conserva la puesta en marcha de desarrollo, y desde ARCHITECTURE §7 y §9.
+- [ ] 5.3 Pedir a otra persona del equipo que la siga en un clon limpio y corregir lo que falle.
+
+## 6. Ensayo general de la demo y entrega (integración) · #123
+
+**Criterios de aceptación:**
+- Con `make up-prod` en el equipo de la demo, `make e2e` pasa con la revisión, la aprobación y la publicación automática de E5.
+- Las clases de la demo están procesadas con un plazo de revisión que llega al 15, copiadas con `make db-backup`, y una restauración de prueba devuelve el mismo estado en la web.
+- La presentación se ensaya completa siguiendo la guía, con su plan B: restaurar la copia y, si el equipo de la demo no puede procesar, enseñar solo lo ya procesado.
+- `verify` del cambio completo no deja discrepancias y `service-operation` recoge los requisitos nuevos.
+
+**Depende de:** 1, 2, 3, 4, 5 y la integración de E5 (#106)
+
+- [ ] 6.1 Ejecutar `make e2e` contra `make up-prod` con las pruebas de E5 y anotar el resultado en el PR.
+- [ ] 6.2 Procesar las clases de la demo con un plazo de revisión que llegue al 15, dejar unas pendientes, aprobar una y dejar que otra se publique sola, y copiarlas con `make db-backup`, fuera de Git.
+- [ ] 6.3 Restaurar la copia, en el equipo de la demo si es otro, y comprobar que la web muestra el mismo estado.
+- [ ] 6.4 Ensayar la presentación completa siguiendo la sección de demo de la guía y corregir la guía con lo aprendido.
+- [ ] 6.5 Ejecutar `verify` del cambio completo, `sync` y `archive` (skill `pull-requests`) con `Closes #8`; verificar que `openspec validate --strict` pasa y que `service-operation` recoge los requisitos nuevos.

@@ -73,8 +73,8 @@ Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está 
 
 - Las personas hablantes se declaran en el orden de su primera intervención con identificadores de sesión (`speaker-1`, `speaker-2`…). `participant_id` es nulo hasta que la docente las asigne en E5: los nombres y roles de los participantes no identifican voces (RD-04).
 - Los segmentos van en orden temporal, no se solapan y llevan marcas en milisegundos desde el inicio de la grabación original; normalizar el audio no desplaza esas marcas. Solo se declaran las voces que tienen algún segmento, y nunca más que el número de participantes.
-- La diarización es exclusiva: el texto dicho a la vez se atribuye a la voz dominante y no se marca como solapamiento. Alternativa descartada para el 11 de diciembre: un campo opcional en `Segment`, que subiría el contrato a 0.3.0.
-- Una grabación sin voz produce una transcripción vacía, sin inventar texto ni hablantes. Hasta E4, el análisis sale vacío (resumen vacío y sin elementos), aunque la etapa de análisis se recorre.
+- La diarización es exclusiva: el texto dicho a la vez se atribuye a la voz dominante y no se marca como solapamiento. Alternativa descartada para el 11 de diciembre: un campo opcional en `Segment`, que habría subido la versión MINOR del contrato.
+- Una grabación sin voz produce una transcripción vacía, sin inventar texto ni hablantes. Hasta E4, el análisis salía vacío (resumen vacío y sin elementos), aunque la etapa de análisis se recorre.
 - Estas aclaraciones no cambiaron campos de la 0.2.0.
 
 ### Estado por versión
@@ -83,7 +83,7 @@ En v0.1 (walking skeleton) todas las rutas responden ([tasks.md](../../openspec/
 
 v0.2 (cambio `add-class-reception`) documenta la recepción real: los formatos y límites del audio, el error nuevo `invalid_audio_duration`, el orden de los errores de la recepción y el estado `expired`. La API los aplica a partir de la historia de backend del mismo cambio.
 
-v0.3 (cambio `add-review-and-publication`) declara la lista y el detalle de clases y `result_already_published`, y documenta la revisión y la publicación. La corrección y la aprobación guardan versiones y publican desde su historia de backend (sección 2), y la lista y el detalle leen de PostgreSQL con la regla de visibilidad desde la suya (sección 4). Antes respondían los ejemplos del contrato a cualquier persona autenticada; ya ninguna ruta responde con ejemplos.
+v0.3 (cambio `add-review-and-publication`) declara la lista y el detalle de clases y `result_already_published`, y documenta la revisión y la publicación. La corrección y la aprobación guardan versiones y publican desde su historia de backend (sección 2), y la lista y el detalle leen de PostgreSQL con la regla de visibilidad desde la suya (sección 4). Antes respondían los ejemplos del contrato a cualquier persona autenticada; ya ninguna ruta responde con ejemplos. La web corrige, aprueba y lista las clases con estas rutas (secciones 5 y 6), y `make e2e` recorre de extremo a extremo, sin mocks y con los modelos, la corrección, la asignación de una voz, la aprobación y la publicación automática al vencer el plazo, con lo que ven el alumno participante y uno ajeno (sección 7).
 
 ## Historial
 

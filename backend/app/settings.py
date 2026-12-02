@@ -10,7 +10,10 @@ from pathlib import Path
 
 from app.auth.principal import Role
 
-DEFAULT_DEV_USERS = "demo-teacher:teacher,demo-student:student,coteach-service:service"
+# demo-other-student takes part in no synthetic class: it sees what an outsider sees.
+DEFAULT_DEV_USERS = (
+    "demo-teacher:teacher,demo-student:student,demo-other-student:student,coteach-service:service"
+)
 DEVELOPMENT_AUTH_SECRET = "dev-only-secret-change-me-0123456789abcdef"
 MIN_AUTH_SECRET_LENGTH = 32
 """Minimum HS256 secret length, as required by RFC 7518 §3.2."""
@@ -132,6 +135,8 @@ class Settings:
     analysis_temperature: float = 0.2
     analysis_gpu_layers: int = 0
     """CPU is portable by default; GPU layers require an explicit validated deployment setting."""
+    analysis_request_timeout_seconds: float = 600.0
+    """Wait for each llama.cpp answer: on CPU a full context of Qwen3-8B takes minutes."""
 
     def __post_init__(self) -> None:
         if self.app_env == PRODUCTION_APP_ENV:
@@ -232,5 +237,10 @@ class Settings:
             ),
             analysis_gpu_layers=_nonnegative_whole(
                 env, "ANALYSIS_GPU_LAYERS", defaults.analysis_gpu_layers
+            ),
+            analysis_request_timeout_seconds=_number(
+                env,
+                "ANALYSIS_REQUEST_TIMEOUT_SECONDS",
+                defaults.analysis_request_timeout_seconds,
             ),
         )

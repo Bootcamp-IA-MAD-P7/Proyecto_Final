@@ -107,15 +107,15 @@ Plan de la funcionalidad `add-review-and-publication` (E5, épica #6). Una secci
 ## 7. Revisión y publicación de extremo a extremo (integración) · #106
 
 **Criterios de aceptación:**
-- Sin mocks y con `make up`, la docente sube una clase, corrige el repaso, asigna una voz y aprueba; el alumno participante ve la clase en su lista y exactamente la versión aprobada, y un alumno ajeno ni la ve ni la abre.
+- Sin mocks y con `make up-e2e`, la docente sube una clase, corrige el repaso, asigna una voz y aprueba; el alumno participante ve la clase en su lista y exactamente la versión aprobada, y un alumno ajeno ni la ve ni la abre.
 - Una clase sin revisión se publica sola al vencer un plazo corto configurado para la prueba, y el alumno la ve como publicada al vencer el plazo.
 - `make e2e` cubre las dos rutas con el análisis de E4 y `make ci` pasa.
 - ARCHITECTURE y la ficha del contrato describen lo construido, y `verify` del cambio completo no deja discrepancias.
 
 **Depende de:** 2, 3, 4, 5, 6 y la integración de E4 (#77)
 
-- [ ] 7.1 Añadir un segundo alumno sintético al emisor de pruebas y a la web de demostración, y una forma de levantar la prueba con un plazo de revisión y un ciclo de `maintenance` cortos; verificar que figura en `make help` y en el README.
-- [ ] 7.2 Ampliar `make e2e` con la corrección, la asignación de una voz y la aprobación, y con lo que ven el alumno participante y el ajeno; verificar que pasa contra `make up`.
-- [ ] 7.3 Ampliar `make e2e` con la publicación automática; verificar que pasa y que deja margen a la ruta de aprobación.
-- [ ] 7.4 Actualizar ARCHITECTURE §3, §5, §6 y §8 y la ficha del contrato con lo construido; verificar que nada construido sigue marcado como Objetivo.
-- [ ] 7.5 Ejecutar `verify` del cambio completo, `sync` y `archive` (skill `pull-requests`) con `Closes #6`; verificar que `openspec validate --strict` pasa y que `result-review` y `result-publication` llegan a `openspec/specs/`.
+- [x] 7.1 Añadir un segundo alumno sintético al emisor de pruebas y a la web de demostración, y una forma de levantar la prueba con un plazo de revisión y un ciclo de `maintenance` cortos; verificar que figura en `make help` y en el README.
+- [x] 7.2 Ampliar `make e2e` con la corrección, la asignación de una voz y la aprobación, y con lo que ven el alumno participante y el ajeno; verificar que pasa contra `make up-e2e`.
+- [x] 7.3 Ampliar `make e2e` con la publicación automática; verificar que pasa y que deja margen a la ruta de aprobación.
+- [x] 7.4 Actualizar ARCHITECTURE §3, §5, §6 y §8 y la ficha del contrato con lo construido; verificar que nada construido sigue marcado como Objetivo.
+- [x] 7.5 Ejecutar `verify` del cambio completo, `sync` y `archive` (skill `pull-requests`) con `Closes #6`; verificar que `openspec validate --strict` pasa y que `result-review` y `result-publication` llegan a `openspec/specs/`.

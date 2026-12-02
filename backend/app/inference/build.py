@@ -9,12 +9,14 @@ from MODELS_DIR, so a missing model fails the job and never the worker.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from app.contract import JobStage
 from app.inference import diarization, normalization, transcription
 from app.inference.diarization import PyannoteDiarizer
 from app.inference.fake import FakePipeline
+from app.inference.llama_runtime import post_json
 from app.inference.normalization import FfmpegNormalizer
 from app.inference.pedagogical import PedagogicalAnalyzer
 from app.inference.pedagogical_model import MODEL_ID as ANALYSIS_MODEL_ID
@@ -91,5 +93,6 @@ def build_pipeline(settings: Settings) -> InferencePipeline:
             seed=settings.analysis_seed,
             temperature=settings.analysis_temperature,
             gpu_layers=settings.analysis_gpu_layers,
+            request=partial(post_json, timeout=settings.analysis_request_timeout_seconds),
         ),
     )

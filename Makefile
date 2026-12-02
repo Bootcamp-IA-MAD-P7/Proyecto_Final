@@ -32,7 +32,7 @@ CI_COMPOSE := $(COMPOSE)
 CI_COMPOSE_PROD := $(COMPOSE_PROD)
 endif
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install models measure-stages up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e models measure-stages db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -107,9 +107,12 @@ ci-cache-regression: env ## Verify the CI layer cache covers every built image a
 e2e-install: ## Install the browser of the end-to-end tests (once per machine)
 	$(MAKE) -C frontend e2e-install
 
-e2e: ## Run the end-to-end tests against `make up` with the models (first time: make e2e-install)
-	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up first."; exit 1; }
-	@curl -fsS -o /dev/null "http://localhost:$${FRONTEND_PORT:-5173}/" || { echo "The web is not up: run make up first."; exit 1; }
+up-e2e: ## Run everything with Docker for make e2e: a 3-minute review period and a 5-second maintenance cycle
+	$(COMPOSE) -f compose.yaml -f compose.override.yaml -f compose.e2e.yaml up -d --build
+
+e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first time: make e2e-install)
+	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-e2e first."; exit 1; }
+	@curl -fsS -o /dev/null "http://localhost:$${FRONTEND_PORT:-5173}/" || { echo "The web is not up: run make up-e2e first."; exit 1; }
 	@$(COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check \
 		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (README, Modelos de inferencia)."; exit 1; }
 	@mkdir -p frontend/e2e/generated
@@ -121,11 +124,84 @@ e2e: ## Run the end-to-end tests against `make up` with the models (first time: 
 models: env ## Download the fixed model revisions into the worker volume (needs HF_TOKEN in backend/.env)
 	$(COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 worker python -m app.inference.models download
 
-measure-stages: ## Print seconds per audio minute and peak memory of each stage on AUDIO=<file> (never versioned)
+measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file> (needs make models)
 	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file>"; exit 1; }
 	@folder=$$(cd "$(dir $(AUDIO))" && { pwd -W 2>/dev/null || pwd; }); \
 	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T -v "$$folder:/measure:ro" worker \
 		python scripts/measure-stages.py "/measure/$(notdir $(AUDIO))"
+
+# --- Database backup ---
+
+db-backup: ## Create an atomic custom-format PostgreSQL backup in backups/ (without audio)
+	@set -eu; \
+	backup_dir="backups"; \
+	mkdir -p "$$backup_dir"; \
+	timestamp="$$(date -u +%Y%m%dT%H%M%SZ)"; \
+	backup="$$backup_dir/coteach-$$timestamp.dump"; \
+	index=1; \
+	while [ -e "$$backup" ] || [ -e "$$backup.tmp" ]; do \
+		backup="$$backup_dir/coteach-$$timestamp-$$index.dump"; \
+		index=$$((index + 1)); \
+	done; \
+	temporary="$$backup.tmp"; \
+	trap 'rm -f "$$temporary"' EXIT HUP INT TERM; \
+	$(COMPOSE) exec -T db sh -c 'exec pg_dump --format=custom --no-owner --no-privileges --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"' > "$$temporary"; \
+	test -s "$$temporary"; \
+	mv "$$temporary" "$$backup"; \
+	trap - EXIT HUP INT TERM; \
+	printf 'Database backup written to %s\n' "$$backup"
+
+db-restore: ## Restore FILE=<custom PostgreSQL backup> after explicit confirmation (without audio)
+	@set -euo pipefail; \
+	file="$(FILE)"; \
+	if [ -z "$$file" ]; then echo "Usage: make db-restore FILE=<custom PostgreSQL backup>" >&2; exit 2; fi; \
+	if [ ! -f "$$file" ] || [ ! -r "$$file" ]; then echo "Backup file is missing or not readable." >&2; exit 2; fi; \
+	service_count="$$( $(COMPOSE) ps -aq backend worker maintenance | wc -l | tr -d ' ' )"; \
+	if [ "$$service_count" -ne 3 ]; then echo "Expected existing backend, worker and maintenance containers." >&2; exit 1; fi; \
+	if ! $(COMPOSE) exec -T db pg_restore --list < "$$file" > /dev/null; then echo "Backup file could not be validated by PostgreSQL." >&2; exit 2; fi; \
+	printf 'Restoring the database replaces its current contents. Type RESTORE to continue: '; \
+	read -r confirmation; \
+	if [ "$$confirmation" != "RESTORE" ]; then echo "Restore cancelled."; exit 0; fi; \
+	services_touched=0; \
+	restart_services() { \
+		status=0; \
+		$(COMPOSE) start backend || status=1; \
+		if [ "$$status" -eq 0 ]; then \
+			ready=0; \
+			for attempt in $$(seq 1 40); do \
+				if curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready"; then ready=1; break; fi; \
+				sleep 1; \
+			done; \
+			if [ "$$ready" -ne 1 ]; then echo "Backend did not become ready after restore." >&2; status=1; fi; \
+		fi; \
+		if [ "$$status" -eq 0 ]; then $(COMPOSE) start worker maintenance || status=1; fi; \
+		return "$$status"; \
+	}; \
+	cleanup() { \
+		status=$$?; \
+		trap - EXIT HUP INT TERM; \
+		if [ "$$services_touched" -eq 1 ] && ! restart_services; then \
+			echo "Restore failed and services could not be restarted." >&2; \
+			if [ "$$status" -eq 0 ]; then status=1; fi; \
+		fi; \
+		exit "$$status"; \
+	}; \
+	trap cleanup EXIT HUP INT TERM; \
+	services_touched=1; \
+	$(COMPOSE) stop backend worker maintenance; \
+	restore_status=0; \
+	$(COMPOSE) exec -T db sh -c 'exec pg_restore --clean --if-exists --exit-on-error --single-transaction --no-owner --no-privileges --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"' < "$$file" || restore_status=$$?; \
+	if [ "$$restore_status" -ne 0 ]; then \
+		echo "Database restore failed." >&2; \
+		if ! restart_services; then echo "Restore failed and services could not be restarted." >&2; fi; \
+		services_touched=0; \
+		trap - EXIT HUP INT TERM; \
+		exit "$$restore_status"; \
+	fi; \
+	restart_services; \
+	services_touched=0; \
+	trap - EXIT HUP INT TERM; \
+	printf 'Database restored from %s\n' "$$file"
 
 # --- Docker: development ---
 
