@@ -128,15 +128,16 @@ class Settings:
     """Forced language; empty detects it per phrase."""
     analysis_llama_server_path: str = "/usr/local/bin/llama-server"
     """Pinned local llama.cpp server; it is never a remote inference endpoint."""
-    analysis_context_tokens: int = 4096
-    analysis_max_tokens: int = 1024
+    analysis_context_tokens: int = 8192
+    analysis_max_tokens: int = 4096
+    """Room for a bounded answer: real classes reached 1024 and left the JSON cut (#154)."""
     analysis_context_overhead_tokens: int = 512
     analysis_seed: int = 42
     analysis_temperature: float = 0.2
     analysis_gpu_layers: int = 0
     """CPU is portable by default; GPU layers require an explicit validated deployment setting."""
-    analysis_request_timeout_seconds: float = 600.0
-    """Wait for each llama.cpp answer: on CPU a full context of Qwen3-8B takes minutes."""
+    analysis_request_timeout_seconds: float = 3600.0
+    """Wait for each llama.cpp answer: on CPU an answer of Qwen3-8B can take over 10 minutes."""
 
     def __post_init__(self) -> None:
         if self.app_env == PRODUCTION_APP_ENV:
