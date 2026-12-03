@@ -112,7 +112,7 @@ def test_asr_settings_have_cpu_int8_defaults():
     assert (settings.asr_compute_type, settings.asr_language) == ("int8", "")
 
 
-def test_pedagogical_analysis_has_reproducible_cpu_defaults():
+def test_pedagogical_analysis_defaults_fit_real_classes_on_cpu():
     settings = Settings.from_env({})
 
     assert settings.analysis_llama_server_path == "/usr/local/bin/llama-server"
@@ -123,7 +123,7 @@ def test_pedagogical_analysis_has_reproducible_cpu_defaults():
         settings.analysis_seed,
         settings.analysis_temperature,
         settings.analysis_gpu_layers,
-    ) == (4096, 1024, 512, 42, 0.2, 0)
+    ) == (8192, 4096, 512, 42, 0.2, 0)
 
 
 def test_pedagogical_analysis_allows_explicit_gpu_layers_without_a_fallback():
@@ -132,8 +132,8 @@ def test_pedagogical_analysis_allows_explicit_gpu_layers_without_a_fallback():
     assert settings.analysis_gpu_layers == 99
 
 
-def test_pedagogical_analysis_waits_minutes_for_each_cpu_answer():
-    assert Settings.from_env({}).analysis_request_timeout_seconds == 600
+def test_pedagogical_analysis_waits_up_to_an_hour_for_each_cpu_answer():
+    assert Settings.from_env({}).analysis_request_timeout_seconds == 3600
     settings = Settings.from_env({"ANALYSIS_REQUEST_TIMEOUT_SECONDS": "900"})
 
     assert settings.analysis_request_timeout_seconds == 900
