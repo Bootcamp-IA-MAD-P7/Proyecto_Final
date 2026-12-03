@@ -1,9 +1,14 @@
 @import "../../../styles/tokens.css";
 
-.navigation { background: var(--ct-color-card); border: 1px solid var(--ct-color-border); border-radius: var(--ct-radius-card); padding: var(--ct-space-4); }
-.title { color: var(--ct-color-ink); font-size: .875rem; font-weight: 800; letter-spacing: .04em; margin: 0; text-transform: uppercase; }
-.list { display: grid; gap: var(--ct-space-1); list-style: none; margin: var(--ct-space-4) 0 0; padding: 0; }
-.link, .active { align-items: center; border-radius: var(--ct-radius-control); display: flex; font-weight: 700; gap: var(--ct-space-2); padding: var(--ct-space-3); text-decoration: none; }
-.link { color: var(--ct-color-ink); }
-.active { background: var(--ct-gradient-action); color: var(--ct-color-card); }
-@media (max-width: 44rem) { .list { display: flex; margin-top: var(--ct-space-2); } .link, .active { white-space: nowrap; } }
+.navigation { min-width: 0; }
+.title { color: var(--ct-color-primary-strong); font-size: .6875rem; font-weight: 800; letter-spacing: .08em; margin: 0 0 var(--ct-space-3); text-transform: uppercase; }
+.list { display: grid; gap: var(--ct-space-1); list-style: none; margin: 0; padding: 0; }
+.withSeparator { border-top: 1px solid var(--ct-color-border); margin: .5rem .45rem 0; padding-top: .5rem; }
+.link, .active, .future { align-items: center; border-radius: var(--ct-radius-control); color: var(--ct-color-ink-soft); display: flex; font-size: .9375rem; font-weight: 750; gap: var(--ct-space-3); min-height: 2.75rem; padding: var(--ct-space-2) var(--ct-space-3); text-decoration: none; }
+.link:hover { background: var(--ct-color-primary-soft); color: var(--ct-color-primary-strong); }
+.active { background: var(--ct-color-primary); box-shadow: var(--ct-shadow-primary); color: white; }
+.future { color: var(--ct-color-ink-soft); cursor: default; opacity: .9; }
+.dot { background: var(--ct-color-primary); border-radius: 50%; height: .35rem; margin-left: auto; width: .35rem; }
+.badge { background: var(--ct-color-warning-soft); border-radius: 999px; color: var(--ct-color-warning); font-size: .6875rem; line-height: 1; margin-left: auto; min-width: 1.35rem; padding: .25rem; text-align: center; }
+.future .dot + .badge { margin-left: 0; }
+@media (max-width: 44rem) { .title { display: none; } .list { display: flex; flex-wrap: wrap; margin-top: 0; } .link, .active { white-space: nowrap; } }
