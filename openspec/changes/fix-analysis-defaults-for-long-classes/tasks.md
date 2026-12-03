@@ -10,10 +10,10 @@
 
 **Depende de:** —
 
-- [ ] 1.1 Actualizar en `backend/tests/test_settings.py` los tests de los valores por defecto del análisis (8192, 4096, 3600 s); verificar que fallan con los valores actuales.
-- [ ] 1.2 Cambiar los valores por defecto en `backend/app/settings.py`; verificar que pasan los tests de `backend/tests/test_settings.py`.
-- [ ] 1.3 Actualizar `backend/.env.example`, `docs/ARCHITECTURE.md` (§6 y §7) y `docs/evaluation/pedagogical-analysis-worker.md`; verificar que no queda ninguna referencia a los valores antiguos como valores por defecto.
-- [ ] 1.4 Ejecutar `make test` y `make lint` en local; verificar que no hay regresiones.
+- [x] 1.1 Actualizar en `backend/tests/test_settings.py` los tests de los valores por defecto del análisis (8192, 4096, 3600 s); verificar que fallan con los valores actuales.
+- [x] 1.2 Cambiar los valores por defecto en `backend/app/settings.py`; verificar que pasan los tests de `backend/tests/test_settings.py`.
+- [x] 1.3 Actualizar `backend/.env.example`, `docs/ARCHITECTURE.md` (§6 y §7) y `docs/evaluation/pedagogical-analysis-worker.md`; verificar que no queda ninguna referencia a los valores antiguos como valores por defecto.
+- [x] 1.4 Ejecutar `make test` y `make lint` en local; verificar que no hay regresiones.
 
 ## 2. Integración y archivo del cambio (integración)
 

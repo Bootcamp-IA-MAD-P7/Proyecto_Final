@@ -35,18 +35,21 @@ La configuración reproducible vive en `backend/.env.example`:
 
 ```dotenv
 ANALYSIS_LLAMA_SERVER_PATH=/usr/local/bin/llama-server
-ANALYSIS_CONTEXT_TOKENS=4096
-ANALYSIS_MAX_TOKENS=1024
+ANALYSIS_CONTEXT_TOKENS=8192
+ANALYSIS_MAX_TOKENS=4096
 ANALYSIS_CONTEXT_OVERHEAD_TOKENS=512
 ANALYSIS_SEED=42
 ANALYSIS_TEMPERATURE=0.2
 ANALYSIS_GPU_LAYERS=0
-ANALYSIS_REQUEST_TIMEOUT_SECONDS=600
+ANALYSIS_REQUEST_TIMEOUT_SECONDS=3600
 ```
 
 Cada petición a llama.cpp espera hasta `ANALYSIS_REQUEST_TIMEOUT_SECONDS`:
 en CPU, un contexto completo de Qwen3-8B tarda minutos, y con 120 s el análisis
-de una clase de dos minutos se cortaba siempre.
+de una clase de dos minutos se cortaba siempre. Con clases reales de 45–60
+minutos, 1024 tokens por respuesta dejaban el JSON cortado y 600 s de espera se
+quedaban cortos; los valores de arriba son los del ensayo de E6 (ARCHITECTURE
+§7), con un pico del worker de 6,9 GiB de los 8 GB de Docker (#154).
 
 El valor portátil y probado es CPU (`ANALYSIS_GPU_LAYERS=0`). La GPU solo se
 habilita con un valor explícito tras verificar que el servidor del cliente
