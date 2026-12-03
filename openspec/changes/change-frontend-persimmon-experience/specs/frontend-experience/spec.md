@@ -48,18 +48,72 @@ La interfaz web SHALL conservar una experiencia utilizable con teclado y lector 
 - **WHEN** la interfaz se muestra con ancho móvil
 - **THEN** los paneles y la navegación se reorganizan en una columna sin ocultar acciones ni información disponibles.
 
+### Requirement: Navegación visual acorde con el rol sin autorización cliente
+La interfaz SHALL mostrar las rutas funcionales disponibles para profesorado y alumnado sin decidir permisos en cliente. Cuando una referencia incluya destinos futuros, SHALL representarlos como elementos demostrativos no navegables, identificados y sin acciones, dejando siempre a la API la decisión de acceso y permisos (RNF-01).
+
+#### Scenario: Una ruta futura no está implementada
+- **WHEN** el modelo visual del rol incluye una sección que aún no tiene una ruta funcional
+- **THEN** la interfaz no la presenta como un enlace o acción disponible.
+
+#### Scenario: Un destino futuro forma parte de la composición aprobada
+- **WHEN** una referencia aprobada muestra una entrada futura en la navegación lateral
+- **THEN** la interfaz la representa sin destino, con una indicación accesible de que es demostrativa, y no emite solicitudes ni cambia estado al activarla.
+
+#### Scenario: Alumno ante la subida docente
+- **WHEN** una persona autenticada con rol de alumnado inicia sesión, abre directamente `/upload` o activa la marca de cabecera
+- **THEN** la interfaz no muestra el formulario de subida y la dirige a su vista disponible sin concederle permisos de cliente.
+
+#### Scenario: Alumno ante un resultado publicado autorizado
+- **WHEN** una persona de alumnado abre un resultado que la API autoriza por estar publicado
+- **THEN** la interfaz conserva el acceso al resultado y no muestra controles docentes de aprobación.
+
+#### Scenario: La API rechaza una acción
+- **WHEN** una persona intenta una acción que el servidor no autoriza
+- **THEN** la interfaz muestra el error recibido y no interpreta la navegación visual como concesión de permiso.
+
+#### Scenario: Resultado ya publicado
+- **WHEN** la API devuelve un resultado con `publication.status` igual a `published`
+- **THEN** la interfaz confirma que está publicado y no muestra ni envía una aprobación redundante.
+
+#### Scenario: Cierre y cambio de sesión
+- **WHEN** una persona cierra sesión desde una pantalla que consulta datos protegidos y otra persona inicia una sesión
+- **THEN** la interfaz cancela y elimina las consultas de la sesión anterior, no emite solicitudes sin credencial y separa la caché por identidad sin usar el token como clave.
+
+#### Scenario: Inicio de alumnado sin resultado abierto
+- **WHEN** una persona de alumnado inicia sesión en su vista inicial
+- **THEN** la interfaz no consulta resultados hasta que la persona abre una ruta de resultado autorizada.
+
 ## ADDED Requirements
 
 ### Requirement: Fidelidad visual a las referencias aprobadas
-La interfaz SHALL conservar la estructura y experiencia de los mockups originales y trasladar la identidad Persimmon de los mockups adaptados. Ante discrepancia SHALL prevalecer `design.md` de Lai, sin presentar capacidades no soportadas por el MVP.
+La interfaz SHALL conservar la estructura, jerarquía y riqueza visual de las cinco propuestas HTML aprobadas, trasladando la identidad Persimmon de los mockups adaptados. Ante discrepancia SHALL prevalecer `design.md` de Lai, sin ampliar las capacidades funcionales del MVP.
 
 #### Scenario: Una referencia muestra una capacidad futura
 - **WHEN** un mockup muestra agenda, calendario, recursos, audio, métricas, imágenes o controles sin datos y ruta disponibles
-- **THEN** la interfaz solo adopta el patrón de composición aplicable y no muestra contenido ni acciones simuladas.
+- **THEN** la interfaz conserva el bloque visual como superficie demostrativa claramente identificada, sin convertirlo en una acción ni una capacidad operativa.
 
 #### Scenario: Una pantalla existente se adapta
 - **WHEN** se rediseña una ruta de acceso, clases, subida, procesamiento o resultado
 - **THEN** su composición, proporciones, jerarquía, alineación, espaciado, tarjetas, navegación e iconografía se ajustan a las referencias concretas de esa pantalla sin alterar su comportamiento.
+
+### Requirement: Separación de contenido contractual y demostrativo
+La interfaz SHALL diferenciar el contenido obtenido del contrato de las superficies demostrativas. Estas SHALL ser no operativas, no modificar permisos, no simular resultados reales y solo mostrar ejemplos sintéticos cuando el modo explícito de demostración del frontend esté activo (RF-01, RF-05, RNF-01).
+
+#### Scenario: Una superficie muestra contenido contractual
+- **WHEN** una clase, estado, fecha, progreso, resultado, transcripción, análisis, revisión o publicación está disponible mediante la API
+- **THEN** la interfaz conserva ese dato y su flujo real, sin sustituirlo ni etiquetarlo como demostrativo.
+
+#### Scenario: Una superficie representa una capacidad futura
+- **WHEN** la interfaz muestra agenda, calendario, recursos, preparación, audio, participación, notas, filtros futuros o una pestaña sin soporte funcional
+- **THEN** el bloque muestra una leyenda e indicador accesibles, no ofrece una operación ni emite solicitudes y no aparenta persistencia.
+
+#### Scenario: El modo demostración no está activo
+- **WHEN** una persona abre el frontend sin el modo explícito de demostración
+- **THEN** las superficies futuras conservan su composición con copy neutral de disponibilidad futura y no muestran datos sintéticos.
+
+#### Scenario: El modo demostración está activo
+- **WHEN** una persona abre el frontend con el modo explícito de demostración
+- **THEN** las superficies futuras pueden mostrar únicamente los ejemplos sintéticos aprobados junto con una leyenda global que los identifica como demostrativos.
 
 ### Requirement: Validación de fundamentos compartidos
 La interfaz SHALL validar los fundamentos cromáticos, tipográficos y componentes compartidos con una captura de escritorio y aprobación humana, sin declarar por ello validada la composición definitiva de las pantallas.

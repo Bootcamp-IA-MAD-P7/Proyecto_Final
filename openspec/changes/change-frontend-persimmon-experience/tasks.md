@@ -25,19 +25,21 @@ Plan de la funcionalidad `change-frontend-persimmon-experience` de E8, épica [#
 
 **Criterios de aceptación:**
 
-- Acceso, cabecera, navegación por rol y biblioteca alcanzan máxima fidelidad posible a las referencias asignadas sin añadir rutas ni datos.
-- Docente y alumnado conservan sus permisos, navegación y estados vacíos actuales.
-- Los filtros por estado y la ordenación por fecha usan exclusivamente `ClassSummary` ya recibido y no bloquean la adaptación visual principal.
+- Acceso, shell, paneles iniciales, navegación por rol y bibliotecas alcanzan máxima fidelidad posible a `acceso.html`, `panel-docente.html`, `biblioteca-clases.html`, `panel-aprendizaje.html` y `biblioteca-estudiante.html`.
+- Los elementos futuros aprobados conservan su composición como demostrativos identificados, no navegables y no operativos; los datos sintéticos solo aparecen con el modo explícito de demostración.
+- Docente y alumnado conservan permisos, navegación, estados vacíos, datos contractuales y acciones reales actuales.
+- La biblioteca docente usa una tabla compacta con columnas alineadas y sin etiquetas repetidas; la del alumnado se presenta como cuaderno personal. Los filtros por estado y la ordenación por fecha usan exclusivamente `ClassSummary` y siguen siendo secundarios.
 - La historia presenta capturas reales comparadas en los tres rangos de pantalla y recibe aprobación humana.
 
 **Depende de:** 1.
 
-- [ ] 2.1 Adaptar acceso, `AppShell`, cabecera y navegación por rol según la matriz de referencias; verificar rutas existentes, foco, teclado y redirecciones de alumnado.
-- [ ] 2.2 Adaptar biblioteca docente, lista de alumnado y estados vacíos con datos contractuales; verificar estados de trabajo, revisión, publicación y acciones de progreso o resultado.
-- [ ] 2.3 Añadir filtros locales por estado y ordenación por `submitted_at` después de la composición visual; verificar filtros, orden ascendente/descendente, lista vacía y que no hay nuevas llamadas API.
-- [ ] 2.4 Añadir o actualizar pruebas unitarias y de integración de roles, filtros, ordenación, accesibilidad y responsive; verificar que MSW sigue usando solo datos sintéticos contractuales.
-- [ ] 2.5 Capturar acceso, shell y biblioteca con Playwright en escritorio, tableta y móvil; comparar con los mockups originales y Persimmon, ajustar y presentar las capturas externas para aprobación humana. Esta historia valida esas pantallas; la matriz responsive transversal completa corresponde a #144.
-- [ ] 2.6 Ejecutar lint, tests, build, validación estricta del cambio, `git diff --check` y la revisión independiente de la sección.
+- [x] 2.1 Adaptar acceso, `AppShell`, cabecera y navegación por rol a las cinco referencias aprobadas; incluir nodos futuros no navegables, leyenda global, foco, teclado y redirecciones de alumnado sin alterar permisos.
+- [x] 2.2 Incorporar el panel inicial docente y el panel de aprendizaje de alumnado; reutilizar datos contractuales para clases y revisiones disponibles, y superficies demostrativas explícitas para agenda, próximas sesiones, grabaciones, preparación y recursos.
+- [x] 2.3 Adaptar la biblioteca docente y el cuaderno de alumnado; separar sus composiciones, corregir la alineación de columnas y la duplicación de etiquetas, y mantener estados de trabajo, revisión, publicación y acciones reales de progreso o resultado.
+- [x] 2.4 Mantener filtros locales por estado y ordenación por `submitted_at`; verificar orden ascendente/descendente, lista vacía y ausencia de llamadas API adicionales.
+- [x] 2.5 Añadir o actualizar pruebas unitarias y de integración de rutas, roles, contenido contractual, superficies demostrativas, filtros, ordenación, accesibilidad y responsive; verificar que MSW sigue usando solo datos sintéticos contractuales.
+- [x] 2.6 Capturar acceso, shell, ambos paneles iniciales y bibliotecas con Playwright en escritorio, tableta y móvil; comparar con las cinco referencias y presentar las capturas externas para aprobación humana. Aprobación visual de escritorio, tableta y móvil registrada por la responsable de frontend. Esta historia valida esas pantallas; la matriz responsive transversal completa corresponde a #144.
+- [x] 2.7 Ejecutar lint, tests, build, validación estricta del cambio, `git diff --check` y la revisión independiente de la sección.
 
 ## 3. Subida y seguimiento del procesamiento (frontend) · [#142](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/142)
 
@@ -45,11 +47,12 @@ Plan de la funcionalidad `change-frontend-persimmon-experience` de E8, épica [#
 
 - La subida, selector, errores y seguimiento preservan su lógica, autorización y mensajes actuales con composición Persimmon.
 - Las etapas se muestran localizadas, los indicadores siguen siendo indeterminados sin porcentaje API y los estados no dependen solo del color.
+- La presentación conserva la jerarquía del shell y distingue cualquier superficie demostrativa compartida sin incorporar una operación de subida o procesamiento inexistente.
 - La historia presenta capturas reales comparadas en los tres rangos de pantalla y recibe aprobación humana.
 
 **Depende de:** 1.
 
-- [ ] 3.1 Adaptar subida, `FilePicker`, avisos, botones y errores a las reglas Persimmon; verificar formatos, 403, foco, teclado y distribución móvil.
+- [ ] 3.1 Adaptar subida, `FilePicker`, avisos, botones y errores a las reglas Persimmon y al shell aprobado; verificar formatos, 403, foco, teclado y distribución móvil sin introducir operaciones demostrativas.
 - [ ] 3.2 Adaptar progreso, reintento, fallo, expiración y éxito sin modificar estados ni etapas del contrato; verificar las pruebas de seguimiento y ausencia de porcentajes inventados.
 - [ ] 3.3 Añadir o actualizar regresiones de accesibilidad, responsive y estados semánticos; verificar que los mocks y la lógica de carga permanecen intactos.
 - [ ] 3.4 Capturar subida y procesamiento con Playwright en escritorio, tableta y móvil; comparar con las reglas y patrones de referencia, ajustar y presentar las capturas externas para aprobación humana. Esta historia valida esas pantallas; la matriz responsive transversal completa corresponde a #144.
@@ -59,17 +62,17 @@ Plan de la funcionalidad `change-frontend-persimmon-experience` de E8, épica [#
 
 **Criterios de aceptación:**
 
-- Transcripción, repaso, edición, confirmación y publicación alcanzan máxima fidelidad posible a sus referencias sin añadir pestañas, audio, métricas ni contenido inexistente.
+- Transcripción, repaso, edición, confirmación y publicación alcanzan máxima fidelidad posible a `panel-alumno.html`, `mockup-transcript.html`, `mockup-debrief.html` y `mockup-modals.html`; calendario, pestañas futuras, audio, participación, preparación y notas se conservan como superficies demostrativas no operativas.
 - Docente y alumnado conservan revisión, conflictos, autorización, caché por identidad y modo de solo lectura de E5.
 - Las seis categorías, estados vacíos y errores contractuales conservan contenido y orden semántico.
 - La historia presenta capturas reales comparadas en los tres rangos de pantalla y recibe aprobación humana.
 
 **Depende de:** 1.
 
-- [ ] 4.1 Adaptar transcripción diarizada, resumen y categorías pedagógicas a la composición Persimmon; verificar categorías vacías, localización, marcas temporales, contraste y disposición responsive.
-- [ ] 4.2 Adaptar editor, asignación de voces, conflictos, confirmación y estados de publicación sin alterar el flujo E5; verificar pruebas de revisión, foco, diálogo y resultado publicado de solo lectura.
+- [ ] 4.1 Adaptar resultado de alumnado, transcripción diarizada, resumen y categorías pedagógicas a la composición de `panel-alumno.html`; conservar calendario, pestañas, audio, participación, preparación y notas como superficies demostrativas identificadas y no operativas, y verificar categorías vacías, localización, marcas temporales, contraste y disposición responsive.
+- [ ] 4.2 Adaptar editor, asignación de voces, conflictos, confirmación y estados de publicación sin alterar el flujo E5; verificar pruebas de revisión, foco, diálogo y resultado publicado de solo lectura, y que ninguna superficie demostrativa suplanta contenido contractual.
 - [ ] 4.3 Verificar autorización, cambio de sesión, caché por identidad y accesos de alumnado frente a las regresiones sincronizadas de E5; confirmar que no se añaden peticiones ni controles docentes redundantes.
-- [ ] 4.4 Añadir o actualizar pruebas de accesibilidad, responsive y flujos docente/alumnado; verificar que los resultados MSW permanecen sintéticos y conformes al contrato.
+- [ ] 4.4 Añadir o actualizar pruebas de accesibilidad, responsive, flujos docente/alumnado y separación de contenido real/demostrativo; verificar que los resultados MSW permanecen sintéticos y conformes al contrato.
 - [ ] 4.5 Capturar resultado, revisión y publicación con Playwright en escritorio, tableta y móvil; comparar con panel de alumnado, transcripción, debrief y modales de referencia, ajustar y presentar las capturas externas para aprobación humana. Esta historia valida esas pantallas; la matriz responsive transversal completa corresponde a #144.
 - [ ] 4.6 Ejecutar lint, tests, build, validación estricta del cambio, `git diff --check` y la revisión independiente de la sección.
 
@@ -79,14 +82,14 @@ Plan de la funcionalidad `change-frontend-persimmon-experience` de E8, épica [#
 
 - Todas las rutas existentes preservan comportamiento, permisos, contrato y accesibilidad con identidad Persimmon.
 - Los recorridos E2E críticos de subida, procesamiento, transcripción, análisis, revisión y publicación pasan con la nueva presentación.
-- La matriz responsive final de todas las rutas y recorridos críticos en escritorio, tableta y móvil recibe aprobación humana.
+- La matriz responsive final acredita fidelidad a las cinco propuestas aprobadas y la separación entre contenido contractual y demostrativo en escritorio, tableta y móvil, con aprobación humana.
 - El cambio queda validado, sincronizado y archivado mediante las operaciones disponibles de OpenSpec.
 
 **Depende de:** 1, 2, 3 y 4.
 
-- [ ] 5.1 Ejecutar regresiones de frontend, E2E y comprobaciones de contrato aplicables; verificar que las rutas y los nombres accesibles críticos de E5 y E6 conservan su comportamiento.
-- [ ] 5.2 Completar la matriz responsive final de capturas Playwright de todas las rutas y recorridos críticos con datos sintéticos, referencias y metadatos de viewport fuera del repositorio; comparar, ajustar y presentar para aprobación humana.
-- [ ] 5.3 Realizar la revisión independiente completa contra proposal, delta, diseño, tareas, permisos y referencias; corregir hallazgos aplicables y volver a validar lo afectado.
+- [ ] 5.1 Ejecutar regresiones de frontend, E2E y comprobaciones de contrato aplicables; verificar que las rutas y los nombres accesibles críticos de E5 y E6 conservan su comportamiento y que los elementos demostrativos no emiten solicitudes ni operaciones.
+- [ ] 5.2 Completar la matriz responsive final de capturas Playwright de las cinco referencias, rutas y recorridos críticos con datos sintéticos, referencias y metadatos de viewport fuera del repositorio; comparar, ajustar y presentar para aprobación humana, diferenciando el modo demostración del contenido contractual.
+- [ ] 5.3 Realizar la revisión independiente completa contra proposal, delta, diseño, tareas, permisos, separación real/demostrativa y referencias; corregir hallazgos aplicables y volver a validar lo afectado.
 - [ ] 5.4 Ejecutar `openspec validate change-frontend-persimmon-experience --strict`, `openspec validate --all --strict`, lint, tests, build, E2E y `git diff --check`; conciliar manualmente especificación, tareas, implementación y evidencia visual.
 
 ## Workflow follow-up

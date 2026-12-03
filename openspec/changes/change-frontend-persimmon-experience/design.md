@@ -10,15 +10,16 @@ La base es `dev` tras el archivado de E5: los requisitos de revisión, publicaci
 
 **Goals:**
 
-- Reproducir con máxima fidelidad posible la composición y el acabado visual de las referencias en todas las rutas existentes.
+- Reproducir con máxima fidelidad posible la composición y el acabado visual de las cinco propuestas HTML aprobadas en todas las rutas existentes.
+- Conservar la riqueza visual de agenda, calendario, recursos, preparación, audio, participación y navegación completa como superficies demostrativas claramente separadas del flujo real.
 - Centralizar Persimmon en tokens y componentes compartidos para evitar estilos divergentes.
 - Conservar permisos, privacidad, estados, rutas, contrato, caché por identidad y flujos existentes.
 - Validar los fundamentos y componentes compartidos en escritorio; validar las pantallas que se adapten en sus historias y completar la matriz responsive transversal en la integración, siempre con capturas externas y aprobación humana.
 
 **Non-Goals:**
 
-- No añadir backend, endpoints, campos, datos, permisos ni rutas.
-- No incluir agenda, calendario, recursos, reproductor, fotografías, ilustraciones, métricas de participación ni módulos de vocabulario independientes.
+- No añadir backend, endpoints, campos, permisos, persistencia, operaciones, rutas de producto ni reglas de autorización.
+- No convertir agenda, calendario, recursos, reproductor, preparación, participación, notas, filtros futuros o módulos de vocabulario en capacidades funcionales del MVP.
 - No usar los datos personales, imágenes o controles de ejemplo incluidos en referencias.
 - No usar Google Fonts ni una dependencia de iconos durante la ejecución.
 
@@ -26,17 +27,18 @@ La base es `dev` tras el archivado de E5: los requisitos de revisión, publicaci
 
 ### Referencias, precedencia y matriz por pantalla
 
-`design.md` de Lai prevalece ante diferencias entre referencias. Los mockups originales determinan qué estructura trasladar; los PNG Persimmon determinan su identidad. La implementación documentará esta matriz y no inferirá capacidades fuera del contrato:
+`design.md` de Lai prevalece ante diferencias entre referencias. Los mockups originales determinan qué estructura trasladar; los PNG Persimmon determinan su identidad. Las cinco propuestas HTML definitivas son la referencia directa y aprobada para trasladar esa combinación a React. La implementación documentará esta matriz sin inferir capacidades fuera del contrato:
 
 | Ruta o superficie | Estructura CoTeach-AI | Identidad Persimmon/Lai | Límite funcional |
 |---|---|---|---|
-| Acceso | Sin equivalente funcional directo | `mockup-onboarding.html` | Mantiene los perfiles sintéticos; no crea onboarding. |
-| Shell docente | `Panel_docente_CoTeach-AI_en_espanol-1.png` | `Panel CoTeach-AI para profesoras-2.png`, `Panel de CoTeach‑AI para profesores-4.png`, `Panel docente CoTeach-AI en terracota-3.png` y `mockup-teacher.html` | Solo rutas docentes existentes. |
-| Shell y clases de alumnado | `Panel_de_aprendizaje_CoTeach-AI_en_espanol-2.png` y `Panel_de_alumno_CoTeach-AI_en_espanol-4.png` | `mockup-student.html` | Solo resultados publicados autorizados. |
-| Biblioteca docente | `Biblioteca_de_clases_CoTeach-AI-3.png` | `Panel CoTeach-AI para profesoras-2.png`, `Panel CoTeach-AI_ Agenda y aprendizaje-1.png`, `Panel de CoTeach‑AI para profesores-4.png`, `Panel docente CoTeach-AI en terracota-3.png` y `mockup-teacher.html` | Estados y fechas del contrato; sin idioma, grupo, imágenes ni audio. |
+| Acceso | `acceso.html` | `mockup-onboarding.html` | Mantiene los perfiles sintéticos y su autenticación real; no crea onboarding. |
+| Inicio docente y shell | `panel-docente.html` | `Panel CoTeach-AI para profesoras-2.png`, `Panel de CoTeach‑AI para profesores-4.png`, `Panel docente CoTeach-AI en terracota-3.png` y `mockup-teacher.html` | Clases y revisiones disponibles usan datos contractuales; agenda, sesiones, grabaciones, grupos y recursos son demostrativos. |
+| Biblioteca docente | `biblioteca-clases.html` y `biblioteca-docente.html` | `Panel CoTeach-AI para profesoras-2.png`, `Panel CoTeach-AI_ Agenda y aprendizaje-1.png`, `Panel de CoTeach‑AI para profesores-4.png`, `Panel docente CoTeach-AI en terracota-3.png` y `mockup-teacher.html` | Estados, fecha y acciones usan el contrato; búsqueda, idioma, grupo y modalidad son demostrativos. |
+| Inicio de aprendizaje y shell | `panel-aprendizaje.html` | `mockup-student.html` | Clases publicadas usan el contrato; agenda, próxima clase, recursos y preparación son demostrativos. |
+| Biblioteca y resultado de alumnado | `biblioteca-estudiante.html` y `panel-alumno.html` | `mockup-student.html`, `mockup-transcript.html` y `mockup-debrief.html` | Resultados publicados, transcripción y análisis son reales; calendario, audio, participación, notas, preparación y pestañas futuras son demostrativos. |
 | Subida | CTA de `Biblioteca_de_clases_CoTeach-AI-3.png` | `mockup-modals.html` y reglas de componentes | No añade metadatos ni consentimiento nuevo. |
 | Procesamiento | Sin equivalente directo | `mockup-lesson.html`, `mockup-modals.html` y reglas de estados | No representa clase en vivo ni porcentajes no aportados por API. |
-| Resultado de alumnado | `Panel_de_alumno_CoTeach-AI_en_espanol-4.png` | `mockup-transcript.html` y `mockup-debrief.html` | No añade audio, notas, recursos o métricas. |
+| Resultado de alumnado | `panel-alumno.html` | `mockup-transcript.html` y `mockup-debrief.html` | No añade audio, notas, recursos o métricas funcionales. |
 | Revisión docente | Panel docente y biblioteca originales | `mockup-transcript.html`, `mockup-debrief.html`, `mockup-modals.html` | Conserva edición, conflicto y publicación de E5. |
 
 ### Tokens, fuentes y activos
@@ -47,15 +49,25 @@ Fraunces y Schibsted Grotesk se autoalojarán como WOFF2 con su licencia SIL Ope
 
 Se adapta el SVG de CoTeach-AI a Persimmon y se amplía solo el set SVG necesario para acciones ya existentes. Los SVG inline de Lai son ejemplos, no una biblioteca de activos autorizados. Las referencias no aportan fotografías, ilustraciones ni logotipo aislado reutilizables.
 
+### Contenido contractual y superficies demostrativas
+
+Todo dato disponible mediante el contrato conserva su fuente, sus permisos y su flujo real: clases visibles, estados, fechas, progreso, resultados, transcripción, análisis, revisión y publicación no se sustituyen por datos demostrativos. Los bloques futuros conservan la composición aprobada, pero no son enlaces ni controles operativos, se anuncian mediante una leyenda global y un indicador discreto, y no desencadenan solicitudes ni cambian estado.
+
+El modo explícito `VITE_DEMO_CONTENT=true` permite mostrar exclusivamente en la demostración los ejemplos sintéticos aprobados para esas superficies. Fuera de ese modo, las mismas superficies usan copy neutral de disponibilidad futura, sin fechas, métricas, alumnado, clases ni otros datos ficticios. La configuración no altera el contrato, los permisos ni la caché.
+
+### Rutas de presentación y navegación
+
+La ruta existente `/` mostrará el panel inicial del rol y `/classes` su biblioteca, reutilizando `GET /v1/classes`; no se crean rutas API ni rutas de producto futuras. Los nodos visuales futuros de la barra lateral serán elementos no navegables, con nombre accesible que indica su carácter demostrativo. Las acciones reales conservan enlace, teclado, foco y autorización de API.
+
 ### Componentes y composición
 
 Se reutilizan `Button`, `Card`, `StatusBadge`, `FilePicker`, `InlineNotice`, `ProgressIndicator`, `ClassList`, paneles de resultado, editor y layouts. Se ajustan sus variantes compartidas antes de cambiar pantallas. Las tarjetas usan radio de 16 px, botones 10 px y chips completos; las acciones primarias usan terracota y los estados no dependen solo del color.
 
-El shell y cada pantalla se recomponen para reflejar jerarquía editorial, densidad y alineaciones de sus referencias, no para añadir información. En escritorio se prioriza la navegación lateral y la distribución amplia de contenido; en tableta y móvil se conserva toda acción real en una columna o disposición equivalente sin desplazamiento horizontal.
+El shell y cada pantalla se recomponen para reflejar jerarquía editorial, densidad y alineaciones de sus referencias. Docencia usa una biblioteca de gestión con tabla compacta y columnas alineadas; alumnado, un cuaderno personal con filas de aprendizaje. Las etiquetas de columna aparecen una única vez en escritorio y se trasladan a la fila solo cuando el diseño responsive oculta la cabecera. En tableta y móvil se conserva toda acción real en una columna o disposición equivalente sin desplazamiento horizontal.
 
 ### Filtros y ordenación secundarios
 
-La biblioteca podrá derivar filtros solo de `job_state`, `review` y `publication`, y ordenar localmente por `submitted_at`. No se implementa búsqueda textual, filtros por idioma/grupo ni paginación. La composición y accesibilidad visual se terminan antes de esta mejora, que no bloquea la presentación.
+La biblioteca podrá derivar filtros solo de `job_state`, `review` y `publication`, y ordenar localmente por `submitted_at`. La búsqueda textual y los filtros por idioma, grupo o modalidad se representan solo como demostrativos no operativos; no se implementan paginación ni consultas adicionales. La composición y accesibilidad visual se terminan antes de esta mejora, que no bloquea la presentación.
 
 ### Accesibilidad, movimiento y validación
 
@@ -67,8 +79,8 @@ Las historias que adapten pantallas generarán con Playwright sus capturas de es
 
 ## Risks / Trade-offs
 
-- [Las referencias contienen capacidades inexistentes] → La matriz vincula cada superficie a los campos y rutas reales; ningún control decorativo sugiere disponibilidad.
-- [La máxima fidelidad entra en conflicto con datos disponibles] → Se preserva composición y jerarquía, pero se omite la información no respaldada por la API.
+- [Las referencias contienen capacidades inexistentes] → Las superficies demostrativas permanecen no interactivas, con leyenda global, indicador accesible y sin peticiones ni operaciones.
+- [La máxima fidelidad entra en conflicto con datos disponibles] → Los bloques reales usan el contrato; los demostrativos solo muestran datos sintéticos en el modo explícito de demostración y copy neutral fuera de él.
 - [Fuentes o activos sin trazabilidad] → Solo se autoalojan fuentes de licencia verificada; no se reutilizan imágenes, ilustraciones o SVG de referencia sin autorización.
 - [Cambio de tokens afecta todas las vistas] → Componentes compartidos y pruebas de contraste/revisión visual reducen divergencias.
 - [Regresión de E5/E6] → Se preservan rutas, semántica, autorización y E2E; la revisión/publicación usa los escenarios ya sincronizados.
