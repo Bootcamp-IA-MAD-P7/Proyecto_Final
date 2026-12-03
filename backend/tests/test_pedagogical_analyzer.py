@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -330,6 +330,47 @@ def test_temporary_local_server_failure_is_retryable() -> None:
 
     assert error.value.error.code is JobErrorCode.PROCESSING_UNAVAILABLE
     assert error.value.error.retryable is True
+
+
+def test_analysis_request_timeout_is_not_model_unavailable() -> None:
+    def request(url, payload):
+        if url.endswith("apply-template"):
+            return {"prompt": str(payload)}
+        if url.endswith("tokenize"):
+            return {"tokens": [1]}
+        raise TimeoutError("synthetic timeout")
+
+    instance = analyzer(request)
+    instance.load()
+    try:
+        with pytest.raises(PipelineError) as error:
+            instance.analyze(transcript("Clase sintética."))
+    finally:
+        instance.close()
+
+    assert error.value.error.code is JobErrorCode.PROCESSING_FAILED
+    assert error.value.error.retryable is False
+    assert "tiempo" in error.value.error.message.lower()
+
+
+def test_analysis_request_urlerror_timeout_is_not_model_unavailable() -> None:
+    def request(url, payload):
+        if url.endswith("apply-template"):
+            return {"prompt": str(payload)}
+        if url.endswith("tokenize"):
+            return {"tokens": [1]}
+        raise URLError(TimeoutError("synthetic timeout"))
+
+    instance = analyzer(request)
+    instance.load()
+    try:
+        with pytest.raises(PipelineError) as error:
+            instance.analyze(transcript("Clase sintética."))
+    finally:
+        instance.close()
+
+    assert error.value.error.code is JobErrorCode.PROCESSING_FAILED
+    assert error.value.error.retryable is False
 
 
 def test_invalid_http_response_is_a_permanent_failure() -> None:

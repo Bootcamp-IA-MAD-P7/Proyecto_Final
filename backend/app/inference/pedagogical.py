@@ -26,6 +26,7 @@ from app.inference.pipeline import PipelineError
 
 UNAVAILABLE_MESSAGE = "El modelo de análisis pedagógico no está disponible."
 INVALID_ANALYSIS_MESSAGE = "El análisis pedagógico generado no es válido."
+TIMEOUT_MESSAGE = "El análisis pedagógico ha agotado el tiempo disponible."
 NEGATION_TOKENS = frozenset({"no", "nunca", "sin"})
 
 
@@ -35,6 +36,17 @@ def _unavailable() -> PipelineError:
 
 def _invalid() -> PipelineError:
     return PipelineError(JobErrorCode.PROCESSING_FAILED, INVALID_ANALYSIS_MESSAGE)
+
+
+def _timeout() -> PipelineError:
+    return PipelineError(JobErrorCode.PROCESSING_FAILED, TIMEOUT_MESSAGE, retryable=False)
+
+
+def _is_timeout(error: Exception) -> bool:
+    if isinstance(error, TimeoutError):
+        return True
+    reason = getattr(error, "reason", None)
+    return isinstance(reason, TimeoutError)
 
 
 def _is_transient_transport(error: Exception) -> bool:
@@ -120,6 +132,8 @@ class PedagogicalAnalyzer:
         except PipelineError:
             raise
         except (OSError, TimeoutError, URLError) as error:
+            if _is_timeout(error):
+                raise _timeout() from error
             if _is_transient_transport(error):
                 raise _unavailable() from error
             raise _invalid() from error
