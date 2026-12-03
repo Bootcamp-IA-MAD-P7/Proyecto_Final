@@ -130,6 +130,10 @@ class LlamaCppServer:
             "--n-gpu-layers",
             str(self._settings.gpu_layers),
             "--no-context-shift",
+            # Every fragment is a new prompt: a host-memory prompt cache (8 GiB by default) only
+            # grows until the worker runs out of memory on a one-hour class (rehearsal of #121).
+            "--cache-ram",
+            "0",
             "--jinja",
         ]
         if self._settings.disable_thinking:

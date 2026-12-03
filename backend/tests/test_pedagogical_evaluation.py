@@ -292,6 +292,10 @@ def test_qwen_evaluation_disables_thinking_in_the_llama_server_and_reported_conf
 
     assert candidate.descriptor.configuration["thinking_mode"] == "disabled"
     assert server.command[-2:] == ["--reasoning", "off"]
+    # No host-memory prompt cache: it grows with every fragment until the worker runs out of
+    # memory on a one-hour class (rehearsal of #121).
+    cache = server.command.index("--cache-ram")
+    assert server.command[cache + 1] == "0"
 
 
 def test_prompt_profile_defines_categories_and_has_a_transcript_independent_fingerprint() -> None:
