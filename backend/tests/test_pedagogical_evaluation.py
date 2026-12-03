@@ -301,7 +301,7 @@ def test_qwen_evaluation_disables_thinking_in_the_llama_server_and_reported_conf
 def test_prompt_profile_defines_categories_and_has_a_transcript_independent_fingerprint() -> None:
     prompt = render_prompt(PEDAGOGICAL_CORPUS[0].transcript)
 
-    assert PROMPT_PROFILE_VERSION == "pedagogical-analysis-v2"
+    assert PROMPT_PROFILE_VERSION == "pedagogical-analysis-v3"
     assert all(category.value in prompt for category in AnalysisCategory)
     assert "ausencia de corrección" in prompt
     assert "toda corrección individual pertenece a esta categoría" in prompt
