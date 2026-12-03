@@ -140,7 +140,7 @@ measure-stages: ## Measure seconds per audio minute and peak memory of every sta
 		case "$$(cd "$(OUT)" && pwd)/" in "$$(pwd)/"*) echo "OUT must be outside the repository: it keeps transcripts of real classes." >&2; exit 1;; esac; \
 		set -- "$$@" -v "$$(cd "$(OUT)" && { pwd -W 2>/dev/null || pwd; }):/measure-out"; \
 		case "$$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) set -- "$$@" --user="$$(id -u):$$(id -g)" -e HOME=/tmp;; esac; \
-		keep="--out /measure-out$(if $(REUSE), --reuse)"; \
+		keep="--out /measure-out$(if $(filter 1,$(REUSE)), --reuse)"; \
 	fi; \
 	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T "$$@" worker \
 		python scripts/measure-stages.py "/measure/$$name" $$keep
