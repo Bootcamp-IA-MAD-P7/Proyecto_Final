@@ -138,6 +138,20 @@ def test_fully_overlapped_phrase_keeps_its_text() -> None:
     assert result.segments[0].text == "uno dos medio"
 
 
+def test_fully_overlapped_phrase_with_different_voice_keeps_text() -> None:
+    result = transcript(
+        phrase(("uno", 0, 1000), ("dos", 1000, 2000)),
+        phrase(("medio", 500, 800)),
+        turns=[Turn(0, 2000, "voice-a"), Turn(500, 800, "voice-b")],
+    )
+
+    assert len(result.speakers) == 1
+    assert result.segments[0].speaker_id == "speaker-1"
+    assert result.segments[0].start_ms == 0
+    assert result.segments[0].end_ms == 2000
+    assert result.segments[0].text == "uno dos medio"
+
+
 def test_no_audio_has_an_empty_transcript() -> None:
     result = transcript(turns=[])
 
