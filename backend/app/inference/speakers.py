@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import pairwise
 
 from app.contract import Segment, Speaker, Transcript
 from app.inference.types import Phrase, Turn, Word
@@ -80,8 +79,26 @@ def assign_speakers(phrases: list[Phrase], turns: list[Turn]) -> Transcript:
         key=lambda piece: (piece.start_ms, piece.end_ms),
     )
 
-    if any(current.start_ms < previous.end_ms for previous, current in pairwise(pieces)):
-        raise ValueError("phrases must not overlap in time")
+    reconciled: list[_Piece] = []
+    for piece in pieces:
+        if not reconciled:
+            reconciled.append(piece)
+            continue
+        previous = reconciled[-1]
+        if piece.start_ms >= previous.end_ms:
+            reconciled.append(piece)
+            continue
+        start_ms = previous.end_ms
+        if start_ms < piece.end_ms:
+            reconciled.append(_Piece(piece.voice, start_ms, piece.end_ms, piece.text))
+        else:
+            reconciled[-1] = _Piece(
+                previous.voice,
+                previous.start_ms,
+                max(previous.end_ms, piece.end_ms),
+                f"{previous.text} {piece.text}",
+            )
+    pieces = reconciled
 
     voices: dict[str, str] = {}
     speakers: list[Speaker] = []

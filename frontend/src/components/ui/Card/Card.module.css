@@ -1,3 +1,5 @@
 @import "../../../styles/tokens.css";
 
-.card { background: var(--ct-color-card); border: 1px solid var(--ct-color-border); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); padding: var(--ct-space-6); }
+.card { background: var(--ct-color-card); border: 1px solid var(--ct-color-border); border-radius: var(--ct-radius-card); box-shadow: var(--ct-shadow-card); padding: var(--ct-space-6); transition: box-shadow 150ms ease, transform 150ms ease; }
+@media (hover: hover) { .card:hover { box-shadow: var(--ct-shadow-card-hover); transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

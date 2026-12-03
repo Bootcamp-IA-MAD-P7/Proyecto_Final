@@ -1,5 +1,3 @@
-import pytest
-
 from app.contract import Transcript
 from app.inference import Phrase, Turn, Word, assign_speakers
 
@@ -93,13 +91,65 @@ def test_words_without_turns_become_one_voice() -> None:
     assert result.segments[0].text == "uno dos"
 
 
-def test_overlapping_phrases_are_rejected() -> None:
-    with pytest.raises(ValueError, match="overlap"):
-        transcript(
-            phrase(("uno", 0, 1000)),
-            phrase(("dos", 500, 1500)),
-            turns=[],
-        )
+def test_overlapping_phrases_are_reconciled_without_losing_text() -> None:
+    result = transcript(
+        phrase(("uno", 0, 1000)),
+        phrase(("dos", 500, 1500)),
+        turns=[],
+    )
+
+    assert [segment.text for segment in result.segments] == ["uno", "dos"]
+    assert [segment.start_ms for segment in result.segments] == [0, 1000]
+    assert [segment.end_ms for segment in result.segments] == [1000, 1500]
+    assert all(segment.end_ms > segment.start_ms for segment in result.segments)
+    assert all(
+        current.end_ms <= following.start_ms
+        for current, following in zip(result.segments, result.segments[1:], strict=False)
+    )
+
+
+def test_realistic_overlapping_asr_phrases_keep_all_text() -> None:
+    result = transcript(
+        phrase(("hola", 0, 500), ("mundo", 500, 1500)),
+        phrase(("qué", 1400, 1800), ("tal", 1800, 2200)),
+        turns=[Turn(0, 2200, "voice-a")],
+    )
+
+    assert len(result.speakers) == 1
+    assert " ".join(segment.text for segment in result.segments) == "hola mundo qué tal"
+    assert [segment.start_ms for segment in result.segments] == [0, 1500]
+    assert [segment.end_ms for segment in result.segments] == [1500, 2200]
+    assert all(
+        current.end_ms <= following.start_ms
+        for current, following in zip(result.segments, result.segments[1:], strict=False)
+    )
+
+
+def test_fully_overlapped_phrase_keeps_its_text() -> None:
+    result = transcript(
+        phrase(("uno", 0, 1000), ("dos", 1000, 2000)),
+        phrase(("medio", 500, 800)),
+        turns=[],
+    )
+
+    assert len(result.segments) == 1
+    assert result.segments[0].start_ms == 0
+    assert result.segments[0].end_ms == 2000
+    assert result.segments[0].text == "uno dos medio"
+
+
+def test_fully_overlapped_phrase_with_different_voice_keeps_text() -> None:
+    result = transcript(
+        phrase(("uno", 0, 1000), ("dos", 1000, 2000)),
+        phrase(("medio", 500, 800)),
+        turns=[Turn(0, 2000, "voice-a"), Turn(500, 800, "voice-b")],
+    )
+
+    assert len(result.speakers) == 1
+    assert result.segments[0].speaker_id == "speaker-1"
+    assert result.segments[0].start_ms == 0
+    assert result.segments[0].end_ms == 2000
+    assert result.segments[0].text == "uno dos medio"
 
 
 def test_no_audio_has_an_empty_transcript() -> None:

@@ -92,3 +92,22 @@ El servicio SHALL permitir copiar la base de datos a un archivo fuera del reposi
 #### Scenario: Restauración en otro equipo
 - **WHEN** el worker retoma un trabajo restaurado cuyo audio no está en el equipo
 - **THEN** el trabajo falla con `processing_failed`, sin resultado parcial, y los resultados ya terminados se consultan igual.
+
+### Requirement: Medición observable de la etapa de análisis
+El comando de medición SHALL ejecutar cada etapa de inferencia en su propio proceso e informar solo con números de los segundos por minuto de audio, del pico de memoria de cada etapa —incluido el proceso hijo del analizador— y del número de fragmentos del análisis. La transcripción SHALL permanecer en un directorio temporal privado que se borra al terminar, también si falla una etapa. Sin los modelos preparados, SHALL detenerse antes de medir e indicar cómo prepararlos (RNF-01, RNF-04).
+
+#### Scenario: Medición de todas las etapas
+- **WHEN** se mide un audio con los modelos preparados
+- **THEN** se informa de normalizar, transcribir, diarizar y analizar con sus segundos por minuto, su pico de memoria y el número de fragmentos del análisis.
+
+#### Scenario: Pico del análisis
+- **WHEN** se mide la etapa de análisis
+- **THEN** el pico de memoria incluye el proceso hijo del modelo local y el informe no incluye texto de la transcripción.
+
+#### Scenario: Fallo durante la medición
+- **WHEN** falla una etapa de la medición
+- **THEN** se borra el directorio temporal con la transcripción intermedia.
+
+#### Scenario: Modelos no preparados
+- **WHEN** se pide medir sin los modelos preparados
+- **THEN** el comando termina antes de ejecutar ninguna etapa e indica el comando para prepararlos.

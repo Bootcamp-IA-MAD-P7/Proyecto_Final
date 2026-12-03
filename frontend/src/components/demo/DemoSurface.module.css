@@ -1,0 +1,11 @@
+@import "../../styles/tokens.css";
+
+.ribbon { align-items: center; background: var(--ct-color-ink); color: var(--ct-color-on-ink); display: flex; font-size: .75rem; gap: var(--ct-space-2); justify-content: center; margin: calc(var(--ct-space-12) * -1) calc(var(--ct-space-12) * -1) var(--ct-space-8); min-height: 1.9rem; padding: var(--ct-space-1) var(--ct-space-4); text-align: center; }
+.fullWidth { margin: 0; width: 100%; }
+.ribbon svg { color: #f1bd9f; flex: 0 0 auto; }
+.surface { position: relative; }
+.marker { color: var(--ct-color-primary); line-height: 1; position: absolute; right: var(--ct-space-4); top: var(--ct-space-4); }
+.marker > span:first-child, .futureLabel > span { background: var(--ct-color-primary); border-radius: 50%; display: inline-block; height: .35rem; width: .35rem; }
+.futureLabel { align-items: center; color: var(--ct-color-text-muted); display: inline-flex; font-size: .75rem; font-weight: 700; gap: .35rem; }
+@media (max-width: 60rem) { .ribbon { margin-left: calc(var(--ct-space-6) * -1); margin-right: calc(var(--ct-space-6) * -1); } }
+@media (max-width: 44rem) { .ribbon { margin-left: calc(var(--ct-space-4) * -1); margin-right: calc(var(--ct-space-4) * -1); } .fullWidth { margin-left: 0; margin-right: 0; } }

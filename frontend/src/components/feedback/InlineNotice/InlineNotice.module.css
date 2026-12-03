@@ -1,6 +1,7 @@
 @import "../../../styles/tokens.css";
 
 .notice { align-items: flex-start; border: 1px solid currentcolor; border-radius: var(--ct-radius-control); display: flex; gap: var(--ct-space-2); padding: var(--ct-space-3) var(--ct-space-4); }
+.icon { flex: 0 0 auto; font-size: 1.15rem; margin-top: .1rem; }
 .info { background: var(--ct-color-info-soft); color: var(--ct-color-primary-strong); }
 .success { background: var(--ct-color-success-soft); color: var(--ct-color-success); }
 .warning { background: var(--ct-color-warning-soft); color: var(--ct-color-warning); }

@@ -64,3 +64,10 @@ Primero, un esqueleto que se levanta en local con Docker, con el contrato v0.1, 
 - **Requisitos:** RNF-04
 - **Depende de:** E4 y E5, porque ensaya el flujo completo.
 - **Funcionalidades:** [`add-batch-rehearsal`](../openspec/changes/add-batch-rehearsal/)
+
+### E8 — Experiencia visual Persimmon de CoTeach-AI · Issue: [#139](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/139)
+
+- **Resultado:** las pantallas web ya disponibles reflejan con fidelidad la identidad Persimmon y la composición aprobada, preservando los flujos, permisos, contrato y accesibilidad del MVP.
+- **Requisitos:** RF-01, RF-02, RF-03, RF-04, RF-05, RNF-01 y RNF-03.
+- **Depende de:** las capacidades web integradas de E1 a E5; no amplía E5 ni E6.
+- **Funcionalidades:** [`change-frontend-persimmon-experience`](../openspec/changes/change-frontend-persimmon-experience/)
