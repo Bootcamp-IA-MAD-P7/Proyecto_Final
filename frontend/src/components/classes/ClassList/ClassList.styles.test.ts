@@ -6,9 +6,10 @@ import { expect, it } from "vitest";
 const styles = readFileSync(fileURLToPath(new URL("./ClassList.module.css", import.meta.url)), "utf8");
 const reset = readFileSync(fileURLToPath(new URL("../../../styles/reset.css", import.meta.url)), "utf8");
 
-it("stacks each class and its action on phones and keeps long identifiers inside the card", () => {
-  expect(styles).toContain("grid-template-columns: minmax(0, 1fr) auto");
-  expect(styles).toContain("@media (max-width: 44rem) { .item { grid-template-columns: 1fr; }");
+it("reorganizes the library rows and controls on phones and keeps long identifiers inside the card", () => {
+  expect(styles).toContain("grid-template-columns: auto minmax(11rem, 1.5fr) minmax(7rem, .75fr) minmax(8rem, .8fr) auto");
+  expect(styles).toContain("@media (max-width: 44rem) { .toolbar, .controls { align-items: stretch; flex-direction: column; }");
+  expect(styles).toContain(".item { align-items: start; grid-template-columns: auto minmax(0, 1fr); }");
   expect(styles).toContain("overflow-wrap: anywhere");
   expect(styles).toContain("min-width: 0");
 });

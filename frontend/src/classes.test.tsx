@@ -26,18 +26,74 @@ function itemOf(externalClassId: string) {
   return screen.getByRole("heading", { name: `Clase ${externalClassId}` }).closest("li")!;
 }
 
-it("lands the teacher on her classes with the upload action", async () => {
+it("lands the teacher on her dashboard and reaches her classes and upload action", async () => {
   renderApp(["/"]);
   fireEvent.click(screen.getByRole("button", { name: /docente de prueba/i }));
+  expect(await screen.findByRole("heading", { level: 1, name: /buenos días/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "Mis clases" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Mis clases" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /subir una grabación/i })).toHaveAttribute("href", "/upload");
+});
+
+it("keeps teacher dashboard demonstrations non-interactive and links recent classes to the library", async () => {
+  renderApp(["/"], teacher);
+  expect(await screen.findByRole("heading", { level: 2, name: "Clases recientes" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Ver todas" })).toHaveAttribute("href", "/classes");
+  expect(screen.queryByRole("button", { name: /notificaciones|ayuda/i })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "Ver todas" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Mis clases" })).toBeInTheDocument();
 });
 
 it("shows each teacher class with its localized state, from most recent to oldest", async () => {
   renderApp(["/classes"], teacher);
   const items = await classItems();
   expect(items.map((item) => within(item).getByRole("heading").textContent)).toEqual(teacherClasses.classes.map(({ external_class_id }) => `Clase ${external_class_id}`));
-  expect(items.map((item) => item.querySelector("h2 + span")?.textContent)).toEqual(["En proceso", "En espera de reintento", "Pendiente de revisión", "En revisión", "Fallida", "Publicada", "Publicada", "Caducada"]);
+  const statuses = ["En proceso", "En espera de reintento", "Pendiente de revisión", "En revisión", "Fallida", "Publicada", "Publicada", "Caducada"];
+  expect(items.map((item, index) => within(item).getByText(statuses[index], { exact: true }).textContent)).toEqual(statuses);
+});
+
+it("filters and orders the visible classes locally without an extra request", async () => {
+  const authorizations: string[] = [];
+  server.events.on("request:start", ({ request }) => {
+    if (new URL(request.url).pathname === "/v1/classes") authorizations.push(request.headers.get("authorization") ?? "");
+  });
+  try {
+    renderApp(["/classes"], teacher);
+    await classItems();
+
+    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "published" } });
+    expect((await classItems()).map((item) => within(item).getByRole("heading").textContent)).toEqual([
+      "Clase demo-class-approved",
+      "Clase demo-class-automatic"
+    ]);
+
+    fireEvent.change(screen.getByLabelText("Ordenar por fecha"), { target: { value: "oldest" } });
+    expect((await classItems()).map((item) => within(item).getByRole("heading").textContent)).toEqual([
+      "Clase demo-class-automatic",
+      "Clase demo-class-approved"
+    ]);
+    expect(authorizations).toEqual(["Bearer synthetic-demo-teacher"]);
+  } finally {
+    server.events.removeAllListeners();
+  }
+});
+
+it("keeps the student toolbar to useful controls because all visible classes are published", async () => {
+  renderApp(["/classes"], student);
+  await classItems();
+  expect(screen.queryByLabelText("Filtrar por estado")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Ordenar por fecha")).toBeInTheDocument();
+});
+
+it("explains a teacher filter without matches without inventing a class", async () => {
+  const publishedClass = teacherClasses.classes.find((summary) => summary.publication?.status === "published");
+  server.use(http.get(`${apiUrl}/v1/classes`, () => HttpResponse.json({ classes: [publishedClass] })));
+  renderApp(["/classes"], teacher);
+  await classItems();
+  fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "failed" } });
+  expect(await screen.findByText("No hay clases que coincidan con el estado seleccionado.")).toBeInTheDocument();
+  const library = screen.getByRole("list", { name: /mis clases/i });
+  expect(within(library).queryByRole("listitem")).not.toBeInTheDocument();
 });
 
 it("tells the teacher when each unpublished result will be published", async () => {
@@ -97,11 +153,11 @@ it("shows the student her published classes and opens one only for reading", asy
     expect(request.headers.get("authorization")).toBe("Bearer synthetic-demo-student");
     return HttpResponse.json(teacherPublishedResult);
   }));
-  renderApp(["/"], student);
+  renderApp(["/classes"], student);
   expect(await screen.findByRole("heading", { level: 1, name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
   const items = await classItems();
   expect(items).toHaveLength(2);
-  expect(items.map((item) => item.querySelector("h2 + span")?.textContent)).toEqual(["Publicada", "Publicada"]);
+  expect(items.map((item) => within(item).getByText("Publicada").textContent)).toEqual(["Publicada", "Publicada"]);
   expect(itemOf("demo-class-approved")).toHaveTextContent(`Publicada el ${formatDateTime("2026-12-10T12:00:00Z")}.`);
   expect(itemOf("demo-class-approved")).not.toHaveTextContent(/aprobada/i);
   expect(screen.queryByRole("link", { name: /ver progreso/i })).not.toBeInTheDocument();
@@ -116,7 +172,7 @@ it("shows the student her published classes and opens one only for reading", asy
 
 it("shows a clear empty state to a student without published classes", async () => {
   server.use(http.get(`${apiUrl}/v1/classes`, () => HttpResponse.json(emptyClassList)));
-  renderApp(["/"], student);
+  renderApp(["/classes"], student);
   expect(await screen.findByRole("region", { name: "Todavía no tienes clases publicadas" })).toBeInTheDocument();
   expect(screen.queryByRole("list", { name: /mis clases|tu espacio de aprendizaje/i })).not.toBeInTheDocument();
 });
@@ -124,12 +180,18 @@ it("shows a clear empty state to a student without published classes", async () 
 it("offers each role only the routes that exist in its navigation", async () => {
   renderApp(["/classes"], teacher);
   let navigation = await screen.findByRole("navigation", { name: "Navegación principal" });
-  expect(within(navigation).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Mis clases", "/classes"], ["Subir grabación", "/upload"]]);
+  expect(within(navigation).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Inicio", "/"], ["Mis clases", "/classes"], ["Subir grabación", "/upload"]]);
   expect(within(navigation).getByRole("link", { name: "Mis clases" })).toHaveAttribute("aria-current", "page");
   fireEvent.click(screen.getByRole("button", { name: "Salir" }));
   fireEvent.click(await screen.findByRole("button", { name: /estudiante de prueba/i }));
   navigation = await screen.findByRole("navigation", { name: "Navegación principal" });
-  expect(within(navigation).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Mis clases", "/"]]);
+  expect(within(navigation).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Inicio", "/"], ["Mis clases", "/classes"]]);
+});
+
+it("keeps the teacher library navigation active while consulting a result", async () => {
+  renderApp(["/classes/class-demo-01/result"], teacher);
+  expect(await screen.findByRole("heading", { name: /repaso de la clase/i })).toBeInTheDocument();
+  expect(within(screen.getByRole("navigation", { name: "Navegación principal" })).getByRole("link", { name: "Mis clases" })).toHaveAttribute("aria-current", "page");
 });
 
 it("sends each role to its own entry", async () => {
@@ -137,7 +199,7 @@ it("sends each role to its own entry", async () => {
   expect(await screen.findByRole("heading", { level: 1, name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
   first.unmount();
   renderApp(["/"], teacher);
-  expect(await screen.findByRole("heading", { level: 1, name: "Mis clases" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: /buenos días/i })).toBeInTheDocument();
 });
 
 it("keeps the class list of each identity apart when the session changes", async () => {
@@ -150,9 +212,10 @@ it("keeps the class list of each identity apart when the session changes", async
     fireEvent.click(screen.getByRole("button", { name: "Salir" }));
     await waitFor(() => expect(queryClient.getQueryData(["classes", "demo-teacher"])).toBeUndefined());
     fireEvent.click(await screen.findByRole("button", { name: /estudiante de prueba/i }));
+    fireEvent.click(await screen.findByRole("link", { name: "Mis clases" }));
     expect(await classItems()).toHaveLength(2);
     expect(screen.queryByText("Clase demo-class-01")).not.toBeInTheDocument();
-    expect(authorizations).toEqual(["Bearer synthetic-demo-teacher", "Bearer synthetic-demo-student"]);
+    expect(authorizations).toEqual(["Bearer synthetic-demo-teacher", "Bearer synthetic-demo-student", "Bearer synthetic-demo-student"]);
   } finally {
     server.events.removeAllListeners();
   }

@@ -26,6 +26,8 @@ function signInAsDemoTeacher() { fireEvent.click(screen.getByRole("button", { na
 /** The teacher enters through "Mis clases" and opens the upload from its action. */
 async function signInAndOpenUpload() {
   signInAsDemoTeacher();
+  await screen.findByRole("heading", { name: /buenos días/i });
+  fireEvent.click(screen.getByRole("link", { name: "Mis clases" }));
   fireEvent.click(await screen.findByRole("link", { name: /subir una grabación/i }));
 }
 
@@ -38,7 +40,8 @@ it("runs the synthetic teacher flow with MSW", async () => {
   renderApp();
   expect(screen.queryByText(/la autorización siempre corresponde a la API/i)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /docente de prueba/i }));
-  expect(await screen.findByRole("heading", { name: "Mis clases" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /buenos días/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "Mis clases" }));
   fireEvent.click(screen.getByRole("link", { name: /subir una grabación/i }));
   expect(await screen.findByRole("heading", { name: /sube una grabación/i })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Audio"), { target: { files: [new File(["audio"], "class.mp3", { type: "audio/mpeg" })] } });
@@ -54,7 +57,7 @@ it("runs the synthetic teacher flow with MSW", async () => {
 it("keeps the upload form out of the student landing page", async () => {
   renderApp();
   fireEvent.click(screen.getByRole("button", { name: /estudiante de prueba/i }));
-  expect(await screen.findByRole("heading", { name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /hola,/i })).toBeInTheDocument();
   expect(screen.queryByLabelText("Audio")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "CoTeach-AI" })).toHaveAttribute("href", "/");
 });
@@ -62,7 +65,7 @@ it("keeps the upload form out of the student landing page", async () => {
 it("shows the empty learning space to a student who takes part in no class", async () => {
   renderApp();
   fireEvent.click(screen.getByRole("button", { name: /estudiante de otra clase/i }));
-  expect(await screen.findByRole("heading", { name: /todavía no tienes clases publicadas/i })).toBeInTheDocument();
+  expect(await screen.findByText(/todavía no tienes clases publicadas/i)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /abrir resultado/i })).not.toBeInTheDocument();
 });
 
@@ -74,7 +77,7 @@ it("does not query results from the student landing page", async () => {
   }));
   renderApp();
   fireEvent.click(screen.getByRole("button", { name: /estudiante de prueba/i }));
-  expect(await screen.findByRole("heading", { name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /hola,/i })).toBeInTheDocument();
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(resultRequests).toBe(0);
 });
@@ -94,7 +97,7 @@ it("does not query a result when the route has no authenticated session", async 
 it("redirects a student away from the direct upload route", async () => {
   renderApp(["/upload"]);
   fireEvent.click(await screen.findByRole("button", { name: /estudiante de prueba/i }));
-  expect(await screen.findByRole("heading", { name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /hola,/i })).toBeInTheDocument();
   expect(screen.queryByLabelText("Audio")).not.toBeInTheDocument();
 });
 
@@ -131,7 +134,7 @@ it("isolates result data when switching from teacher to student", async () => {
   expect(await screen.findByRole("heading", { name: /tu clase, lista para repasar/i })).toBeInTheDocument();
   await waitFor(() => expect(teacher.queryClient.getQueryData(["result", "demo-teacher", "class-demo-01"])).toBeUndefined());
   fireEvent.click(screen.getByRole("button", { name: /estudiante de prueba/i }));
-  expect(await screen.findByRole("heading", { name: /tu espacio de aprendizaje/i })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /hola,/i })).toBeInTheDocument();
   expect(authorizations).toEqual(["Bearer synthetic-demo-teacher"]);
   teacher.unmount();
   renderAuthenticatedApp(demoUsers[1], ["/classes/class-demo-01/result"], teacher.queryClient);
@@ -222,16 +225,16 @@ it("shows the existing upload route in the teacher navigation", async () => {
   const navigation = await screen.findByRole("navigation", { name: "Navegación principal" });
   expect(navigation).toHaveTextContent("Espacio docente");
   expect(screen.getByRole("link", { name: "Subir grabación" })).toHaveAttribute("href", "/upload");
-  expect(screen.getByText("Profesor/a")).toBeVisible();
+  expect(screen.getByText("Docente")).toBeVisible();
 });
 
 it("does not advertise the teacher upload action in the student navigation", async () => {
   renderApp();
   fireEvent.click(screen.getByRole("button", { name: /estudiante de prueba/i }));
   const navigation = await screen.findByRole("navigation", { name: "Navegación principal" });
-  expect(navigation).toHaveTextContent("Espacio del alumnado");
+  expect(navigation).toHaveTextContent("Espacio de aprendizaje");
   expect(screen.queryByRole("link", { name: "Subir grabación" })).not.toBeInTheDocument();
-  expect(screen.getByText("Alumno/a")).toBeVisible();
+  expect(screen.getByText("Estudiante")).toBeVisible();
 });
 
 it("offers only the audio formats admitted by the contract in the file picker", async () => {
