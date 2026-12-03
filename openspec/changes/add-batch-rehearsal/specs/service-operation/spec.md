@@ -52,7 +52,7 @@ El ensayo SHALL escribir fuera del repositorio un informe con la duración y el 
 - **THEN** el informe lo indica como no disponible en lugar de estimarlo.
 
 ### Requirement: Medición de clases reales con resultados locales
-La medición de etapas SHALL procesar una grabación sin pasar por la API ni por la base de datos e imprimir solo números. Solo cuando se le indique una carpeta de salida, SHALL guardar en ella, para su revisión, la transcripción con sus hablantes, el análisis pedagógico y los números de cada etapa; sin esa carpeta SHALL no conservar nada de la grabación (RNF-01, RNF-04).
+La medición de etapas SHALL procesar una grabación sin pasar por la API ni por la base de datos e imprimir solo números, estados y códigos, nunca su contenido. Solo cuando se le indique una carpeta de salida, SHALL guardar en ella, para su revisión, la transcripción con sus hablantes, el análisis pedagógico y los números de cada etapa; sin esa carpeta SHALL no conservar nada de la grabación (RNF-01, RNF-04).
 
 #### Scenario: Medición sin carpeta de salida
 - **WHEN** se mide una grabación sin indicar una carpeta de salida
