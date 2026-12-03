@@ -64,6 +64,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 - [x] 4.4 Medir las otras dos clases reales con `make measure-stages OUT=…`, con `DIARIZATION_MAX_SPEAKERS` según sus voces, y guardar solo sus números para §7.
 - [x] 4.5 Con `make up-prod`, pasar los debates elegidos por `make rehearse` con un `voices.json` de 8 voces, en tandas con el mismo `RUN`, y ejecutar `make e2e`.
 - [x] 4.6 Registrar en ARCHITECTURE §7 los resultados y la capacidad diaria con un worker, y actualizar §11 con lo que cambie en las preguntas abiertas.
+- [x] 4.7 Corregir los fallos del análisis que destape el piloto (caché de prompts de llama-server y respuestas en bucle), con el perfil pedagógico en v3, y registrarlos en el diseño y en ARCHITECTURE §7.
 
 ## 5. Guía de operación para CoTeach (docs) · #122
 
