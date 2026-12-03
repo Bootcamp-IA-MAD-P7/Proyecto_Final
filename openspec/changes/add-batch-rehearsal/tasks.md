@@ -60,10 +60,10 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 
 - [x] 4.1 Confirmar con Glezino la composición: las 3 clases reales (dos de unos 45 minutos y una de unos 56, de dos y tres voces) con sus resultados en local, y uno o dos debates de cinco o más voces por la API; los sintéticos no entran.
 - [x] 4.2 Añadir `make extract-audio` y la opción `OUT` de `measure-stages`; verificar con dobles que sin `OUT` no queda nada, que con `OUT` se guardan la transcripción, el análisis y los números, y que un fallo no deja temporales. Documentar ambos en el README.
-- [ ] 4.3 Extraer el audio de las clases reales a una carpeta fuera del repositorio y hacer un piloto con `make measure-stages OUT=…` sobre la más larga; si el worker no cabe en la memoria de Docker o algo falla, parar, documentarlo y proponer el ajuste a Glezino o abrir un bug.
-- [ ] 4.4 Medir las otras dos clases reales con `make measure-stages OUT=…`, con `DIARIZATION_MAX_SPEAKERS` según sus voces, y guardar solo sus números para §7.
-- [ ] 4.5 Con `make up-prod`, pasar los debates elegidos por `make rehearse` con un `voices.json` de 8 voces, en tandas con el mismo `RUN`, y ejecutar `make e2e`.
-- [ ] 4.6 Registrar en ARCHITECTURE §7 los resultados y la capacidad diaria con un worker, y actualizar §11 con lo que cambie en las preguntas abiertas.
+- [x] 4.3 Extraer el audio de las clases reales a una carpeta fuera del repositorio y hacer un piloto con `make measure-stages OUT=…` sobre la más larga; si el worker no cabe en la memoria de Docker o algo falla, parar, documentarlo y proponer el ajuste a Glezino o abrir un bug.
+- [x] 4.4 Medir las otras dos clases reales con `make measure-stages OUT=…`, con `DIARIZATION_MAX_SPEAKERS` según sus voces, y guardar solo sus números para §7.
+- [x] 4.5 Con `make up-prod`, pasar los debates elegidos por `make rehearse` con un `voices.json` de 8 voces, en tandas con el mismo `RUN`, y ejecutar `make e2e`.
+- [x] 4.6 Registrar en ARCHITECTURE §7 los resultados y la capacidad diaria con un worker, y actualizar §11 con lo que cambie en las preguntas abiertas.
 
 ## 5. Guía de operación para CoTeach (docs) · #122
 
