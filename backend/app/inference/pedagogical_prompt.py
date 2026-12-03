@@ -12,9 +12,12 @@ ANALYSIS_SCHEMA: dict[str, object] = {
     "additionalProperties": False,
     "required": ["general_summary", "items"],
     "properties": {
-        "general_summary": {"type": "string"},
+        # Upper bounds keep every answer finite: on long real classes the model can repeat items
+        # until it runs out of tokens and the JSON is cut (rehearsal of #121).
+        "general_summary": {"type": "string", "maxLength": 1200},
         "items": {
             "type": "array",
+            "maxItems": 15,
             "items": {
                 "type": "object",
                 "additionalProperties": False,
@@ -25,7 +28,7 @@ ANALYSIS_SCHEMA: dict[str, object] = {
                         "type": "string",
                         "enum": [item.value for item in AnalysisCategory],
                     },
-                    "content": {"type": "string", "minLength": 1},
+                    "content": {"type": "string", "minLength": 1, "maxLength": 400},
                 },
             },
         },
