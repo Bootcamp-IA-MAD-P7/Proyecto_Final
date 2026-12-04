@@ -77,7 +77,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 
 - [x] 5.1 Escribir `docs/OPERATIONS.md` con las secciones de los criterios, con los comandos de las secciones 1 y 2 y los límites enlazados a ARCHITECTURE §7.
 - [x] 5.2 Registrarla en el mapa de WORKFLOW §2 y enlazarla desde el README, que conserva la puesta en marcha de desarrollo, y desde ARCHITECTURE §7 y §9.
-- [ ] 5.3 Pedir a otra persona del equipo que la siga en un clon limpio y corregir lo que falle.
+- [x] 5.3 Pedir a otra persona del equipo que la siga en un clon limpio y corregir lo que falle.
 
 ## 6. Ensayo general de la demo y entrega (integración) · #123
 
