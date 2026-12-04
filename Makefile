@@ -19,6 +19,18 @@ export BACKEND_PORT FRONTEND_PORT
 
 COMPOSE := docker compose
 COMPOSE_PROD := docker compose -f compose.yaml -f compose.production.yaml
+# `make models`, `models-check` and `measure-stages` use the development worker unless PROD=1, which
+# uses the worker image of `make up-prod`; that image has neither backend/.env nor scripts/ (#163).
+PROD ?=
+ifeq ($(PROD),1)
+MODELS_COMPOSE := $(COMPOSE_PROD)
+MODELS_ENV_MOUNT := -v "$$(pwd -W 2>/dev/null || pwd)/backend/.env:/app/.env:ro"
+MODELS_SCRIPTS_MOUNT := -v "$$(pwd -W 2>/dev/null || pwd)/backend/scripts:/app/scripts:ro"
+else ifneq ($(PROD),)
+$(error PROD must be empty or 1)
+else
+MODELS_COMPOSE := $(COMPOSE)
+endif
 # `make ci CI_CACHE=gha` (Servicios job) adds the layer cache of GitHub Actions to the builds of
 # make ci. Passing -f turns off the automatic compose.override.yaml, so the dev images name it.
 CI_CACHE ?=
@@ -121,14 +133,16 @@ e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first ti
 
 # --- Models: download once into the private volume of the worker ---
 
-models: env ## Download the fixed model revisions into the worker volume (needs HF_TOKEN in backend/.env)
-	$(COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 worker python -m app.inference.models download
+models: env ## Download the fixed model revisions into the worker volume (needs HF_TOKEN in backend/.env; PROD=1 uses the worker of make up-prod)
+	MSYS_NO_PATHCONV=1 $(MODELS_COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 $(MODELS_ENV_MOUNT) worker python -m app.inference.models download
 
-models-check: ## Check that the worker volume has the fixed model revisions (after make models)
-	@$(COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check
+models-check: ## Check that the worker volume has the fixed model revisions (after make models; PROD=1 uses the worker of make up-prod)
+	@$(MODELS_COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check
 
-measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file>; OUT=<folder outside the repo> keeps transcript and analysis (needs make models)
+measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file>; OUT=<folder outside the repo> keeps transcript and analysis (needs make models; PROD=1 uses the worker of make up-prod)
 	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file> [OUT=<folder outside the repository> [REUSE=1]] [DIARIZATION_MAX_SPEAKERS=2] [ANALYSIS_REQUEST_TIMEOUT_SECONDS=3600]"; exit 1; }
+	@# The production worker runs as its own user, the only one that can read its models volume:
+	@# with PROD=1 it keeps that user, so on Linux OUT must be writable by it (uid 10001).
 	@set -e; \
 	folder=$$(cd "$$(dirname "$(AUDIO)")" && { pwd -W 2>/dev/null || pwd; }); \
 	name=$$(basename "$(AUDIO)"); \
@@ -142,10 +156,10 @@ measure-stages: ## Measure seconds per audio minute and peak memory of every sta
 		mkdir -p "$(OUT)"; \
 		case "$$(cd "$(OUT)" && pwd)/" in "$$(pwd)/"*) echo "OUT must be outside the repository: it keeps transcripts of real classes." >&2; exit 1;; esac; \
 		set -- "$$@" -v "$$(cd "$(OUT)" && { pwd -W 2>/dev/null || pwd; }):/measure-out"; \
-		case "$$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) set -- "$$@" --user="$$(id -u):$$(id -g)" -e HOME=/tmp;; esac; \
+		case "$$(uname -s)$(PROD)" in MINGW*|MSYS*|CYGWIN*|*1) ;; *) set -- "$$@" --user="$$(id -u):$$(id -g)" -e HOME=/tmp;; esac; \
 		keep="--out /measure-out$(if $(filter 1,$(REUSE)), --reuse)"; \
 	fi; \
-	MSYS_NO_PATHCONV=1 $(COMPOSE) run --rm --no-deps -T "$$@" worker \
+	MSYS_NO_PATHCONV=1 $(MODELS_COMPOSE) run --rm --no-deps -T $(MODELS_SCRIPTS_MOUNT) "$$@" worker \
 		python scripts/measure-stages.py "/measure/$$name" $$keep
 
 extract-audio: ## Extract the audio of every video (mp4, mkv, mov, webm) of IN=<folder> to Opus mono in OUT=<folder>, leaving the originals untouched
