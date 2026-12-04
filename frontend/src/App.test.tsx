@@ -149,6 +149,24 @@ it("shows each processing stage only once", async () => {
   expect(screen.getAllByText("Transcribiendo")).toHaveLength(1);
 });
 
+it("uses text and SVG icons to distinguish completed, current and pending processing stages", async () => {
+  server.use(http.get(apiUrl + "/v1/jobs/job-stage-steps", () => HttpResponse.json({ class_id: "class-demo-01", job_id: "job-stage-steps", state: "transcribing", stage: "transcribing", attempt: 1, error: null })));
+  renderAuthenticatedApp(demoUsers[0], ["/jobs/job-stage-steps"]);
+  expect(await screen.findByText("Recepción completada")).toBeVisible();
+  expect(await screen.findByText("Etapa actual · progreso indeterminado.")).toBeVisible();
+  expect(screen.getAllByText("Pendiente de las etapas anteriores.")).toHaveLength(2);
+  expect(screen.getAllByText("Transcribiendo")).toHaveLength(1);
+  expect(screen.queryByText(/^\d+%$/)).not.toBeInTheDocument();
+});
+
+it("keeps every processing stage pending while the job is still queued", async () => {
+  server.use(http.get(apiUrl + "/v1/jobs/job-queued", () => HttpResponse.json({ class_id: "class-demo-01", job_id: "job-queued", state: "queued", stage: null, attempt: 1, error: null })));
+  renderAuthenticatedApp(demoUsers[0], ["/jobs/job-queued"]);
+  expect(await screen.findByText("En cola")).toBeVisible();
+  expect(screen.queryByText("Etapa actual · progreso indeterminado.")).not.toBeInTheDocument();
+  expect(screen.getAllByText("Pendiente de las etapas anteriores.")).toHaveLength(4);
+});
+
 it("explains retry and failure states from the job response", async () => {
   server.use(retryWaitJobHandler);
   renderAuthenticatedApp(demoUsers[0], ["/jobs/job-demo-retry"]);
@@ -275,6 +293,7 @@ it("explains that the audio is no longer available when the job expired", async 
   expect(await screen.findByRole("heading", { name: /sube una grabación/i })).toBeInTheDocument();
   uploadNamedAudio("class.mp3");
   expect(await screen.findByText(/el audio ya no está disponible/i, {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(screen.getByText(/no elimina un resultado pedagógico ya disponible/i)).toBeVisible();
   await new Promise((resolve) => setTimeout(resolve, 1800));
   expect(jobPolls).toBe(1);
   expect(screen.queryByRole("heading", { name: /repaso de la clase/i })).not.toBeInTheDocument();
