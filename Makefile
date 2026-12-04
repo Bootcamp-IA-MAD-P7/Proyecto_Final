@@ -125,7 +125,7 @@ up-e2e: ## Run everything with Docker for make e2e: a 3-minute review period and
 e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first time: make e2e-install)
 	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-e2e first."; exit 1; }
 	@curl -fsS -o /dev/null "http://localhost:$${FRONTEND_PORT:-5173}/" || { echo "The web is not up: run make up-e2e first."; exit 1; }
-	@$(MAKE) -s models-check \
+	@$(MAKE) -s models-check PROD= \
 		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (docs/OPERATIONS.md, section 3)."; exit 1; }
 	@mkdir -p frontend/e2e/generated
 	$(COMPOSE) run --rm --no-deps -T worker sh scripts/pedagogical-two-voices.sh > frontend/e2e/generated/pedagogical-two-voices.ogg
