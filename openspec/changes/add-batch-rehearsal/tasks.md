@@ -90,7 +90,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 **Depende de:** 1, 2, 3, 4, 5 y la integración de E5 (#106)
 
 - [x] 6.1 Ejecutar `make e2e PROD=1` contra `make up-prod-e2e` (la configuración de producción con los plazos cortos de la prueba) con las pruebas de E5 y anotar el resultado en el PR.
-- [ ] 6.2 Procesar las clases de la demo con un plazo de revisión que llegue al 15, dejar unas pendientes, aprobar una y dejar que otra se publique sola, y copiarlas con `make db-backup`, fuera de Git. Las clases de la demo son un debate público ya ensayado y audio sintético; las clases reales nunca entran en la base de datos de la demo.
-- [ ] 6.3 Restaurar la copia, en el equipo de la demo si es otro, y comprobar que la web muestra el mismo estado.
+- [x] 6.2 Procesar las clases de la demo con un plazo de revisión que llegue al 15, dejar unas pendientes, aprobar una y dejar que otra se publique sola, y copiarlas con `make db-backup`, fuera de Git. Las clases de la demo son un debate público ya ensayado y audio sintético; las clases reales nunca entran en la base de datos de la demo.
+- [x] 6.3 Restaurar la copia, en el equipo de la demo si es otro, y comprobar que la web muestra el mismo estado.
 - [ ] 6.4 Ensayar la presentación completa siguiendo la sección de demo de la guía y corregir la guía con lo aprendido.
 - [ ] 6.5 Ejecutar `verify` del cambio completo, `sync` y `archive` (skill `pull-requests`) con `Closes #8`; verificar que `openspec validate --strict` pasa y que `service-operation` recoge los requisitos nuevos.
