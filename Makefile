@@ -134,11 +134,13 @@ E2E_FRONTEND_PORT := $(if $(FRONTEND_PORT),$(FRONTEND_PORT),$(if $(filter 1,$(PR
 e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first time: make e2e-install; PROD=1 against make up-prod-e2e)
 	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-e2e (or make up-prod-e2e with PROD=1) first."; exit 1; }
 	@curl -fsS -o /dev/null "http://localhost:$(E2E_FRONTEND_PORT)/" || { echo "The web is not up: run make up-e2e (or make up-prod-e2e with PROD=1) first."; exit 1; }
+	@# The models volume is shared, so the check runs with the development configuration also against make up-prod-e2e.
 	@$(MAKE) -s models-check PROD= \
 		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (docs/OPERATIONS.md, section 3)."; exit 1; }
 	@mkdir -p frontend/e2e/generated
 	@# The development worker has espeak-ng. make up-prod leaves its own worker image under the same name, so build the
-	@# development one first, apart from the run: the run writes the audio to stdout.
+	@# development one first, apart from the run: the run writes the audio to stdout. Go back with make up-prod, which rebuilds
+	@# the production images, and never with a plain compose up of the production files.
 	$(COMPOSE) build worker
 	$(COMPOSE) run --rm --no-deps -T worker sh scripts/pedagogical-two-voices.sh > frontend/e2e/generated/pedagogical-two-voices.ogg
 	FRONTEND_PORT=$(E2E_FRONTEND_PORT) $(MAKE) -C frontend e2e
