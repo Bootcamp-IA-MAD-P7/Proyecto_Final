@@ -125,7 +125,7 @@ models: env ## Download the fixed model revisions into the worker volume (needs 
 	$(COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 worker python -m app.inference.models download
 
 measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file>; OUT=<folder outside the repo> keeps transcript and analysis (needs make models)
-	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file> [OUT=<folder outside the repository> [REUSE=1]] [DIARIZATION_MAX_SPEAKERS=2] [ANALYSIS_REQUEST_TIMEOUT_SECONDS=600]"; exit 1; }
+	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file> [OUT=<folder outside the repository> [REUSE=1]] [DIARIZATION_MAX_SPEAKERS=2] [ANALYSIS_REQUEST_TIMEOUT_SECONDS=3600]"; exit 1; }
 	@set -e; \
 	folder=$$(cd "$$(dirname "$(AUDIO)")" && { pwd -W 2>/dev/null || pwd; }); \
 	name=$$(basename "$(AUDIO)"); \
