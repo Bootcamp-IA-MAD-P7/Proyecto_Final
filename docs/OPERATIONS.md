@@ -48,9 +48,9 @@ Todos los comandos se ejecutan en la raíz del clon, con Bash (en Windows, Git B
 
 Para pararlo, `make down-prod`. Los volúmenes (`db-data`, `audio-data` y `models-data`) se conservan.
 
-La base de datos, el audio y los modelos son los mismos con `make up` y con `make up-prod`, porque comparten el proyecto de Compose. En un equipo de operación usa solo `make up-prod` y `make down-prod`: `make up`, `make up-e2e` y los `make <servicio>-up` (como `make worker-up` o `make backend-up`) vuelven a crear los contenedores con la configuración de desarrollo.
+La base de datos, el audio y los modelos son los mismos con `make up` y con `make up-prod`, porque comparten el proyecto de Compose. Los contenedores de desarrollo corren como root y los de producción como el usuario `app` (uid 10001); por eso `make up-prod` da antes los volúmenes del audio y de los modelos a ese usuario con el servicio `volume-owner`. En un equipo de operación usa solo `make up-prod` y `make down-prod`: `make up`, `make up-e2e` y los `make <servicio>-up` (como `make worker-up` o `make backend-up`) vuelven a crear los contenedores con la configuración de desarrollo.
 
-La configuración de cada servicio está en `backend/.env` (plazo de revisión, conservación del audio, intentos, límites de subida y del análisis) y la de Compose, en el `.env` de la raíz (puertos, credenciales de la base y rutas de los volúmenes). Qué significa cada variable está en sus `.env.example` y en [ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos). Tras cambiar un `.env`, vuelve a ejecutar `make up-prod`, que recrea los contenedores afectados. La imagen de producción solo prepara los permisos de la ruta por defecto del audio (`AUDIO_STORAGE_DIR=/app/data/audio`): si la cambias, el nuevo punto de montaje tiene que poder escribirlo el usuario `app` (uid 10001).
+La configuración de cada servicio está en `backend/.env` (plazo de revisión, conservación del audio, intentos, límites de subida y del análisis) y la de Compose, en el `.env` de la raíz (puertos, credenciales de la base y rutas de los volúmenes). Qué significa cada variable está en sus `.env.example` y en [ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos). Tras cambiar un `.env`, vuelve a ejecutar `make up-prod`, que recrea los contenedores afectados.
 
 ## 3. Modelos de inferencia
 
@@ -60,7 +60,14 @@ El worker transcribe con faster-whisper `small`, diariza con pyannote Community-
 2. Crea un token de lectura en <https://huggingface.co/settings/tokens> y ponlo en `backend/.env` como `HF_TOKEN=...`. Ese archivo no se versiona ni entra en ninguna imagen, y el worker no usa el token al procesar.
 3. Ejecuta `make models PROD=1`: descarga y verifica en el volumen las revisiones fijadas en el código. Solo hay que repetirlo si cambia una revisión ([§6](#6-actualización)) o si se borra el volumen.
 
-En un equipo de operación, `make models`, `make models-check` y `make measure-stages` se ejecutan con `PROD=1`: así usan la imagen del worker de `make up-prod`, montando solo `backend/.env` (para el token) o `backend/scripts/` (para la medición), y el mismo volumen `models-data`. Necesitan el `AUTH_SECRET` del `.env` de la raíz, como `make up-prod`. Sin `PROD=1` construyen la imagen de desarrollo del worker y montan `backend/` entero: es lo que usa quien desarrolla, y el resultado en el volumen es el mismo.
+En un equipo de operación, `make models`, `make models-check` y `make measure-stages` se ejecutan con `PROD=1`: así usan la imagen del worker de `make up-prod`, montando solo `backend/.env` (para el token) o `backend/scripts/` (para la medición), y el mismo volumen `models-data`. Necesitan el `AUTH_SECRET` del `.env` de la raíz, como `make up-prod`. Sin `PROD=1` construyen la imagen de desarrollo del worker y montan `backend/` entero: es lo que usa quien desarrolla, y el resultado en el volumen es el mismo. `make models PROD=1` da antes los volúmenes al usuario de producción, como `make up-prod`.
+
+Con `PROD=1`, en Linux:
+
+- El contenedor corre como el uid 10001 y lee los archivos del equipo con sus permisos: un `backend/.env` con modo 600 o una carpeta de audio con modo 700 no se pueden leer (`make env` crea el `.env` con 644). En Windows y macOS, Docker Desktop no lo exige.
+- Tras `make models PROD=1`, el volumen de modelos solo lo lee ese usuario, así que en ese equipo usa `PROD=1` siempre: `make measure-stages` sin él no podría leerlo.
+
+`make measure-stages PROD=1` usa el código de la imagen del worker que construyó el último `make up-prod`: tras actualizar el repositorio, vuelve a levantar `make up-prod` antes de medir.
 
 Para comprobar que están todos sin procesar nada:
 
@@ -210,7 +217,7 @@ Problemas habituales:
 - **Los trabajos terminan en `failed` con `processing_unavailable`:** faltan los modelos o no cabe uno en memoria. Comprueba los modelos y la memoria de Docker.
 - **El worker se reinicia en mitad de una clase** (`docker inspect` da `OOMKilled` o el código 137): se ha quedado sin memoria. El trabajo vuelve a la cola al arrancar, pero solo hasta `MAX_ATTEMPTS` (3): después queda en `failed` con `processing_failed`. Una clase que termina así tras varios reinicios del worker no cabe en la memoria de Docker; dale más memoria o recórtala.
 - **`worker` y `maintenance` no arrancan:** esperan a que `backend` esté `healthy`. Mira los logs de `backend` y de `db`.
-- **Subir una clase da `internal_error` (500) y el log de `backend` dice `Permission denied` en `/app/data/audio`:** el volumen del audio lo creó antes `make up`, cuyos contenedores corren como root, y los de `make up-prod` corren como el usuario `app` (uid 10001). Es un fallo conocido ([#153](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/153)); mientras no esté corregido, dale el volumen a ese usuario con el servicio parado: `docker run --rm -v app_audio-data:/a alpine:3 chown -R 10001:10001 /a` (descarga la imagen `alpine:3` si no está, así que necesita red).
+- **`backend`, `worker` y `maintenance` no arrancan y `volume-owner` ha fallado:** al levantar, `make up-prod` ejecuta antes el servicio `volume-owner`, que da los volúmenes del audio y de los modelos al usuario de producción (uid 10001), también si los creó `make up` ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Mira su log con `docker compose -f compose.yaml -f compose.production.yaml logs volume-owner`.
 - **La web no carga datos:** la API y la web deben ir en los puertos de `BACKEND_PORT` y `FRONTEND_PORT` con los que se construyó la web; si los cambias, vuelve a ejecutar `make up-prod`.
 
 Los estados de un trabajo y los códigos de error están en el [contrato de la API](CONTRACTS/coteach-ai-api.md).
@@ -229,7 +236,7 @@ Los tres están atados: `ANALYSIS_MAX_TOKENS` más `ANALYSIS_CONTEXT_OVERHEAD_TO
 
 Los valores por defecto son los que terminaron todas las clases del ensayo. Si tu `backend/.env` se creó antes de que cambiaran, conserva los antiguos, que cortaban las clases de una hora: compáralo con `backend/.env.example` ([§6](#del-servicio)).
 
-La memoria es el cuarto límite. El pico del worker es el de llama-server, y crece con el contexto. Si se pasa de la memoria de Docker, el sistema mata llama-server o el worker entero. Si mata llama-server, al arrancar o durante una respuesta, el trabajo se reintenta como `processing_unavailable`; y si mata el worker, el trabajo vuelve a la cola hasta agotar sus intentos ([problemas habituales](#7-diagnóstico)).
+La memoria es el cuarto límite. El pico del worker es el de llama-server, y crece con el contexto. Si se pasa de la memoria de Docker, el sistema mata llama-server o el worker entero. Si mata llama-server, al arrancar o durante una respuesta, el trabajo se reintenta como `processing_unavailable` (en cambio, si llama-server no arranca porque el GGUF es incompatible o el puerto está ocupado, falla con `processing_failed`); y si mata el worker, el trabajo vuelve a la cola hasta agotar sus intentos ([problemas habituales](#7-diagnóstico)).
 
 Si una clase falla en el análisis:
 
