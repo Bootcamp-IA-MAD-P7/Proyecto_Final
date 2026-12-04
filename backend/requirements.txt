@@ -1,6 +1,9 @@
 # Runtime dependencies of the backend image (api, worker and maintenance).
 alembic==1.20.1
 fastapi==0.165.0
+# FastAPI 0.165 calls opentelemetry._logs.get_logger with arguments that 1.46.0 rejects (#169):
+# keep 1.45.2 until a FastAPI release supports 1.46 or later.
+opentelemetry-api==1.45.2
 psycopg[binary]==3.3.9
 pydantic==2.14.4
 PyJWT==2.15.1
