@@ -18,7 +18,7 @@ Hoy falta lo necesario para hacerlo:
 - **Medición del análisis:** `make measure-stages` mide también la etapa de análisis sobre la transcripción que acaba de producir, sin imprimirla; solo la guarda, con el análisis, si se le da una carpeta local con `OUT`.
 - **Ensayo del lote y capacidad diaria:** en el equipo de referencia, las clases reales autorizadas se miden con `make measure-stages`, que puede conservar su transcripción y su análisis en una carpeta local fuera del repositorio (`OUT`), y uno o dos debates públicos de cinco o más voces recorren el servicio con `make rehearse`. `make extract-audio` saca el audio de las grabaciones en vídeo. ARCHITECTURE §7 registra los resultados y la capacidad diaria con un worker. No espera a la integración de E5. Composición confirmada por Glezino en #121.
 - **Guía de operación:** `docs/OPERATIONS.md`, nueva y registrada en el mapa de documentación: requisitos del equipo, puesta en marcha con `make up-prod`, modelos, purga, copia y restauración, actualización del servicio y de los modelos con evaluación previa, diagnóstico, ensayo, límites y cómo preparar y restaurar una demo local.
-- **Ensayo general de la demo:** con `make up-prod`, `make e2e` pasa con los flujos de E5, las clases de la demo quedan procesadas, copiadas y restauradas en una prueba, y la presentación del 15 se ensaya con su plan B.
+- **Ensayo general de la demo:** con la configuración de producción (`make up-prod-e2e`), `make e2e PROD=1` pasa con los flujos de E5, las clases de la demo quedan procesadas, copiadas y restauradas en una prueba, y la presentación del 15 se ensaya con su plan B.
 
 Fuera de alcance:
 
@@ -44,7 +44,7 @@ Ninguna.
 
 - **Requisitos:** RNF-04 (volumen ensayado, recursos y límites documentados), OBJ-5 (lotes representativos de la carga), RNF-01 (sin contenido de clase en logs, informes ni mediciones) y RNF-02 (el audio no entra en las copias y restaurar respeta su plazo).
 - **Contratos:** ninguno cambia; el ensayo usa la API 0.3 como cualquier cliente.
-- **Código:** `backend/app/worker/` y `backend/app/logs.py` (duración de cada etapa), `backend/scripts/rehearse.py` (nuevo) y `backend/scripts/measure-stages.py` (análisis y salida local opcional), `Makefile` (`rehearse`, `extract-audio`, `db-backup`, `db-restore`) y `.gitignore` (`rehearsals/` y `backups/`). La web no cambia.
+- **Código:** `backend/app/worker/` y `backend/app/logs.py` (duración de cada etapa), `backend/scripts/rehearse.py` (nuevo) y `backend/scripts/measure-stages.py` (análisis y salida local opcional), `Makefile` (`rehearse`, `extract-audio`, `db-backup`, `db-restore`, `up-prod-e2e` y `e2e PROD=1`) y `.gitignore` (`rehearsals/` y `backups/`). La web no cambia; la prueba E2E solo se adapta a su navegación.
 - **Documentación:** `docs/OPERATIONS.md` (nueva), WORKFLOW §2 (mapa de documentación), README (enlace a la guía; conserva la puesta en marcha de desarrollo), ARCHITECTURE §6 y §9 (copias) y §7 y §11 (resultados del lote y del análisis).
 - **ADR:** ninguno nuevo; no cambia tecnología ni patrón. Aplica ADR-0002 (cola y reintentos), ADR-0003 y ADR-0006 (inferencia privada con Qwen3-8B), ADR-0004 (audio fuera de las copias) y ADR-0005 (solo en local).
 - **Dependencias:** solo la historia de integración espera a otra épica, a la integración de E5 (#106), porque ensaya la revisión y la publicación; la de E4 (#77) ya está en `dev`. Las demás solo dependen de lo que hay en `dev` o de otras secciones de este cambio.
