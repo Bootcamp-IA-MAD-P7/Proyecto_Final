@@ -63,7 +63,7 @@ El worker transcribe con faster-whisper `small`, diariza con pyannote Community-
 Para comprobar que están todos sin procesar nada:
 
 ```sh
-docker compose run --rm --no-deps -T worker python -m app.inference.models check
+make models-check
 ```
 
 Si falta un modelo de transcripción o de diarización, cada trabajo falla como `processing_unavailable`, se reintenta (esperas de 60 y 120 s) y termina en `failed`. Si falta o está dañado el GGUF del análisis, el trabajo falla sin reintentos. En ningún caso se sustituye por otro modelo ni por un resultado sintético. `INFERENCE_PIPELINE=fake`, que devuelve un resultado sintético, es solo para desarrollo ([README](../README.md#demo-en-local)).
@@ -183,7 +183,7 @@ Con la versión publicada, se actualiza como cualquier otra, con `make models` a
 | La API tiene la base de datos | `curl -fsS http://localhost:8000/ready` (503 si no) |
 | Logs de todos los servicios | `make logs` |
 | Logs del worker o de `maintenance` | `make worker-logs` / `make maintenance-logs` |
-| Modelos preparados | `docker compose run --rm --no-deps -T worker python -m app.inference.models check` |
+| Modelos preparados | `make models-check` |
 
 Los logs del worker y de `maintenance` son JSON, uno por línea, con marca de tiempo y sin audio, nombres, transcripciones ni tokens: esos se pueden compartir para pedir ayuda. Los de `backend`, `db` y `frontend` son texto, y `make logs` los mezcla todos. Los eventos que sirven para seguir una clase, por su `job_id`:
 
@@ -227,7 +227,7 @@ Los tres están atados: `ANALYSIS_MAX_TOKENS` más `ANALYSIS_CONTEXT_OVERHEAD_TO
 
 Los valores por defecto son los que terminaron todas las clases del ensayo. Si tu `backend/.env` se creó antes de que cambiaran, conserva los antiguos, que cortaban las clases de una hora: compáralo con `backend/.env.example` ([§6](#del-servicio)).
 
-La memoria es el cuarto límite. El pico del worker es el de llama-server, y crece con el contexto. Si se pasa de la memoria de Docker, el sistema mata llama-server o el worker entero. Si lo mata durante una respuesta, el trabajo se reintenta como `processing_unavailable`; si es al arrancar llama-server, falla con `processing_failed`; y si mata el worker, el trabajo vuelve a la cola hasta agotar sus intentos ([problemas habituales](#7-diagnóstico)).
+La memoria es el cuarto límite. El pico del worker es el de llama-server, y crece con el contexto. Si se pasa de la memoria de Docker, el sistema mata llama-server o el worker entero. Si mata llama-server, al arrancar o durante una respuesta, el trabajo se reintenta como `processing_unavailable`; y si mata el worker, el trabajo vuelve a la cola hasta agotar sus intentos ([problemas habituales](#7-diagnóstico)).
 
 Si una clase falla en el análisis:
 
