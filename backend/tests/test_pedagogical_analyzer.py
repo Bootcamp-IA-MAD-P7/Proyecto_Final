@@ -14,6 +14,7 @@ from app.contract import (
     Speaker,
     Transcript,
 )
+from app.inference.llama_runtime import LlamaServerInterrupted
 from app.inference.pedagogical import PedagogicalAnalyzer
 from app.inference.pedagogical_prompt import SYSTEM_MESSAGE
 from app.inference.pipeline import PipelineError
@@ -330,6 +331,60 @@ def test_temporary_local_server_failure_is_retryable() -> None:
 
     assert error.value.error.code is JobErrorCode.PROCESSING_UNAVAILABLE
     assert error.value.error.retryable is True
+
+
+def server_that_stops_before_ready(error: Exception):
+    servers: list[FakeServer] = []
+
+    class StoppedServer(FakeServer):
+        def __init__(self, *args, **kwargs) -> None:
+            super().__init__(*args, **kwargs)
+            servers.append(self)
+
+        def __enter__(self):
+            raise error
+
+    return StoppedServer, servers
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "retryable"),
+    [
+        (
+            LlamaServerInterrupted("llama.cpp server was stopped by signal 9"),
+            JobErrorCode.PROCESSING_UNAVAILABLE,
+            True,
+        ),
+        (
+            RuntimeError("llama.cpp server stopped before becoming ready"),
+            JobErrorCode.PROCESSING_FAILED,
+            False,
+        ),
+    ],
+    ids=["out-of-memory", "incompatible-model"],
+)
+def test_server_stopping_before_ready_is_retryable_only_for_the_environment(
+    error, code, retryable
+) -> None:
+    factory, servers = server_that_stops_before_ready(error)
+    instance = PedagogicalAnalyzer(
+        Path(__file__),
+        Path(__file__),
+        context_tokens=64,
+        max_tokens=16,
+        context_overhead_tokens=0,
+        seed=42,
+        temperature=0.2,
+        gpu_layers=0,
+        server_factory=factory,
+    )
+
+    with pytest.raises(PipelineError) as raised:
+        instance.load()
+
+    assert raised.value.error.code is code
+    assert raised.value.error.retryable is retryable
+    assert servers[0].closed is True
 
 
 def test_analysis_request_timeout_is_not_model_unavailable() -> None:
