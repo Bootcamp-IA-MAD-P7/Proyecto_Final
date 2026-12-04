@@ -220,8 +220,8 @@ El análisis con Qwen3-8B es la etapa más larga y la que más memoria usa, y se
 | Variable | Qué limita | Si se queda corta |
 |---|---|---|
 | `ANALYSIS_CONTEXT_TOKENS` | El contexto de llama-server: las instrucciones, el fragmento de transcripción y la respuesta | La clase se parte en más fragmentos, y tarda más |
-| `ANALYSIS_MAX_TOKENS` | Los tokens de cada respuesta de Qwen | La respuesta se corta, el JSON queda incompleto y el trabajo falla con `processing_failed` («El análisis pedagógico generado no es válido»), sin reintentos |
-| `ANALYSIS_REQUEST_TIMEOUT_SECONDS` | La espera por cada respuesta | La espera vence y el trabajo falla con `processing_failed` («El análisis pedagógico ha agotado el tiempo disponible»), sin reintentos |
+| `ANALYSIS_MAX_TOKENS` | Los tokens de cada respuesta de Qwen | La respuesta se corta, el JSON queda incompleto y el trabajo falla con `processing_failed` («El análisis pedagógico generado no es válido.»), sin reintentos |
+| `ANALYSIS_REQUEST_TIMEOUT_SECONDS` | La espera por cada respuesta | La espera vence y el trabajo falla con `processing_failed` («El análisis pedagógico ha agotado el tiempo disponible.»), sin reintentos |
 
 Los tres están atados: `ANALYSIS_MAX_TOKENS` más `ANALYSIS_CONTEXT_OVERHEAD_TOKENS` (512) tiene que quedar por debajo de `ANALYSIS_CONTEXT_TOKENS`. Si no, ni `backend`, ni el worker, ni `maintenance` arrancan, porque los tres leen `backend/.env`. Y lo que se reserva a la respuesta se le quita al fragmento: subir `ANALYSIS_MAX_TOKENS` sin subir el contexto parte la clase en más fragmentos.
 
@@ -234,7 +234,7 @@ Si una clase falla en el análisis:
 1. Averigua la causa. El log del worker da el `error_code` de `job failed` y si hubo reintentos con `processing_unavailable`; el mensaje del error, en la API o en la web, distingue la espera vencida de la respuesta cortada; y `docker inspect` dice si el worker murió por memoria (`OOMKilled`).
 2. Ajusta en `backend/.env` el valor que corresponda: más `ANALYSIS_REQUEST_TIMEOUT_SECONDS` para la espera; más `ANALYSIS_MAX_TOKENS` para respuestas cortadas, respetando el margen de arriba; para la memoria, más memoria para Docker o, si no puede ser, menos `ANALYSIS_CONTEXT_TOKENS`, también con el margen. Vuelve a levantar con `make up-prod`.
 3. Para probar el ajuste sin volver a pasar la clase por el servicio, mídela con `make measure-stages ... OUT=<carpeta>` y repite solo el análisis con `REUSE=1` y los valores nuevos ([§8](#medición-de-una-grabación-sin-la-api)): el informe da, por cada respuesta, sus segundos, por qué terminó y sus tokens.
-4. Vuelve a subir la clase. Un trabajo en `failed` no se reintenta solo, y un envío con la misma `Idempotency-Key` y el mismo audio devuelve el trabajo fallido: envíala sin clave o con otra. Desde la web no hace falta nada, porque no envía clave.
+4. Vuelve a subir la clase. Un trabajo en `failed` no se reintenta solo, y un envío con la misma `Idempotency-Key`, el mismo audio y los mismos metadatos devuelve el trabajo fallido: envíala sin clave o con otra. Desde la web no hace falta nada, porque no envía clave.
 
 Si cambias algún valor, anota el cambio y el motivo: son los datos que faltan para fijar los valores por defecto con más clases.
 
