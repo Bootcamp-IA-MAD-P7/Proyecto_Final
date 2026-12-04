@@ -52,11 +52,11 @@ Plan de la funcionalidad `change-frontend-persimmon-experience` de E8, épica [#
 
 **Depende de:** 1.
 
-- [ ] 3.1 Adaptar subida, `FilePicker`, avisos, botones y errores a las reglas Persimmon y al shell aprobado; verificar formatos, 403, foco, teclado y distribución móvil sin introducir operaciones demostrativas.
-- [ ] 3.2 Adaptar progreso, reintento, fallo, expiración y éxito sin modificar estados ni etapas del contrato; verificar las pruebas de seguimiento y ausencia de porcentajes inventados.
-- [ ] 3.3 Añadir o actualizar regresiones de accesibilidad, responsive y estados semánticos; verificar que los mocks y la lógica de carga permanecen intactos.
-- [ ] 3.4 Capturar subida y procesamiento con Playwright en escritorio, tableta y móvil; comparar con las reglas y patrones de referencia, ajustar y presentar las capturas externas para aprobación humana. Esta historia valida esas pantallas; la matriz responsive transversal completa corresponde a #144.
-- [ ] 3.5 Ejecutar lint, tests, build, validación estricta del cambio, `git diff --check` y la revisión independiente de la sección.
+- [x] 3.1 Adaptar subida, `FilePicker`, avisos, botones y errores a las reglas Persimmon y al shell aprobado; verificar formatos, 403, foco, teclado y distribución móvil sin introducir operaciones demostrativas.
+- [x] 3.2 Adaptar progreso, reintento, fallo, expiración y éxito sin modificar estados ni etapas del contrato; verificar las pruebas de seguimiento y ausencia de porcentajes inventados.
+- [x] 3.3 Añadir o actualizar regresiones de accesibilidad, responsive y estados semánticos; verificar que los mocks y la lógica de carga permanecen intactos.
+- [x] 3.4 Capturar subida y procesamiento con Playwright en escritorio, tableta y móvil; comparar con las reglas y patrones de referencia, ajustar y presentar las capturas externas para aprobación humana. Aprobación visual de escritorio, tableta y móvil registrada. Esta historia valida esas pantallas; la matriz responsive transversal completa corresponde a #144.
+- [x] 3.5 Ejecutar lint, tests, build, validación estricta del cambio, `git diff --check` y la revisión independiente de la sección.
 
 ## 4. Resultado, revisión y publicación (frontend) · [#143](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/143)
 
