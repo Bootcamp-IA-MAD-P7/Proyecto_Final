@@ -11,7 +11,7 @@
 
 - [x] 1.1 Añadir `models-check` al `Makefile`, junto a `models`, con `$(COMPOSE)` como `models`, y usarlo en la comprobación previa de `e2e`; verificar que aparece en `make help`.
 - [x] 1.2 Cambiar los mensajes de `e2e` y de `measure-stages.py` para que remitan a `docs/OPERATIONS.md` §3; verificar con `grep` que no queda «README, Modelos de inferencia» fuera de `openspec/changes/archive/`.
-- [x] 1.3 Ejecutar `make test` y `make lint`; verificar que no hay regresiones.
+- [x] 1.3 Ejecutar los tests y el lint del backend (el frontend no cambia); verificar que no hay regresiones.
 
 ## 2. Integración y archivo del cambio (integración)
 
@@ -21,5 +21,5 @@
 
 **Depende de:** 1
 
-- [ ] 2.1 Ejecutar `verify` del cambio completo y corregir los hallazgos dentro del alcance.
-- [ ] 2.2 Archivar con `--skip-specs`; verificar que el commit de archive solo contiene el archivo del cambio.
+- [x] 2.1 Ejecutar `verify` del cambio completo y corregir los hallazgos dentro del alcance.
+- [x] 2.2 Archivar con `--skip-specs`; verificar que el commit de archive solo contiene el archivo del cambio.

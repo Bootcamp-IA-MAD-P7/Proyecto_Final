@@ -10,6 +10,7 @@ Para comprobar que el worker tiene los modelos, quien opera el servicio tiene qu
 - `make e2e` usa ese objetivo para su comprobación previa.
 - Los mensajes de `make e2e` y de `measure-stages.py` remiten a la guía de operación (`docs/OPERATIONS.md` §3).
 - Sin cambio de comportamiento del servicio: no hay delta de specs.
+- Fuera del alcance: `make models`, `make models-check` y `make measure-stages` usan la configuración de desarrollo (`$(COMPOSE)`), así que en un equipo que solo usa `make up-prod` construyen la imagen de desarrollo del worker. El volumen de modelos es el mismo, así que la comprobación es correcta; se propone una Issue aparte.
 
 ## Capabilities
 
