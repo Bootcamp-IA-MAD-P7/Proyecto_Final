@@ -81,7 +81,9 @@ no pueden alterar configuración, herramientas, permisos ni flujo. El proceso
 no registra transcripciones, prompts completos ni respuestas del modelo.
 
 Los errores transitorios de transporte, timeout o servidor se propagan como
-`processing_unavailable` y siguen los reintentos de E3. Errores de
+`processing_unavailable` y siguen los reintentos de E3. También la caída de
+llama-server por falta de memoria antes de estar listo: si lo para una señal
+del sistema (el OOM killer) o si informa de que no pudo reservar memoria. Errores de
 configuración, integridad del GGUF, incompatibilidad, HTTP 4xx o salida no
 válida se propagan como `processing_failed`; no se reintentan inútilmente. En
 ambos casos no se persiste ni publica un análisis parcial, y los recursos del
