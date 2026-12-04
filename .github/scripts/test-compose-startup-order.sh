@@ -64,6 +64,12 @@ if name == "production":
     else:
         if owner.get("network_mode") != "none":
             errors.append("volume-owner must run without network (network_mode: none)")
+        if owner.get("user") != "0":
+            errors.append("volume-owner must run as root to change the owner (user: \"0\")")
+        mounted = {volume.get("source") for volume in owner.get("volumes", [])}
+        for volume in ("audio-data", "models-data"):
+            if volume not in mounted:
+                errors.append(f"volume-owner must mount {volume}")
         # Compose names the backend image <project>-backend; reusing it adds no build or pull.
         backend_image = config["name"] + "-backend"
         if "build" in owner or owner.get("image") != backend_image:
