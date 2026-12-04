@@ -145,6 +145,7 @@ def test_pedagogical_analysis_waits_up_to_an_hour_for_each_cpu_answer():
         ("ANALYSIS_GPU_LAYERS", "-1"),
         ("ANALYSIS_CONTEXT_OVERHEAD_TOKENS", "-1"),
         ("ANALYSIS_CONTEXT_TOKENS", "1024"),
+        ("ANALYSIS_CONTEXT_TOKENS", "4608"),
         ("ANALYSIS_REQUEST_TIMEOUT_SECONDS", "0"),
     ],
 )
