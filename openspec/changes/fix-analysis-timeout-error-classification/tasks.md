@@ -24,5 +24,5 @@
 
 **Depende de:** 1
 
-- [ ] 2.1 Ejecutar `openspec verify` del cambio completo y corregir cualquier hallazgo dentro del alcance; verificar que el resultado queda en verde.
-- [ ] 2.2 Ejecutar `openspec sync` y `openspec archive` en el PR de integración; verificar que el cambio queda archivado y el commit de archive solo contiene el archivo del cambio.
+- [x] 2.1 Ejecutar `openspec verify` del cambio completo y corregir cualquier hallazgo dentro del alcance; verificar que el resultado queda en verde.
+- [x] 2.2 Ejecutar `openspec sync` y `openspec archive` en el PR de integración; verificar que el cambio queda archivado y el commit de archive solo contiene el archivo del cambio.
