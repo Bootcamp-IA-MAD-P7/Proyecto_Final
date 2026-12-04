@@ -47,7 +47,7 @@ El servicio SHALL tratar el texto de la transcripción exclusivamente como datos
 - **THEN** el servicio lo analiza como contenido de clase y conserva sus permisos, configuración y flujo de procesamiento.
 
 ### Requirement: Fallo seguro del análisis
-El servicio SHALL tratar como fallo del procesamiento una generación o validación de análisis que no pueda producir un resultado conforme al contrato; no SHALL dejar un resultado nuevo consultable o publicable de ese intento (RF-03, RF-04, RNF-01).
+El servicio SHALL tratar como fallo del procesamiento una generación o validación de análisis que no pueda producir un resultado conforme al contrato; no SHALL dejar un resultado nuevo consultable o publicable de ese intento (RF-03, RF-04, RNF-01). Un fallo transitorio del entorno de inferencia SHALL tratarse como indisponibilidad reintentable (RNF-05).
 
 #### Scenario: Salida no válida del generador
 - **WHEN** la salida generada no puede validarse como análisis del contrato
@@ -56,6 +56,18 @@ El servicio SHALL tratar como fallo del procesamiento una generación o validaci
 #### Scenario: Modelo de análisis no disponible
 - **WHEN** la etapa de análisis no puede ejecutarse porque su modelo o dependencia no está disponible
 - **THEN** el trabajo informa un error de procesamiento conforme al contrato y no sustituye silenciosamente el modelo ni crea un análisis sintético.
+
+#### Scenario: Agotamiento de tiempo en la generación
+- **WHEN** la generación del análisis agota el tiempo de espera de una petición de inferencia
+- **THEN** el trabajo informa un error de procesamiento que representa el agotamiento de tiempo, distinto de `processing_unavailable`, y no persiste un resultado de análisis parcial.
+
+#### Scenario: Servidor de inferencia sin memoria al arrancar
+- **WHEN** el servidor de inferencia del análisis se detiene antes de estar listo porque el sistema lo mata o porque no puede reservar memoria
+- **THEN** el trabajo informa `processing_unavailable` reintentable y pasa a `retry_wait` mientras le queden intentos, sin persistir un resultado de análisis.
+
+#### Scenario: Modelo de análisis incompatible
+- **WHEN** el servidor de inferencia se detiene antes de estar listo por un error propio que no es de memoria, como un GGUF incompatible
+- **THEN** el trabajo falla con un error de procesamiento no reintentable.
 
 ### Requirement: Evaluación separada de calidad pedagógica y recursos
 Antes de declarar apto un modelo de análisis para la demostración, el equipo SHALL registrar una evaluación reproducible con transcripciones sintéticas o autorizadas, una rúbrica de revisión humana y medidas de recursos, sin incorporar transcripciones de clase ni datos personales al repositorio (RF-03, RNF-01, RNF-04).
