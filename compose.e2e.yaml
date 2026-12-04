@@ -1,5 +1,7 @@
 # Overrides of the end-to-end test, on top of the development ones: `make up-e2e`
-# (compose.yaml + compose.override.yaml + this file). They win over backend/.env.
+# (compose.yaml + compose.override.yaml + this file), or of the production ones: `make up-prod-e2e`
+# (compose.yaml + compose.production.yaml + this file), which also turns on the test issuer there.
+# They win over backend/.env.
 # A short review period lets make e2e see a class published when its deadline passes, with margin
 # for the approval route to finish first (design of add-review-and-publication).
 
