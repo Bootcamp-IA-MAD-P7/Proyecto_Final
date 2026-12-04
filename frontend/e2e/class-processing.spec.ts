@@ -15,11 +15,17 @@ const pedagogicalTwoVoices = fileURLToPath(new URL("./generated/pedagogical-two-
 // 61 seconds of a synthetic tone in Opus: real audio above the shortest duration, without voice.
 const tone = fileURLToPath(new URL("./fixtures/synthetic-class.ogg", import.meta.url));
 
-async function uploadAsTeacher(page: Page, audio: string) {
+/** The teacher lands on her dashboard and opens "Mis clases" from the menu (Persimmon shell). */
+async function openClassesAsTeacher(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: /docente de prueba/i }).click();
 
+  await page.getByRole("link", { name: "Mis clases", exact: true }).click();
   await expect(page.getByRole("heading", { name: /mis clases/i })).toBeVisible();
+}
+
+async function uploadAsTeacher(page: Page, audio: string) {
+  await openClassesAsTeacher(page);
   await page.getByRole("link", { name: /subir una grabación/i }).click();
   await expect(page.getByRole("heading", { name: /sube una grabación/i })).toBeVisible();
   await page.getByLabel("Audio").setInputFiles(audio);
@@ -61,6 +67,8 @@ async function signInAs(page: Page, name: RegExp) {
   await page.getByRole("button", { name: "Salir" }).click();
   await expect(page.getByRole("heading", { name: /elige un perfil/i })).toBeVisible();
   await page.getByRole("button", { name }).click();
+  // Each profile lands on its dashboard; its classes are under "Mis clases" in the menu.
+  await page.getByRole("link", { name: "Mis clases", exact: true }).click();
 }
 
 test("a teacher corrects, assigns a voice and approves a lesson that only its student sees", async ({ page, request }) => {
@@ -178,10 +186,7 @@ test("a teacher uploads a class without voice and sees that no voice was found",
 });
 
 test("a teacher sees a clear error when the uploaded audio is not admitted", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: /docente de prueba/i }).click();
-
-  await expect(page.getByRole("heading", { name: /mis clases/i })).toBeVisible();
+  await openClassesAsTeacher(page);
   await page.getByRole("link", { name: /subir una grabación/i }).click();
   await expect(page.getByRole("heading", { name: /sube una grabación/i })).toBeVisible();
   // A text payload named .wav: the API rejects it by content, not by extension (contract 0.2).
