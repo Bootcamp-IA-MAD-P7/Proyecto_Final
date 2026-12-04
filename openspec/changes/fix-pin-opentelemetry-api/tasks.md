@@ -10,7 +10,7 @@
 **Depende de:** —
 
 - [x] 1.1 Fijar `opentelemetry-api==1.45.2` en `backend/requirements.txt` con su comentario; verificar en local que con la 1.46.0 los tests de recepción fallan y con la 1.45.2 pasan.
-- [ ] 1.2 Comprobar en el CI del PR que «Servicios» pasa.
+- [x] 1.2 Comprobar en el CI del PR que «Servicios» pasa.
 
 ## 2. Integración y archivo del cambio (integración)
 
@@ -20,4 +20,4 @@
 
 **Depende de:** 1
 
-- [ ] 2.1 Ejecutar `verify` del cambio y `archive --skip-specs`; verificar que `openspec validate --all --strict` pasa.
+- [x] 2.1 Ejecutar `verify` del cambio y `archive --skip-specs`; verificar que `openspec validate --all --strict` pasa.
