@@ -26,6 +26,9 @@ ifeq ($(PROD),1)
 MODELS_COMPOSE := $(COMPOSE_PROD)
 MODELS_ENV_MOUNT := -v "$$(pwd -W 2>/dev/null || pwd)/backend/.env:/app/.env:ro"
 MODELS_SCRIPTS_MOUNT := -v "$$(pwd -W 2>/dev/null || pwd)/backend/scripts:/app/scripts:ro"
+# The production worker writes the models as uid 10001: give it the volumes first, also when
+# `make up` created them (#153). volume-owner reuses the production image of backend.
+MODELS_VOLUME_OWNER := $(COMPOSE_PROD) build backend && $(COMPOSE_PROD) run --rm volume-owner &&
 else ifneq ($(PROD),)
 $(error PROD must be empty or 1)
 else
@@ -134,7 +137,7 @@ e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first ti
 # --- Models: download once into the private volume of the worker ---
 
 models: env ## Download the fixed model revisions into the worker volume (needs HF_TOKEN in backend/.env; PROD=1 uses the worker of make up-prod)
-	MSYS_NO_PATHCONV=1 $(MODELS_COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 $(MODELS_ENV_MOUNT) worker python -m app.inference.models download
+	$(MODELS_VOLUME_OWNER) MSYS_NO_PATHCONV=1 $(MODELS_COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 $(MODELS_ENV_MOUNT) worker python -m app.inference.models download
 
 models-check: ## Check that the worker volume has the fixed model revisions (after make models; PROD=1 uses the worker of make up-prod)
 	@$(MODELS_COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check
