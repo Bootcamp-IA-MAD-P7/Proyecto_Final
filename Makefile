@@ -32,7 +32,7 @@ CI_COMPOSE := $(COMPOSE)
 CI_COMPOSE_PROD := $(COMPOSE_PROD)
 endif
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e models measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e models models-check measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -113,8 +113,8 @@ up-e2e: ## Run everything with Docker for make e2e: a 3-minute review period and
 e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first time: make e2e-install)
 	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-e2e first."; exit 1; }
 	@curl -fsS -o /dev/null "http://localhost:$${FRONTEND_PORT:-5173}/" || { echo "The web is not up: run make up-e2e first."; exit 1; }
-	@$(COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check \
-		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (README, Modelos de inferencia)."; exit 1; }
+	@$(MAKE) -s models-check \
+		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (docs/OPERATIONS.md, section 3)."; exit 1; }
 	@mkdir -p frontend/e2e/generated
 	$(COMPOSE) run --rm --no-deps -T worker sh scripts/pedagogical-two-voices.sh > frontend/e2e/generated/pedagogical-two-voices.ogg
 	$(MAKE) -C frontend e2e
@@ -123,6 +123,9 @@ e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first ti
 
 models: env ## Download the fixed model revisions into the worker volume (needs HF_TOKEN in backend/.env)
 	$(COMPOSE) run --rm --no-deps --build -e HF_HUB_OFFLINE=0 worker python -m app.inference.models download
+
+models-check: ## Check that the worker volume has the fixed model revisions (after make models)
+	@$(COMPOSE) run --rm --no-deps -T worker python -m app.inference.models check
 
 measure-stages: ## Measure seconds per audio minute and peak memory of every stage, including analysis, on AUDIO=<file>; OUT=<folder outside the repo> keeps transcript and analysis (needs make models)
 	@test -f "$(AUDIO)" || { echo "Usage: make measure-stages AUDIO=<path of an audio file> [OUT=<folder outside the repository> [REUSE=1]] [DIARIZATION_MAX_SPEAKERS=2] [ANALYSIS_REQUEST_TIMEOUT_SECONDS=3600]"; exit 1; }
