@@ -25,5 +25,5 @@
 
 **Depende de:** 1
 
-- [ ] 2.1 Ejecutar `verify` del cambio completo y corregir los hallazgos dentro del alcance.
-- [ ] 2.2 Ejecutar `sync` y `archive`; verificar que el commit de archive solo contiene el archivo del cambio.
+- [x] 2.1 Ejecutar `verify` del cambio completo y corregir los hallazgos dentro del alcance.
+- [x] 2.2 Ejecutar `sync` y `archive`; verificar que el commit de archive solo contiene el archivo del cambio.
