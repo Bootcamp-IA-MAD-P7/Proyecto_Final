@@ -110,7 +110,7 @@ make up-e2e        # plazo de revisión corto; vuelve a make up al terminar
 make e2e           # con los puertos del .env de la raíz
 ```
 
-Para probar las imágenes de producción, como en el equipo de la demo, levanta `make up-prod-e2e` (`make up-prod` con `compose.e2e.yaml`; necesita `AUTH_SECRET` en el `.env` de la raíz) y ejecuta `make e2e PROD=1`, que busca la web en el puerto 8080 salvo que `FRONTEND_PORT` diga otro. Después, vuelve a `make up-prod` para recuperar los plazos normales.
+Para probar las imágenes de producción, como en el equipo de la demo, levanta `make up-prod-e2e` (`make up-prod` con `compose.e2e.yaml`; necesita `AUTH_SECRET` en el `.env` de la raíz) y ejecuta `make e2e PROD=1`, que busca la web en el puerto 8080 salvo que `FRONTEND_PORT` diga otro (el `.env.example` trae 5173, y entonces la web de producción también escucha ahí). La prueba sube sus clases a la misma base de datos que la demo: ejecútala antes de preparar las clases de una demo, o restaura después su copia. Al terminar, vuelve a `make up-prod`, que recupera los plazos normales y reconstruye las imágenes de producción.
 
 #### Ensayo por lotes, audio y copias
 

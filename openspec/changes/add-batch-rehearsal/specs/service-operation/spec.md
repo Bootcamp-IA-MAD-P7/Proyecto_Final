@@ -94,7 +94,7 @@ El servicio SHALL permitir copiar la base de datos a un archivo fuera del reposi
 - **THEN** el trabajo falla con `processing_failed`, sin resultado parcial, y los resultados ya terminados se consultan igual.
 
 ### Requirement: Medición observable de la etapa de análisis
-El comando de medición SHALL ejecutar cada etapa de inferencia en su propio proceso e informar solo con números de los segundos por minuto de audio, del pico de memoria de cada etapa —incluido el proceso hijo del analizador— y del número de fragmentos del análisis. La transcripción SHALL permanecer en un directorio temporal privado que se borra al terminar, también si falla una etapa. Sin los modelos preparados, SHALL detenerse antes de medir e indicar cómo prepararlos (RNF-01, RNF-04).
+El comando de medición SHALL ejecutar cada etapa de inferencia en su propio proceso e informar solo con números de los segundos por minuto de audio, del pico de memoria de cada etapa —incluido el proceso hijo del analizador— y del número de fragmentos del análisis. Salvo que se indique una carpeta de salida, la transcripción SHALL permanecer en un directorio temporal privado que se borra al terminar, también si falla una etapa. Sin los modelos preparados, SHALL detenerse antes de medir e indicar cómo prepararlos (RNF-01, RNF-04).
 
 #### Scenario: Medición de todas las etapas
 - **WHEN** se mide un audio con los modelos preparados

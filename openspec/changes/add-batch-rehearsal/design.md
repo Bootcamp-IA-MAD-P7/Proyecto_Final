@@ -79,9 +79,9 @@ Las clases reales disponibles son vídeos MP4 (Teams y otras plataformas), que l
 
 ### Demo y plan B
 
-- Las clases que se enseñan, sintéticas o simuladas con consentimiento, se procesan antes en el equipo de referencia, con un plazo de revisión que llegue al día de la demo, y se copian con `make db-backup`.
+- Las clases que se enseñan, un debate público ya ensayado y audio sintético, se procesan antes en el equipo de referencia, con un plazo de revisión que llegue al día de la demo, y se copian con `make db-backup`. Las clases reales nunca entran en la base de datos de la demo.
 - El plan B es restaurar esa copia. También sirve para presentar desde un equipo que no puede procesar, como uno con 4 GB para Docker: ahí la demo enseña lo ya procesado y no sube una clase en directo.
-- La web se comprueba en la configuración de producción con `make e2e` contra `make up-prod`, en el ensayo del lote y en la integración. No hay cambios previstos en la web.
+- La web se comprueba en la configuración de producción con `make e2e PROD=1` contra `make up-prod-e2e` (la configuración de producción con los plazos cortos de la prueba), en el ensayo del lote y en la integración. La prueba escribe en la misma base de datos, así que se ejecuta antes de preparar las clases de la demo. No hay cambios previstos en la web.
 
 ## Risks / Trade-offs
 

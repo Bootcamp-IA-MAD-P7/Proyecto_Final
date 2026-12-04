@@ -82,7 +82,7 @@ Una sección por historia ([WORKFLOW §5](../../../WORKFLOW.md#trabajo-por-capas
 ## 6. Ensayo general de la demo y entrega (integración) · #123
 
 **Criterios de aceptación:**
-- Con `make up-prod` en el equipo de la demo, `make e2e` pasa con la revisión, la aprobación y la publicación automática de E5.
+- Con la configuración de producción en el equipo de la demo (`make up-prod-e2e`), `make e2e PROD=1` pasa con la revisión, la aprobación y la publicación automática de E5.
 - Las clases de la demo están procesadas con un plazo de revisión que llega al 15, copiadas con `make db-backup`, y una restauración de prueba devuelve el mismo estado en la web.
 - La presentación se ensaya completa siguiendo la guía, con su plan B: restaurar la copia y, si el equipo de la demo no puede procesar, enseñar solo lo ya procesado.
 - `verify` del cambio completo no deja discrepancias y `service-operation` recoge los requisitos nuevos.

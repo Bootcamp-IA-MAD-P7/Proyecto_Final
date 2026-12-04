@@ -88,7 +88,7 @@ compose.yaml             # backend, worker, maintenance, frontend y db
 compose.override.yaml    # desarrollo (make up)
 compose.production.yaml  # producción en local (make up-prod)
 compose.ci-cache.yaml    # caché de capas del CI (make ci CI_CACHE=gha)
-compose.e2e.yaml         # plazo de revisión corto de la prueba E2E (make up-e2e)
+compose.e2e.yaml         # plazo de revisión corto de la prueba E2E (make up-e2e; make up-prod-e2e)
 ```
 
 El mismo backend ofrece entradas para API, worker y maintenance. Modelos, audios y secretos se almacenan fuera del árbol versionado. `app/storage/` guarda el audio tras la interfaz `AudioStorage` (en disco, bajo `AUDIO_STORAGE_DIR`, con nombres opacos) y lo valida por su contenido con `ffprobe` ([ADR-0004](ADR/0004-access-and-retention.md)). `app/inference/` declara las interfaces `Normalizer`, `Transcriber`, `Diarizer` y `Analyzer` y ejecuta un adaptador por etapa; `assign_speakers` combina palabras y turnos sin modelo ([add-diarized-transcription](../openspec/changes/archive/2026-11-27-add-diarized-transcription/design.md)). Se conserva un único Makefile raíz y los cinco archivos Compose.
