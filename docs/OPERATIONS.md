@@ -58,12 +58,14 @@ El worker transcribe con faster-whisper `small`, diariza con pyannote Community-
 
 1. Crea una cuenta en [Hugging Face](https://huggingface.co), abre [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) y acepta sus condiciones de uso.
 2. Crea un token de lectura en <https://huggingface.co/settings/tokens> y ponlo en `backend/.env` como `HF_TOKEN=...`. Ese archivo no se versiona ni entra en ninguna imagen, y el worker no usa el token al procesar.
-3. Ejecuta `make models`: descarga y verifica en el volumen las revisiones fijadas en el código. Solo hay que repetirlo si cambia una revisión ([§6](#6-actualización)) o si se borra el volumen.
+3. Ejecuta `make models PROD=1`: descarga y verifica en el volumen las revisiones fijadas en el código. Solo hay que repetirlo si cambia una revisión ([§6](#6-actualización)) o si se borra el volumen.
+
+En un equipo de operación, `make models`, `make models-check` y `make measure-stages` se ejecutan con `PROD=1`: así usan la imagen del worker de `make up-prod`, montando solo `backend/.env` (para el token) o `backend/scripts/` (para la medición), y el mismo volumen `models-data`. Necesitan el `AUTH_SECRET` del `.env` de la raíz, como `make up-prod`. Sin `PROD=1` construyen la imagen de desarrollo del worker y montan `backend/` entero: es lo que usa quien desarrolla, y el resultado en el volumen es el mismo.
 
 Para comprobar que están todos sin procesar nada:
 
 ```sh
-make models-check
+make models-check PROD=1
 ```
 
 Si falta un modelo de transcripción o de diarización, cada trabajo falla como `processing_unavailable`, se reintenta (esperas de 60 y 120 s) y termina en `failed`. Si falta o está dañado el GGUF del análisis, el trabajo falla sin reintentos. En ningún caso se sustituye por otro modelo ni por un resultado sintético. `INFERENCE_PIPELINE=fake`, que devuelve un resultado sintético, es solo para desarrollo ([README](../README.md#demo-en-local)).
@@ -138,7 +140,7 @@ Las versiones estables se publican en [Releases](https://github.com/Bootcamp-IA-
    git switch --detach vX.Y.Z
    ```
 
-4. Si las notas de la versión cambian una revisión de modelo, ejecuta `make models` antes de levantar, para que el worker nuevo no reciba clases sin el modelo. Si cambian valores por defecto de algún `.env.example` (el de la raíz, `backend/` o `frontend/`), cópialos a tu `.env`: `make env` no toca un `.env` que ya existe, y el servicio usa lo que diga el tuyo.
+4. Si las notas de la versión cambian una revisión de modelo, ejecuta `make models PROD=1` antes de levantar, para que el worker nuevo no reciba clases sin el modelo. Si cambian valores por defecto de algún `.env.example` (el de la raíz, `backend/` o `frontend/`), cópialos a tu `.env`: `make env` no toca un `.env` que ya existe, y el servicio usa lo que diga el tuyo.
 5. Vuelve a levantar con `make up-prod`. Reconstruye las imágenes, y `backend` aplica las migraciones al arrancar, antes de que arranquen el worker y `maintenance`. Con modelos nuevos, el evento `stage model` del log del worker confirma la revisión de cada etapa.
 6. Comprueba el arranque como en la [puesta en marcha](#2-puesta-en-marcha) y procesa una clase de prueba.
 
@@ -172,7 +174,7 @@ Los modelos y sus revisiones están fijados en el código (`MODEL_REVISION` en `
 - **Evaluación de calidad:** para el análisis, el corpus sintético y la [rúbrica](evaluation/pedagogical-analysis-rubric.md), comparando con la evaluación que eligió el modelo actual ([evaluación en Kaggle](evaluation/kaggle-pedagogical-model-evaluation.md)); para transcripción y diarización, las métricas de [ARCHITECTURE §8](ARCHITECTURE.md#8-calidad-tests-ci-y-observabilidad). Los umbrales de aceptación siguen pendientes ([PRD §14](PRD.md#14-preguntas-abiertas)).
 - **Recursos:** `make measure-stages AUDIO=<archivo>` en el equipo de referencia, comparado con [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación). Un modelo que no cabe en la memoria de Docker no se adopta.
 
-Con la versión publicada, se actualiza como cualquier otra, con `make models` antes de levantar.
+Con la versión publicada, se actualiza como cualquier otra, con `make models PROD=1` antes de levantar.
 
 ## 7. Diagnóstico
 
@@ -183,7 +185,7 @@ Con la versión publicada, se actualiza como cualquier otra, con `make models` a
 | La API tiene la base de datos | `curl -fsS http://localhost:8000/ready` (503 si no) |
 | Logs de todos los servicios | `make logs` |
 | Logs del worker o de `maintenance` | `make worker-logs` / `make maintenance-logs` |
-| Modelos preparados | `make models-check` |
+| Modelos preparados | `make models-check PROD=1` |
 
 Los logs del worker y de `maintenance` son JSON, uno por línea, con marca de tiempo y sin audio, nombres, transcripciones ni tokens: esos se pueden compartir para pedir ayuda. Los de `backend`, `db` y `frontend` son texto, y `make logs` los mezcla todos. Los eventos que sirven para seguir una clase, por su `job_id`:
 
@@ -233,7 +235,7 @@ Si una clase falla en el análisis:
 
 1. Averigua la causa. El log del worker da el `error_code` de `job failed` y si hubo reintentos con `processing_unavailable`; el mensaje del error, en la API o en la web, distingue la espera vencida de la respuesta cortada; y `docker inspect` dice si el worker murió por memoria (`OOMKilled`).
 2. Ajusta en `backend/.env` el valor que corresponda: más `ANALYSIS_REQUEST_TIMEOUT_SECONDS` para la espera; más `ANALYSIS_MAX_TOKENS` para respuestas cortadas, respetando el margen de arriba; para la memoria, más memoria para Docker o, si no puede ser, menos `ANALYSIS_CONTEXT_TOKENS`, también con el margen. Vuelve a levantar con `make up-prod`.
-3. Para probar el ajuste sin volver a pasar la clase por el servicio, mídela con `make measure-stages ... OUT=<carpeta>` y repite solo el análisis con `REUSE=1` y los valores nuevos ([§8](#medición-de-una-grabación-sin-la-api)): el informe da, por cada respuesta, sus segundos, por qué terminó y sus tokens.
+3. Para probar el ajuste sin volver a pasar la clase por el servicio, mídela con `make measure-stages PROD=1 ... OUT=<carpeta>` y repite solo el análisis con `REUSE=1` y los valores nuevos ([§8](#medición-de-una-grabación-sin-la-api)): el informe da, por cada respuesta, sus segundos, por qué terminó y sus tokens.
 4. Vuelve a subir la clase. Un trabajo en `failed` no se reintenta solo, y un envío con la misma `Idempotency-Key`, el mismo audio y los mismos metadatos devuelve el trabajo fallido: envíala sin clave o con otra. Desde la web no hace falta nada, porque no envía clave.
 
 Si cambias algún valor, anota el cambio y el motivo: son los datos que faltan para fijar los valores por defecto con más clases.
@@ -261,16 +263,16 @@ make rehearse AUDIO_DIR=../lote-noche-2 RUN=lote-diciembre   # se suma al mismo 
 
 ### Medición de una grabación sin la API
 
-`make measure-stages AUDIO=<archivo>` procesa una grabación con los modelos reales sin pasar por la API ni por la base de datos, cada etapa en su propio proceso dentro de la imagen del worker, con los modelos de `make models`, y solo imprime números: los segundos por minuto de audio y el pico de memoria de cada etapa, también del análisis. Es la forma de medir clases reales, que no deben pasar por la API. `DIARIZATION_MAX_SPEAKERS=<n>` es el tope de voces que busca la diarización (2 por defecto); el número de voces se sigue detectando.
+`make measure-stages AUDIO=<archivo> PROD=1` procesa una grabación con los modelos reales sin pasar por la API ni por la base de datos, cada etapa en su propio proceso dentro de la imagen del worker, con los modelos de `make models`, y solo imprime números: los segundos por minuto de audio y el pico de memoria de cada etapa, también del análisis. Es la forma de medir clases reales, que no deben pasar por la API. `DIARIZATION_MAX_SPEAKERS=<n>` es el tope de voces que busca la diarización (2 por defecto); el número de voces se sigue detectando.
 
-Sin más, no guarda nada de la grabación. Con `OUT=<carpeta>` deja en `<carpeta>/<nombre del audio sin extensión>/` la transcripción con sus hablantes (`transcript.json`), el análisis (`analysis.json`), los números de cada etapa (`stages.json`) y la salida en bruto de la transcripción y la diarización (`phrases.json` y `turns.json`). Con `REUSE=1` reutiliza esas dos salidas y solo repite el análisis, por ejemplo con otros `ANALYSIS_CONTEXT_TOKENS`, `ANALYSIS_MAX_TOKENS` o `ANALYSIS_REQUEST_TIMEOUT_SECONDS`, que acepta en la línea de comandos; el resto de la configuración la lee de `backend/.env` ([fallos del análisis](#fallos-del-análisis)). Arranca su propio llama-server: con el servicio levantado, mide sin trabajos en curso, porque dos análisis a la vez no caben en 8 GB. Con clases reales esa carpeta contiene datos personales: ponla fuera del repositorio y no la subas a ningún sitio.
+Sin más, no guarda nada de la grabación. Con `OUT=<carpeta>` deja en `<carpeta>/<nombre del audio sin extensión>/` la transcripción con sus hablantes (`transcript.json`), el análisis (`analysis.json`), los números de cada etapa (`stages.json`) y la salida en bruto de la transcripción y la diarización (`phrases.json` y `turns.json`). Con `REUSE=1` reutiliza esas dos salidas y solo repite el análisis, por ejemplo con otros `ANALYSIS_CONTEXT_TOKENS`, `ANALYSIS_MAX_TOKENS` o `ANALYSIS_REQUEST_TIMEOUT_SECONDS`, que acepta en la línea de comandos; el resto de la configuración la lee de `backend/.env` ([fallos del análisis](#fallos-del-análisis)). Arranca su propio llama-server: con el servicio levantado, mide sin trabajos en curso, porque dos análisis a la vez no caben en 8 GB. Con clases reales esa carpeta contiene datos personales: ponla fuera del repositorio y no la subas a ningún sitio. Con `PROD=1`, el contenedor escribe en ella como el usuario del worker de producción (uid 10001): en Linux, esa carpeta tiene que poder escribirla ese usuario; en Windows y macOS con Docker Desktop no hace falta nada.
 
-La API no acepta vídeo. `make extract-audio IN=<carpeta> OUT=<carpeta>` saca el audio de cada vídeo (`.mp4`, `.mkv`, `.mov`, `.webm`) (también con la extensión en mayúsculas) a Opus mono en Ogg, sin tocar los originales y saltando los que ya están extraídos, así que se puede relanzar tras un fallo. Los dos comandos se niegan a escribir dentro del repositorio.
+La API no acepta vídeo. `make extract-audio IN=<carpeta> OUT=<carpeta>`, que usa siempre la imagen de desarrollo del worker, saca el audio de cada vídeo (`.mp4`, `.mkv`, `.mov`, `.webm`) (también con la extensión en mayúsculas) a Opus mono en Ogg, sin tocar los originales y saltando los que ya están extraídos, así que se puede relanzar tras un fallo. Los dos comandos se niegan a escribir dentro del repositorio.
 
 ```sh
 make extract-audio IN=../grabaciones OUT=../audio
-make measure-stages AUDIO="../audio/clase 1.ogg" OUT=../resultados DIARIZATION_MAX_SPEAKERS=3
-make measure-stages AUDIO="../audio/clase 1.ogg" OUT=../resultados REUSE=1 ANALYSIS_REQUEST_TIMEOUT_SECONDS=7200
+make measure-stages PROD=1 AUDIO="../audio/clase 1.ogg" OUT=../resultados DIARIZATION_MAX_SPEAKERS=3
+make measure-stages PROD=1 AUDIO="../audio/clase 1.ogg" OUT=../resultados REUSE=1 ANALYSIS_REQUEST_TIMEOUT_SECONDS=7200
 ```
 
 ## 9. Límites
