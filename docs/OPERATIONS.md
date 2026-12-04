@@ -52,6 +52,15 @@ La base de datos, el audio y los modelos son los mismos con `make up` y con `mak
 
 La configuración de cada servicio está en `backend/.env` (plazo de revisión, conservación del audio, intentos, límites de subida y del análisis) y la de Compose, en el `.env` de la raíz (puertos, credenciales de la base y rutas de los volúmenes). Qué significa cada variable está en sus `.env.example` y en [ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos). Tras cambiar un `.env`, vuelve a ejecutar `make up-prod`, que recrea los contenedores afectados.
 
+### Junto a otra instalación
+
+Dos clones en el mismo equipo comparten contenedores, volúmenes (base de datos, audio y modelos) e imágenes si usan el mismo nombre de proyecto de Compose, aunque estén en carpetas distintas: restaurar una copia en uno sustituiría la base del otro. Para instalar uno aparte, por ejemplo para probar una versión sin tocar el que ya funciona, antes del primer `make up-prod` pon en el `.env` de la raíz del clon nuevo:
+
+- `COMPOSE_PROJECT_NAME` con otro nombre (por ejemplo `coteachprueba`): los volúmenes pasan a llamarse `<nombre>_db-data`, `<nombre>_audio-data` y `<nombre>_models-data`, y los comandos de esta guía que nombran `app_…` usan ese prefijo. Al no compartir `models-data`, ese clon necesita sus propios modelos o `INFERENCE_PIPELINE=fake`.
+- `BACKEND_PORT` y `FRONTEND_PORT` con puertos libres, porque los de la otra instalación ya están ocupados.
+
+Las variables exportadas en la shell tienen prioridad sobre el `.env`, tanto para Compose como para los puertos que usa el `Makefile`. Antes de levantar, comprueba que no queda ninguna de otra sesión con `env | grep -E 'COMPOSE_PROJECT_NAME|_PORT|AUTH_'` y quítala con `unset`.
+
 ## 3. Modelos de inferencia
 
 El worker transcribe con faster-whisper `small`, diariza con pyannote Community-1 y genera el repaso con Qwen3-8B Q4_K_M mediante llama.cpp, en CPU. Lee los modelos del volumen privado `models-data` y nunca los descarga mientras procesa una clase ([ADR-0003](ADR/0003-private-inference.md), [ADR-0006](ADR/0006-select-qwen3-8b-for-pedagogical-analysis.md)). Se preparan una vez por equipo:
@@ -110,7 +119,7 @@ Haz una copia antes de cada actualización ([§6](#6-actualización)) y antes de
 
 ### Restaurar
 
-`make db-restore FILE=<copia>` sustituye **toda** la base de datos por la de la copia, también la de desarrollo, que es la misma. Necesita `db` en marcha y los contenedores de `backend`, `worker` y `maintenance` creados, aunque estén parados, y comprueba primero que el archivo es una copia válida. Después pide escribir `RESTORE`; cualquier otra respuesta lo cancela sin cambiar nada.
+`make db-restore FILE=<copia>` sustituye **toda** la base de datos por la de la copia, también la de desarrollo, que es la misma. Necesita `db` en marcha y los contenedores de `backend`, `worker` y `maintenance` creados, aunque estén parados, y comprueba primero que el archivo es una copia válida. Después pide escribir `RESTORE`; cualquier otra respuesta lo cancela sin cambiar nada. Mientras `backend` vuelve a arrancar, el comando lo consulta cada segundo y pueden salir errores de `curl` como `Empty reply from server`: son normales mientras termine con `Database restored from …`.
 
 ```sh
 make db-backup                                        # por si hay que volver al estado actual
