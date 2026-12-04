@@ -47,7 +47,7 @@ CI_COMPOSE := $(COMPOSE)
 CI_COMPOSE_PROD := $(COMPOSE_PROD)
 endif
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e models models-check measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e up-prod-e2e models models-check measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -125,14 +125,23 @@ e2e-install: ## Install the browser of the end-to-end tests (once per machine)
 up-e2e: ## Run everything with Docker for make e2e: a 3-minute review period and a 5-second maintenance cycle
 	$(COMPOSE) -f compose.yaml -f compose.override.yaml -f compose.e2e.yaml up -d --build
 
-e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first time: make e2e-install)
-	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-e2e first."; exit 1; }
-	@curl -fsS -o /dev/null "http://localhost:$${FRONTEND_PORT:-5173}/" || { echo "The web is not up: run make up-e2e first."; exit 1; }
+up-prod-e2e: ## Run the production configuration with the short periods of make e2e, for make e2e PROD=1 (needs AUTH_SECRET)
+	$(COMPOSE_PROD) -f compose.e2e.yaml up -d --build
+
+# The web of make up-prod listens on 8080 unless FRONTEND_PORT says otherwise.
+E2E_FRONTEND_PORT := $(if $(FRONTEND_PORT),$(FRONTEND_PORT),$(if $(filter 1,$(PROD)),8080,5173))
+
+e2e: ## Run the end-to-end tests against `make up-e2e` with the models (first time: make e2e-install; PROD=1 against make up-prod-e2e)
+	@curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-e2e (or make up-prod-e2e with PROD=1) first."; exit 1; }
+	@curl -fsS -o /dev/null "http://localhost:$(E2E_FRONTEND_PORT)/" || { echo "The web is not up: run make up-e2e (or make up-prod-e2e with PROD=1) first."; exit 1; }
 	@$(MAKE) -s models-check PROD= \
 		|| { echo "The worker needs INFERENCE_PIPELINE=models and the models: run make models (docs/OPERATIONS.md, section 3)."; exit 1; }
 	@mkdir -p frontend/e2e/generated
+	@# The development worker has espeak-ng. make up-prod leaves its own worker image under the same name, so build the
+	@# development one first, apart from the run: the run writes the audio to stdout.
+	$(COMPOSE) build worker
 	$(COMPOSE) run --rm --no-deps -T worker sh scripts/pedagogical-two-voices.sh > frontend/e2e/generated/pedagogical-two-voices.ogg
-	$(MAKE) -C frontend e2e
+	FRONTEND_PORT=$(E2E_FRONTEND_PORT) $(MAKE) -C frontend e2e
 
 # --- Models: download once into the private volume of the worker ---
 
