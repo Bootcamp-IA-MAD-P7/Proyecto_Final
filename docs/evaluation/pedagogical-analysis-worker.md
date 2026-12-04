@@ -86,9 +86,8 @@ llama-server por falta de memoria antes de estar listo: si lo para una señal
 del sistema (el OOM killer) o si informa de que no pudo reservar memoria.
 Errores de configuración, integridad del GGUF, incompatibilidad, HTTP 4xx o
 salida no válida se propagan como `processing_failed`; no se reintentan
-inútilmente. En
-ambos casos no se persiste ni publica un análisis parcial, y los recursos del
-runtime se liberan al finalizar el intento.
+inútilmente. En ambos casos no se persiste ni publica un análisis parcial, y
+los recursos del runtime se liberan al finalizar el intento.
 
 ## Evidencia técnica privada
 
