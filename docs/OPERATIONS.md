@@ -64,8 +64,8 @@ En un equipo de operación, `make models`, `make models-check` y `make measure-s
 
 Con `PROD=1`, en Linux:
 
-- El contenedor corre como el uid 10001 y lee los archivos del equipo con sus permisos: un `backend/.env` con modo 600 o una carpeta de audio con modo 700 no se pueden leer (`make env` crea el `.env` con 644). En Windows y macOS, Docker Desktop no lo exige.
-- Tras `make models PROD=1`, el volumen de modelos solo lo lee ese usuario, así que en ese equipo usa `PROD=1` siempre: `make measure-stages` sin él no podría leerlo.
+- El contenedor corre como el uid 10001 y lee los archivos del equipo con sus permisos: un `backend/.env` con modo 600 o la carpeta de `AUDIO` que mide `measure-stages` con modo 700 no se pueden leer (`make env` crea el `.env` con 644). En Windows y macOS, Docker Desktop no lo exige.
+- Tras `make models PROD=1`, el volumen de modelos puede quedar legible solo por ese usuario, así que en ese equipo usa `PROD=1` siempre: `make measure-stages` sin él no podría leerlo.
 
 `make measure-stages PROD=1` usa el código de la imagen del worker que construyó el último `make up-prod`: tras actualizar el repositorio, vuelve a levantar `make up-prod` antes de medir.
 
@@ -179,7 +179,7 @@ Los modelos y sus revisiones están fijados en el código (`MODEL_REVISION` en `
 
 - **Decisión técnica:** cambiar de modelo, y no solo de revisión, necesita un ADR que reemplace al vigente ([ADR-0003](ADR/0003-private-inference.md), [ADR-0006](ADR/0006-select-qwen3-8b-for-pedagogical-analysis.md)).
 - **Evaluación de calidad:** para el análisis, el corpus sintético y la [rúbrica](evaluation/pedagogical-analysis-rubric.md), comparando con la evaluación que eligió el modelo actual ([evaluación en Kaggle](evaluation/kaggle-pedagogical-model-evaluation.md)); para transcripción y diarización, las métricas de [ARCHITECTURE §8](ARCHITECTURE.md#8-calidad-tests-ci-y-observabilidad). Los umbrales de aceptación siguen pendientes ([PRD §14](PRD.md#14-preguntas-abiertas)).
-- **Recursos:** `make measure-stages AUDIO=<archivo>` en el equipo de referencia, comparado con [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación). Un modelo que no cabe en la memoria de Docker no se adopta.
+- **Recursos:** `make measure-stages AUDIO=<archivo>` (con `PROD=1` si es un equipo de operación) en el equipo de referencia, comparado con [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación). Un modelo que no cabe en la memoria de Docker no se adopta.
 
 Con la versión publicada, se actualiza como cualquier otra, con `make models PROD=1` antes de levantar.
 
