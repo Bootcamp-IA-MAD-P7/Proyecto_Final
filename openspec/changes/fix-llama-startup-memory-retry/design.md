@@ -29,9 +29,10 @@
 ## Risks / Trade-offs
 
 - Un equipo que nunca tiene memoria suficiente gasta todos los intentos antes de `failed`. Está acotado por el máximo de intentos de E3, y el último intento ya queda `failed` no reintentable.
+- Un GGUF corrupto con tamaños absurdos puede hacer que llama.cpp informe de `failed to allocate` y reintentarse hasta agotar los intentos en vez de fallar al primero. Es raro, está acotado igual que el caso anterior, y `make models` descarga los GGUF de revisiones fijadas.
 - Una parada por señal ajena a la memoria (por ejemplo, un `SIGTERM` al parar el contenedor) también se reintenta, lo que es correcto para un fallo del entorno.
 - Los textos de stderr dependen de la versión de llama.cpp fijada (b9879); si cambian, el caso por señal sigue cubierto.
 
 ## Delta de specs
 
-`fix-analysis-timeout-error-classification` también modifica `Fallo seguro del análisis` y aún no está archivado. El delta de este cambio incluye su escenario de agotamiento de tiempo, ya implementado en `dev`, para que el requisito sincronizado no lo pierda archive el que archive primero.
+`fix-analysis-timeout-error-classification` también modifica `Fallo seguro del análisis` y aún no está archivado. Como un MODIFIED reemplaza el requisito entero, los dos deltas llevan el mismo requisito completo: el de este cambio incluye el escenario de agotamiento de tiempo, ya implementado en `dev`, y el de aquel se actualiza con la frase y los escenarios de este. Así el requisito sincronizado es el mismo archive el que archive último.
