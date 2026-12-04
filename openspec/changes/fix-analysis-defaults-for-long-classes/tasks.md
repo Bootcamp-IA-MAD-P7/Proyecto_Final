@@ -24,5 +24,5 @@
 
 **Depende de:** 1
 
-- [ ] 2.1 Ejecutar `verify` del cambio completo y corregir los hallazgos dentro del alcance; verificar que el resultado queda en verde.
-- [ ] 2.2 Ejecutar `sync` y `archive`; verificar que el cambio queda archivado y la spec `pedagogical-analysis` incluye el nuevo requisito.
+- [x] 2.1 Ejecutar `verify` del cambio completo y corregir los hallazgos dentro del alcance; verificar que el resultado queda en verde.
+- [x] 2.2 Ejecutar `sync` y `archive`; verificar que el cambio queda archivado y la spec `pedagogical-analysis` incluye el nuevo requisito.
