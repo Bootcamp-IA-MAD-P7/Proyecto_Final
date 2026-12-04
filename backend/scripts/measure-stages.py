@@ -232,7 +232,7 @@ def main(audio: Path, out: Path | None = None, *, reuse: bool = False) -> None:
         models.main("check")
     except SystemExit as error:
         hint = (
-            "run make models (README, Modelos de inferencia)"
+            "run make models (docs/OPERATIONS.md, section 3)"
             if "models not downloaded" in str(error)
             else "set INFERENCE_PIPELINE=models in backend/.env"
         )
