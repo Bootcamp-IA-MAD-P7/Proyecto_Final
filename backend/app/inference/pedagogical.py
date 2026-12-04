@@ -15,6 +15,7 @@ from app.inference.llama_runtime import (
     JsonRequest,
     LlamaCppServer,
     LlamaCppSettings,
+    LlamaServerInterrupted,
     post_json,
 )
 from app.inference.pedagogical_prompt import (
@@ -109,6 +110,9 @@ class PedagogicalAnalyzer:
         except PipelineError:
             self.close()
             raise
+        except LlamaServerInterrupted as error:
+            self.close()
+            raise _unavailable() from error
         except (OSError, TimeoutError, URLError) as error:
             self.close()
             if _is_transient_transport(error):

@@ -14,6 +14,11 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 JsonRequest = Callable[[str, Mapping[str, object]], Mapping[str, object]]
+MEMORY_FAILURE_MARKERS = ("failed to allocate", "out of memory")
+
+
+class LlamaServerInterrupted(RuntimeError):
+    """llama-server stopped before becoming ready for an environment reason, such as memory."""
 
 
 def cgroup_peak_memory_mib(root: Path = Path("/sys/fs/cgroup")) -> float | None:
@@ -169,7 +174,14 @@ class LlamaCppServer:
             self._stderr_thread.join(timeout=1)
 
     def _startup_error(self) -> RuntimeError:
-        if any("address already in use" in line.lower() for line in self._stderr_tail):
+        stderr = [line.lower() for line in self._stderr_tail]
+        returncode = self._process.poll() if self._process is not None else None
+        # A signal (SIGKILL from the OOM killer) or a failed allocation is transient (#156).
+        if returncode is not None and returncode < 0:
+            return LlamaServerInterrupted(f"llama.cpp server was stopped by signal {-returncode}")
+        if any(marker in line for line in stderr for marker in MEMORY_FAILURE_MARKERS):
+            return LlamaServerInterrupted("llama.cpp server ran out of memory while starting")
+        if any("address already in use" in line for line in stderr):
             return RuntimeError(f"llama.cpp server port {self._port} is already in use")
         return RuntimeError("llama.cpp server stopped before becoming ready")
 
