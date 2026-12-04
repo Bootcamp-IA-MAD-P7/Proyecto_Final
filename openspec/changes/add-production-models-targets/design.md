@@ -35,6 +35,10 @@
 
 ## Risks / Trade-offs
 
-- Un volumen `models-data` creado antes por el worker de desarrollo no es escribible por el usuario de producción: `make models PROD=1` fallaría por permisos. En un equipo que solo usa `make up-prod`, el volumen lo crea el worker de producción y no pasa; la guía lo indicará.
+- Un volumen `models-data` creado antes por el worker de desarrollo no es escribible por el usuario de producción: `make models PROD=1` fallaría por permisos. En un equipo que solo usa `make up-prod`, el volumen lo crea el worker de producción y no pasa; el caso general lo resuelve #153, que da los volúmenes al usuario de producción al arrancar.
 - El volumen de modelos de producción solo lo puede leer el usuario `app` (permisos 700). Por eso, con `PROD=1`, `make measure-stages` no cambia el usuario del contenedor al del equipo, como sí hace en desarrollo en Linux para escribir en `OUT`. En Linux, `OUT` tiene que admitir escritura del uid 10001; en Windows y macOS, Docker Desktop no lo exige.
+- En Linux, el contenedor de producción (uid 10001) monta archivos del equipo con sus permisos: `backend/.env` con modo 600, o una carpeta de `AUDIO` con modo 700, no se pueden leer con `PROD=1`. `make env` crea el `.env` con 644.
+- Al revés, tras `make models PROD=1` en Linux el volumen de modelos queda del uid 10001 con modo 700, y `make measure-stages OUT=…` sin `PROD=1`, que cambia el usuario al del equipo, no podrá leerlo. Basta con usar `PROD=1` de forma coherente en ese equipo.
+- Con `PROD=1`, `measure-stages` usa `backend/scripts/` de la copia de trabajo y `app/` de la imagen `worker` construida por el último `make up-prod`. Tras actualizar el repositorio hay que volver a levantar `make up-prod` antes de medir.
+- `make e2e` llama a `models-check` con `PROD=` para seguir en desarrollo aunque `PROD=1` venga del entorno.
 - `$(COMPOSE_PROD)` sin `AUTH_SECRET` falla al interpolar, con el mismo mensaje que `make up-prod`.
