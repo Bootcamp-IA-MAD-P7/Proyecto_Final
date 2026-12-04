@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Regression of #87: worker and maintenance start only after backend has applied the migrations.
+# Regression of #153: in production, backend, worker and maintenance start only after volume-owner
+# has given the shared volumes to the production user.
 # Usage: test-compose-startup-order.sh [repository root]   (default: this repository)
 set -euo pipefail
 
@@ -39,7 +41,8 @@ import json
 import sys
 
 name, target = sys.argv[1], sys.argv[2]
-services = json.load(sys.stdin)["services"]
+config = json.load(sys.stdin)
+services = config["services"]
 backend = services["backend"]
 errors = []
 if backend.get("build", {}).get("target") != target:
@@ -54,6 +57,21 @@ for service in ("worker", "maintenance"):
     condition = services[service].get("depends_on", {}).get("backend", {}).get("condition")
     if condition != "service_healthy":
         errors.append(f"{service} must depend on backend with condition service_healthy")
+if name == "production":
+    owner = services.get("volume-owner")
+    if owner is None:
+        errors.append("volume-owner must give the shared volumes to the production user (#153)")
+    else:
+        if owner.get("network_mode") != "none":
+            errors.append("volume-owner must run without network (network_mode: none)")
+        # Compose names the backend image <project>-backend; reusing it adds no build or pull.
+        backend_image = config["name"] + "-backend"
+        if "build" in owner or owner.get("image") != backend_image:
+            errors.append("volume-owner must reuse the backend image without a build of its own")
+    for service in ("backend", "worker", "maintenance"):
+        condition = services[service].get("depends_on", {}).get("volume-owner", {}).get("condition")
+        if condition != "service_completed_successfully":
+            errors.append(f"{service} must depend on volume-owner with condition service_completed_successfully")
 for error in errors:
     print(f"{name}: {error}", file=sys.stderr)
 sys.exit(1 if errors else 0)

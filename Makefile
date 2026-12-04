@@ -108,7 +108,7 @@ ci-auth-secret-regression: ## Verify the CI-only authentication secret is epheme
 ci-version-regression: ## Verify the beta tags the CI computes from the commit types and the Release-As footer
 	@bash .github/scripts/test-version.sh
 
-ci-startup-order-regression: env ## Verify worker and maintenance start after backend applies the migrations (#87)
+ci-startup-order-regression: env ## Verify worker and maintenance start after backend applies the migrations (#87) and production after volume-owner (#153)
 	@bash .github/scripts/test-compose-startup-order.sh
 
 ci-cache-regression: env ## Verify the CI layer cache covers every built image and only applies with CI_CACHE=gha (#114)
