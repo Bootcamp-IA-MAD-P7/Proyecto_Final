@@ -112,7 +112,7 @@ make e2e           # con los puertos del .env de la raíz
 
 #### Ensayo por lotes, audio y copias
 
-`make rehearse` (ensayo por lotes con informe numérico), `make measure-stages` y `make extract-audio` (medición de una grabación sin la API), la purga del audio y cómo comprobarla, y `make db-backup` y `make db-restore` están en la [guía de operación](docs/OPERATIONS.md). Con `make up` e `INFERENCE_PIPELINE=fake`, el ensayo sirve para probarlo en cualquier equipo. Dónde vive el audio y cómo se configura su volumen está en [ARCHITECTURE §7](docs/ARCHITECTURE.md#7-entorno-local-y-operación).
+`make rehearse` (ensayo por lotes con informe numérico), `make measure-stages` y `make extract-audio` (medición de una grabación sin la API), la purga del audio y cómo comprobarla, y `make db-backup` y `make db-restore` están en la [guía de operación](docs/OPERATIONS.md). Con `make up` e `INFERENCE_PIPELINE=fake`, el ensayo sirve para probarlo en cualquier equipo. Dónde vive el audio y cómo se configura su volumen está en [ARCHITECTURE §7](docs/ARCHITECTURE.md#7-entorno-local-y-operación); para ejecutar el servicio sin Compose, `backend/.env` usa `data/audio`.
 
 ## Contribuir
 

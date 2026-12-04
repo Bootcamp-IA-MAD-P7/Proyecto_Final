@@ -7,7 +7,7 @@ Todos los comandos se ejecutan en la raíz del clon, con Bash (en Windows, Git B
 ## 1. Requisitos del equipo
 
 - **Herramientas:** Git, Docker con Compose, `make`, `curl` y `openssl`. Cómo instalar `make` en Windows está en el [README](../README.md#herramientas); Git Bash ya trae `curl` y `openssl`. No hacen falta Node.js, Python, GitHub CLI ni OpenSpec: todo se ejecuta en contenedores.
-- **Memoria para Docker:** al menos los 8 GB del equipo de referencia. En Docker Desktop se fija en *Settings → Resources* o, con el backend WSL2, en `.wslconfig`. El worker carga un modelo cada vez y su pico es el de la etapa mayor, el análisis con llama-server: en el ensayo con clases reales de hasta una hora rondó los 7 GiB, cerca del límite ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Clases más largas o con más texto no se han medido y pueden superarlo ([fallos del análisis](#fallos-del-análisis)). Un equipo con 4 GB para Docker no puede procesar clases ([límites](#9-límites)).
+- **Memoria para Docker:** al menos los 8 GB del equipo de referencia. En Docker Desktop se fija en *Settings → Resources* o, con el backend WSL2, en `.wslconfig`. El worker carga un modelo cada vez y su pico es el de la etapa mayor, el análisis con llama-server, que en el ensayo con clases reales de hasta una hora quedó cerca de ese límite ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Clases más largas o con más texto no se han medido y pueden superarlo ([fallos del análisis](#fallos-del-análisis)). Un equipo con 4 GB para Docker no puede procesar clases ([límites](#9-límites)).
 - **CPU:** basta, el worker no usa GPU. En el equipo de referencia, procesar una clase con el análisis cuesta casi el doble de lo que dura ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)).
 - **Disco:** las imágenes, los modelos (el mayor es el GGUF de Qwen3-8B), el audio de 14 días, que depende del formato que envíe CoTeach, y la base de datos, que apenas crece. Las cifras por clase y para 14 días están en [ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación).
 - **Red:** solo para construir las imágenes y descargar los modelos. Después, el worker procesa sin red ([ADR-0003](ADR/0003-private-inference.md)).
@@ -138,7 +138,7 @@ Las versiones estables se publican en [Releases](https://github.com/Bootcamp-IA-
    git switch --detach vX.Y.Z
    ```
 
-4. Si las notas de la versión cambian una revisión de modelo, ejecuta `make models` antes de levantar, para que el worker nuevo no reciba clases sin el modelo. Si cambian valores por defecto de `backend/.env.example`, cópialos a tu `backend/.env`: `make env` no toca un `.env` que ya existe, y el servicio usa lo que diga el tuyo.
+4. Si las notas de la versión cambian una revisión de modelo, ejecuta `make models` antes de levantar, para que el worker nuevo no reciba clases sin el modelo. Si cambian valores por defecto de algún `.env.example` (el de la raíz, `backend/` o `frontend/`), cópialos a tu `.env`: `make env` no toca un `.env` que ya existe, y el servicio usa lo que diga el tuyo.
 5. Vuelve a levantar con `make up-prod`. Reconstruye las imágenes, y `backend` aplica las migraciones al arrancar, antes de que arranquen el worker y `maintenance`. Con modelos nuevos, el evento `stage model` del log del worker confirma la revisión de cada etapa.
 6. Comprueba el arranque como en la [puesta en marcha](#2-puesta-en-marcha) y procesa una clase de prueba.
 
@@ -208,31 +208,33 @@ Problemas habituales:
 - **Los trabajos terminan en `failed` con `processing_unavailable`:** faltan los modelos o no cabe uno en memoria. Comprueba los modelos y la memoria de Docker.
 - **El worker se reinicia en mitad de una clase** (`docker inspect` da `OOMKilled` o el código 137): se ha quedado sin memoria. El trabajo vuelve a la cola al arrancar, pero solo hasta `MAX_ATTEMPTS` (3): después queda en `failed` con `processing_failed`. Una clase que termina así tras varios reinicios del worker no cabe en la memoria de Docker; dale más memoria o recórtala.
 - **`worker` y `maintenance` no arrancan:** esperan a que `backend` esté `healthy`. Mira los logs de `backend` y de `db`.
-- **Subir una clase da `internal_error` (500) y el log de `backend` dice `Permission denied` en `/app/data/audio`:** el volumen del audio lo creó antes `make up`, cuyos contenedores corren como root, y los de `make up-prod` corren como el usuario `app` (uid 10001). Es un fallo conocido ([#153](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/153)); mientras no esté corregido, dale el volumen a ese usuario con el servicio parado: `docker run --rm -v app_audio-data:/a alpine:3 chown -R 10001:10001 /a`.
+- **Subir una clase da `internal_error` (500) y el log de `backend` dice `Permission denied` en `/app/data/audio`:** el volumen del audio lo creó antes `make up`, cuyos contenedores corren como root, y los de `make up-prod` corren como el usuario `app` (uid 10001). Es un fallo conocido ([#153](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/153)); mientras no esté corregido, dale el volumen a ese usuario con el servicio parado: `docker run --rm -v app_audio-data:/a alpine:3 chown -R 10001:10001 /a` (descarga la imagen `alpine:3` si no está, así que necesita red).
 - **La web no carga datos:** la API y la web deben ir en los puertos de `BACKEND_PORT` y `FRONTEND_PORT` con los que se construyó la web; si los cambias, vuelve a ejecutar `make up-prod`.
 
 Los estados de un trabajo y los códigos de error están en el [contrato de la API](CONTRACTS/coteach-ai-api.md).
 
 ### Fallos del análisis
 
-El análisis con Qwen3-8B es la etapa más larga y la que más memoria usa, y se ha probado con pocas clases: las tres reales y el debate del ensayo de E6, de hasta una hora ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Una clase con más texto por minuto, más larga o con una respuesta de Qwen fuera de lo habitual puede hacerlo fallar por tres valores de `backend/.env`:
+El análisis con Qwen3-8B es la etapa más larga y la que más memoria usa, y se ha probado con pocas clases: las tres reales y el debate del ensayo de E6, de hasta una hora ([ARCHITECTURE §7](ARCHITECTURE.md#7-entorno-local-y-operación)). Una clase con más texto por minuto, más larga o con una respuesta de Qwen fuera de lo habitual puede hacerlo fallar por tres valores de `backend/.env`, cuyos valores por defecto y su motivo están en `backend/.env.example`:
 
-| Variable | Por defecto | Qué limita | Si se queda corta |
-|---|---|---|---|
-| `ANALYSIS_CONTEXT_TOKENS` | 8192 | El contexto de llama-server: el fragmento de transcripción, las instrucciones y la respuesta | La clase se parte en más fragmentos; si una sola intervención no cabe, el trabajo falla con `processing_failed` |
-| `ANALYSIS_MAX_TOKENS` | 4096 | Los tokens de cada respuesta de Qwen; tiene que ser menor que el contexto | La respuesta se corta, el JSON queda incompleto y el trabajo falla con `processing_failed`, sin reintentos |
-| `ANALYSIS_REQUEST_TIMEOUT_SECONDS` | 3600 | La espera por cada respuesta | La espera vence y el trabajo falla con `processing_failed`, sin reintentos |
+| Variable | Qué limita | Si se queda corta |
+|---|---|---|
+| `ANALYSIS_CONTEXT_TOKENS` | El contexto de llama-server: las instrucciones, el fragmento de transcripción y la respuesta | La clase se parte en más fragmentos, y tarda más |
+| `ANALYSIS_MAX_TOKENS` | Los tokens de cada respuesta de Qwen | La respuesta se corta, el JSON queda incompleto y el trabajo falla con `processing_failed` («El análisis pedagógico generado no es válido»), sin reintentos |
+| `ANALYSIS_REQUEST_TIMEOUT_SECONDS` | La espera por cada respuesta | La espera vence y el trabajo falla con `processing_failed` («El análisis pedagógico ha agotado el tiempo disponible»), sin reintentos |
 
-Los valores por defecto son los que terminaron todas las clases del ensayo, con respuestas de 2 a 5 minutos. Si tu `backend/.env` se creó antes de que cambiaran, puede tener los antiguos (4096, 1024 y 600), que cortaban las clases de una hora: compáralo con `backend/.env.example`.
+Los tres están atados: `ANALYSIS_MAX_TOKENS` más `ANALYSIS_CONTEXT_OVERHEAD_TOKENS` (512) tiene que quedar por debajo de `ANALYSIS_CONTEXT_TOKENS`. Si no, ni `backend`, ni el worker, ni `maintenance` arrancan, porque los tres leen `backend/.env`. Y lo que se reserva a la respuesta se le quita al fragmento: subir `ANALYSIS_MAX_TOKENS` sin subir el contexto parte la clase en más fragmentos.
 
-La memoria es el cuarto límite. El pico del worker es el de llama-server, y crece con el contexto. Si se pasa de la memoria de Docker, el sistema mata llama-server, y el trabajo se reintenta como `processing_unavailable`, o mata el worker entero ([problemas habituales](#7-diagnóstico)). Un pico puntual puede tumbar el proceso aunque la misma clase pasara antes.
+Los valores por defecto son los que terminaron todas las clases del ensayo. Si tu `backend/.env` se creó antes de que cambiaran, conserva los antiguos, que cortaban las clases de una hora: compáralo con `backend/.env.example` ([§6](#del-servicio)).
+
+La memoria es el cuarto límite. El pico del worker es el de llama-server, y crece con el contexto. Si se pasa de la memoria de Docker, el sistema mata llama-server o el worker entero. Si lo mata durante una respuesta, el trabajo se reintenta como `processing_unavailable`; si es al arrancar llama-server, falla con `processing_failed`; y si mata el worker, el trabajo vuelve a la cola hasta agotar sus intentos ([problemas habituales](#7-diagnóstico)).
 
 Si una clase falla en el análisis:
 
-1. Mira en el log del worker el `error_code` de `job failed` y el `job stage finished` de `analyzing`, con su duración: una duración cercana a `ANALYSIS_REQUEST_TIMEOUT_SECONDS` indica la espera; un `OOMKilled` del worker o reintentos con `processing_unavailable`, la memoria.
-2. Ajusta en `backend/.env` el valor que corresponda: más `ANALYSIS_REQUEST_TIMEOUT_SECONDS` para la espera; más `ANALYSIS_MAX_TOKENS` para respuestas cortadas, sin llegar al contexto; para la memoria, más memoria para Docker o, si no puede ser, menos `ANALYSIS_CONTEXT_TOKENS`, sabiendo que la clase se parte en más fragmentos y tarda más. Vuelve a levantar con `make up-prod`.
+1. Averigua la causa. El log del worker da el `error_code` de `job failed` y si hubo reintentos con `processing_unavailable`; el mensaje del error, en la API o en la web, distingue la espera vencida de la respuesta cortada; y `docker inspect` dice si el worker murió por memoria (`OOMKilled`).
+2. Ajusta en `backend/.env` el valor que corresponda: más `ANALYSIS_REQUEST_TIMEOUT_SECONDS` para la espera; más `ANALYSIS_MAX_TOKENS` para respuestas cortadas, respetando el margen de arriba; para la memoria, más memoria para Docker o, si no puede ser, menos `ANALYSIS_CONTEXT_TOKENS`, también con el margen. Vuelve a levantar con `make up-prod`.
 3. Para probar el ajuste sin volver a pasar la clase por el servicio, mídela con `make measure-stages ... OUT=<carpeta>` y repite solo el análisis con `REUSE=1` y los valores nuevos ([§8](#medición-de-una-grabación-sin-la-api)): el informe da, por cada respuesta, sus segundos, por qué terminó y sus tokens.
-4. Vuelve a subir la clase. Un trabajo en `failed` no se reintenta solo.
+4. Vuelve a subir la clase. Un trabajo en `failed` no se reintenta solo, y un envío con la misma `Idempotency-Key` y el mismo audio devuelve el trabajo fallido: envíala sin clave o con otra. Desde la web no hace falta nada, porque no envía clave.
 
 Si cambias algún valor, anota el cambio y el motivo: son los datos que faltan para fijar los valores por defecto con más clases.
 
@@ -259,11 +261,11 @@ make rehearse AUDIO_DIR=../lote-noche-2 RUN=lote-diciembre   # se suma al mismo 
 
 ### Medición de una grabación sin la API
 
-`make measure-stages AUDIO=<archivo>` procesa una grabación con los modelos reales sin pasar por la API ni por la base de datos, cada etapa en su propio proceso dentro de la imagen del worker, y solo imprime números: los segundos por minuto de audio y el pico de memoria de cada etapa, también del análisis. Es la forma de medir clases reales, que no deben pasar por la API. `DIARIZATION_MAX_SPEAKERS=<n>` es el tope de voces que busca la diarización (2 por defecto); el número de voces se sigue detectando.
+`make measure-stages AUDIO=<archivo>` procesa una grabación con los modelos reales sin pasar por la API ni por la base de datos, cada etapa en su propio proceso dentro de la imagen del worker, con los modelos de `make models`, y solo imprime números: los segundos por minuto de audio y el pico de memoria de cada etapa, también del análisis. Es la forma de medir clases reales, que no deben pasar por la API. `DIARIZATION_MAX_SPEAKERS=<n>` es el tope de voces que busca la diarización (2 por defecto); el número de voces se sigue detectando.
 
-Sin más, no guarda nada de la grabación. Con `OUT=<carpeta>` deja en `<carpeta>/<nombre del audio>/` la transcripción con sus hablantes (`transcript.json`), el análisis (`analysis.json`), los números de cada etapa (`stages.json`) y la salida en bruto de la transcripción y la diarización (`phrases.json` y `turns.json`). Con `REUSE=1` reutiliza esas dos salidas y solo repite el análisis, por ejemplo con otros valores de `ANALYSIS_*` ([fallos del análisis](#fallos-del-análisis)). Con clases reales esa carpeta contiene datos personales: ponla fuera del repositorio y no la subas a ningún sitio.
+Sin más, no guarda nada de la grabación. Con `OUT=<carpeta>` deja en `<carpeta>/<nombre del audio sin extensión>/` la transcripción con sus hablantes (`transcript.json`), el análisis (`analysis.json`), los números de cada etapa (`stages.json`) y la salida en bruto de la transcripción y la diarización (`phrases.json` y `turns.json`). Con `REUSE=1` reutiliza esas dos salidas y solo repite el análisis, por ejemplo con otros `ANALYSIS_CONTEXT_TOKENS`, `ANALYSIS_MAX_TOKENS` o `ANALYSIS_REQUEST_TIMEOUT_SECONDS`, que acepta en la línea de comandos; el resto de la configuración la lee de `backend/.env` ([fallos del análisis](#fallos-del-análisis)). Arranca su propio llama-server: con el servicio levantado, mide sin trabajos en curso, porque dos análisis a la vez no caben en 8 GB. Con clases reales esa carpeta contiene datos personales: ponla fuera del repositorio y no la subas a ningún sitio.
 
-La API no acepta vídeo. `make extract-audio IN=<carpeta> OUT=<carpeta>` saca el audio de cada vídeo (`.mp4`, `.mkv`, `.mov`, `.webm`) a Opus mono en Ogg, sin tocar los originales. Los dos comandos se niegan a escribir dentro del repositorio.
+La API no acepta vídeo. `make extract-audio IN=<carpeta> OUT=<carpeta>` saca el audio de cada vídeo (`.mp4`, `.mkv`, `.mov`, `.webm`) (también con la extensión en mayúsculas) a Opus mono en Ogg, sin tocar los originales y saltando los que ya están extraídos, así que se puede relanzar tras un fallo. Los dos comandos se niegan a escribir dentro del repositorio.
 
 ```sh
 make extract-audio IN=../grabaciones OUT=../audio
@@ -285,7 +287,7 @@ make measure-stages AUDIO="../audio/clase 1.ogg" OUT=../resultados REUSE=1 ANALY
 
 ## 10. Demo local
 
-Procesar una clase tarda casi lo que dura, así que la demo enseña clases ya procesadas y el plan B es restaurar una copia.
+Procesar una clase cuesta casi el doble de lo que dura, así que la demo enseña clases ya procesadas y el plan B es restaurar una copia.
 
 ### Preparar
 
