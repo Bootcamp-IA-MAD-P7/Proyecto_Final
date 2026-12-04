@@ -31,7 +31,7 @@ Primero, un esqueleto que se levanta en local con Docker, con el contrato v0.1, 
 - **Resultado:** el profesorado sube una grabación desde la web; el servicio la guarda de forma privada, crea un trabajo duradero, muestra su progreso y purga el audio a los 14 días.
 - **Requisitos:** RF-01, RNF-02, RNF-05
 - **Depende de:** E1, porque usa su estructura, su contrato y su despliegue.
-- **Funcionalidades:** [`add-class-reception`](../openspec/changes/add-class-reception/)
+- **Funcionalidades:** [`add-class-reception`](../openspec/changes/archive/2026-11-27-add-class-reception/)
 
 ### E3 — Transcripción diarizada consultable · Issue: [#3](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/3)
 
@@ -45,7 +45,7 @@ Primero, un esqueleto que se levanta en local con Docker, con el contrato v0.1, 
 - **Resultado:** a partir de la transcripción se generan el repaso por categorías y el resumen general, y la web los muestra junto a la transcripción.
 - **Requisitos:** RF-03, RF-04
 - **Depende de:** E3, porque analiza su transcripción.
-- **Funcionalidades:** [`add-pedagogical-analysis`](../openspec/changes/add-pedagogical-analysis/)
+- **Funcionalidades:** [`add-pedagogical-analysis`](../openspec/changes/archive/2026-12-01-add-pedagogical-analysis/)
 
 ## Hito 2 — Revisión, publicación y entrega (presentación del 15 de diciembre)
 
@@ -56,7 +56,7 @@ Primero, un esqueleto que se levanta en local con Docker, con el contrato v0.1, 
 - **Resultado:** el profesorado corrige y aprueba el resultado, o este se publica solo al vencer el plazo configurado; el alumnado autorizado consulta únicamente lo publicado de su clase.
 - **Requisitos:** RF-05, RNF-01
 - **Depende de:** E1, porque trabaja sobre el contrato y el resultado de ejemplo; puede empezar antes del 11 en paralelo a E3 y E4. Su integración final necesita E4.
-- **Funcionalidades:** [`add-review-and-publication`](../openspec/changes/add-review-and-publication/)
+- **Funcionalidades:** [`add-review-and-publication`](../openspec/changes/archive/2026-12-02-add-review-and-publication/)
 
 ### E6 — Ensayo con un lote de clases y entrega · Issue: [#8](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/8)
 
