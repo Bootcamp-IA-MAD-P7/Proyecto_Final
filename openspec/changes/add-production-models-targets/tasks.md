@@ -8,6 +8,7 @@
 - Usan el mismo volumen `models-data` que el worker de producción.
 - Sin `PROD=1`, los tres objetivos y `make e2e` se comportan como hasta ahora.
 - `make help` documenta `PROD=1`.
+- La guía de operación (`docs/OPERATIONS.md`, que llega con el PR #159) refleja la configuración de cada objetivo; ese PR cierra #163.
 
 **Depende de:** —
 
@@ -23,5 +24,5 @@
 
 **Depende de:** 1
 
-- [ ] 2.1 Ejecutar `verify` del cambio completo y corregir los hallazgos dentro del alcance.
-- [ ] 2.2 Archivar con `--skip-specs`; verificar que el commit de archive solo contiene el archivo del cambio.
+- [x] 2.1 Ejecutar `verify` del cambio completo y corregir los hallazgos dentro del alcance.
+- [x] 2.2 Archivar con `--skip-specs`; verificar que el commit de archive solo contiene el archivo del cambio.
