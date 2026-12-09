@@ -21,20 +21,21 @@ const futureCopy = demoContentEnabled
 const november2026 = ["26", "27", "28", "29", "30", "31", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "1", "2", "3", "4", "5", "6"];
 
 function CalendarAndSessions() {
+  const demo = demoContentEnabled;
   return <aside className={styles.sidebar} aria-label="Información demostrativa de aprendizaje">
     <DemoSurface label="Calendario">
       <Card className={styles.futureCard}>
-        <div className={styles.cardHeading}><h2><Icon name="calendar" />Noviembre 2026</h2></div>
-        <div aria-label="Calendario demostrativo" className={styles.calendar}>
+        <div className={styles.cardHeading}><h2><Icon name="calendar" />{demo ? "Noviembre 2026" : "Calendario"}</h2></div>
+        {demo ? <div aria-label="Calendario demostrativo" className={styles.calendar}>
           {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((day) => <strong key={day}>{day}</strong>)}
           {november2026.map((day, index) => <span className={[index < 6 || index > 35 ? styles.outsideMonth : "", index === 25 ? styles.calendarMarked : ""].filter(Boolean).join(" ")} key={`${day}-${index}`}>{day}</span>)}
-        </div>
+        </div> : <p>El calendario estará disponible próximamente.</p>}
       </Card>
     </DemoSurface>
     <DemoSurface label="Sesiones">
       <Card className={styles.futureCard}>
         <div className={styles.cardHeading}><h2><Icon name="document" />Mis sesiones</h2></div>
-        <div className={styles.session}><time>20<br /><small>NOV</small></time><p><strong>{futureCopy.session}</strong><span>{futureCopy.detail}</span></p></div>
+        {demo ? <div className={styles.session}><time>20<br /><small>NOV</small></time><p><strong>{futureCopy.session}</strong><span>{futureCopy.detail}</span></p></div> : <p>Las sesiones estarán disponibles próximamente.</p>}
       </Card>
     </DemoSurface>
   </aside>;
