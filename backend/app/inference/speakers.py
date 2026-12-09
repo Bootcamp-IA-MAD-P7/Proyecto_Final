@@ -8,6 +8,7 @@ from app.contract import Segment, Speaker, Transcript
 from app.inference.types import Phrase, Turn, Word
 
 NEAREST_TURN_MS = 1000
+MIN_PIECE_MS = 1000
 NO_TURNS_VOICE = "only-voice"
 
 
@@ -65,7 +66,46 @@ def _pieces(phrase: Phrase, turns: list[Turn]) -> list[_Piece]:
             pieces[-1] = _Piece(voice, last.start_ms, word.end_ms, f"{last.text} {word.text}")
         else:
             pieces.append(_Piece(voice, word.start_ms, word.end_ms, word.text))
+    return _absorb_short_pieces(pieces)
+
+
+def _join(first: _Piece, second: _Piece, voice: str) -> _Piece:
+    return _Piece(voice, first.start_ms, second.end_ms, f"{first.text} {second.text}")
+
+
+def _absorb_short_pieces(pieces: list[_Piece]) -> list[_Piece]:
+    """Join to a neighbouring voice every stretch of a phrase shorter than MIN_PIECE_MS.
+
+    A real change of voice inside one recognized phrase lasts longer than the short turns
+    diarization detects in breaths, fillers and brief overlaps (#174). The shortest stretch goes
+    first, into its longer neighbour (the previous one on a tie), until none is left.
+    """
+    pieces = list(pieces)
+    while len(pieces) > 1:
+        index = min(range(len(pieces)), key=lambda i: pieces[i].end_ms - pieces[i].start_ms)
+        piece = pieces[index]
+        if piece.end_ms - piece.start_ms >= MIN_PIECE_MS:
+            break
+        before = pieces[index - 1] if index > 0 else None
+        after = pieces[index + 1] if index + 1 < len(pieces) else None
+        if before is not None and (
+            after is None or before.end_ms - before.start_ms >= after.end_ms - after.start_ms
+        ):
+            pieces[index - 1 : index + 1] = [_join(before, piece, before.voice)]
+        elif after is not None:
+            pieces[index : index + 2] = [_join(piece, after, after.voice)]
+        pieces = _merge_same_voice(pieces)
     return pieces
+
+
+def _merge_same_voice(pieces: list[_Piece]) -> list[_Piece]:
+    merged: list[_Piece] = []
+    for piece in pieces:
+        if merged and merged[-1].voice == piece.voice:
+            merged[-1] = _join(merged[-1], piece, piece.voice)
+        else:
+            merged.append(piece)
+    return merged
 
 
 def assign_speakers(phrases: list[Phrase], turns: list[Turn]) -> Transcript:

@@ -24,10 +24,10 @@ class FakePipeline:
     def __init__(self, output: object | None = None, error: Exception | None = None) -> None:
         self.output = output
         self.error = error
-        self.calls: list[tuple[str, int | None]] = []
+        self.calls: list[tuple[str, dict[str, int]]] = []
 
-    def __call__(self, audio: str, max_speakers: int | None = None) -> object:
-        self.calls.append((audio, max_speakers))
+    def __call__(self, audio: str, **speakers: int) -> object:
+        self.calls.append((audio, speakers))
         if self.error is not None:
             raise self.error
         return self.output
@@ -83,7 +83,17 @@ def test_participant_count_is_passed_as_max_speakers(tmp_path: Path) -> None:
 
     diarizer.diarize(tmp_path / "audio.wav", 3)
 
-    assert pipeline.calls == [(str(tmp_path / "audio.wav"), 3)]
+    assert pipeline.calls == [(str(tmp_path / "audio.wav"), {"max_speakers": 3})]
+
+
+def test_two_participants_ask_for_exactly_two_voices(tmp_path: Path) -> None:
+    pipeline = FakePipeline(exclusive_output())
+    diarizer, _ = make_diarizer(pipeline)
+    diarizer.load()
+
+    diarizer.diarize(tmp_path / "audio.wav", 2)
+
+    assert pipeline.calls == [(str(tmp_path / "audio.wav"), {"num_speakers": 2})]
 
 
 def test_no_fallback_when_the_model_is_missing(tmp_path: Path) -> None:

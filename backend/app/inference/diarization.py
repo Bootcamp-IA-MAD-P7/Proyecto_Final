@@ -30,6 +30,9 @@ DOWNLOAD_MESSAGE = "HF_TOKEN is required to download the Community-1 model"
 # The worker image is CPU-only and pyannote runs there with its default precision.
 DEVICE = "cpu"
 COMPUTE_TYPE = "float32"
+# In a class of two both people speak: ask for exactly two voices. With more participants one may
+# stay silent, so the count is only a maximum (spec diarized-transcription, #174).
+EXACT_SPEAKERS = 2
 
 
 def _unavailable(message: str = UNAVAILABLE_MESSAGE) -> PipelineError:
@@ -91,7 +94,10 @@ class PyannoteDiarizer(Diarizer):
         if self._pipeline is None:
             raise _unavailable()
         try:
-            output = self._pipeline(str(wav_path), max_speakers=max_speakers)
+            if max_speakers == EXACT_SPEAKERS:
+                output = self._pipeline(str(wav_path), num_speakers=max_speakers)
+            else:
+                output = self._pipeline(str(wav_path), max_speakers=max_speakers)
         except PipelineError:
             raise
         except (ImportError, OSError, RuntimeError, MemoryError) as error:
