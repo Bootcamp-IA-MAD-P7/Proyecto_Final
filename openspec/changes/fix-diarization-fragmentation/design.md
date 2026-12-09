@@ -22,7 +22,7 @@
 
 ### Absorber dentro de cada frase los tramos de menos de 1 s
 
-- **Decisión:** después de asignar voz a cada palabra y agrupar las palabras seguidas de la misma voz en tramos, el tramo más corto de menos de `MIN_PIECE_MS = 1000` se une a su vecino más largo (al anterior si empatan) y toma su voz; los tramos seguidos de la misma voz se vuelven a juntar. Se repite hasta que no queda ningún tramo corto o la frase tiene uno solo.
+- **Decisión:** después de asignar voz a cada palabra y agrupar las palabras seguidas de la misma voz en tramos, cada tramo de menos de `MIN_PIECE_MS = 1000` se une a su vecino más largo (al anterior si empatan) y toma su voz; los tramos seguidos de la misma voz se vuelven a juntar. Van primero los tramos cortos que tienen al lado uno largo, y entre ellos el más corto, para que dos tramos cortos no sumen una voz que parta la frase. Se repite hasta que no queda ningún tramo corto o la frase tiene uno solo.
 - **Rationale:** la frase del reconocimiento ya es una unidad de habla coherente; un cambio de voz real dentro de ella dura más que un turno espurio. El umbral de 1 s coincide con `NEAREST_TURN_MS`, que ya trata 1 s como la escala de una voz.
 - **Alternativa considerada: filtrar los turnos de menos de 1 s antes de asignar.** Se descarta: quitar un turno corto deja sus palabras al turno más cercano sin mirar la frase, y también borraría intervenciones cortas reales entre frases («yes», «ok») que sí son de otra persona.
 - **Alternativa considerada: una sola voz por frase siempre (la mayoritaria).** Se descarta porque rompe el escenario «Cambio de persona dentro de una frase» cuando el reconocimiento une dos intervenciones reales.

@@ -73,27 +73,38 @@ def _join(first: _Piece, second: _Piece, voice: str) -> _Piece:
     return _Piece(voice, first.start_ms, second.end_ms, f"{first.text} {second.text}")
 
 
+def _length(piece: _Piece) -> int:
+    return piece.end_ms - piece.start_ms
+
+
+def _neighbours(index: int, count: int) -> list[int]:
+    return [j for j in (index - 1, index + 1) if 0 <= j < count]
+
+
 def _absorb_short_pieces(pieces: list[_Piece]) -> list[_Piece]:
     """Join to a neighbouring voice every stretch of a phrase shorter than MIN_PIECE_MS.
 
     A real change of voice inside one recognized phrase lasts longer than the short turns
-    diarization detects in breaths, fillers and brief overlaps (#174). The shortest stretch goes
-    first, into its longer neighbour (the previous one on a tie), until none is left.
+    diarization detects in breaths, fillers and brief overlaps (#174). A short stretch next to a
+    long one goes first, into its longest neighbour (the previous one on a tie), so two short
+    stretches never add up to a voice that splits the phrase; the shortest goes first.
     """
     pieces = list(pieces)
     while len(pieces) > 1:
-        index = min(range(len(pieces)), key=lambda i: pieces[i].end_ms - pieces[i].start_ms)
-        piece = pieces[index]
-        if piece.end_ms - piece.start_ms >= MIN_PIECE_MS:
+        short = [i for i, piece in enumerate(pieces) if _length(piece) < MIN_PIECE_MS]
+        if not short:
             break
-        before = pieces[index - 1] if index > 0 else None
-        after = pieces[index + 1] if index + 1 < len(pieces) else None
-        if before is not None and (
-            after is None or before.end_ms - before.start_ms >= after.end_ms - after.start_ms
-        ):
-            pieces[index - 1 : index + 1] = [_join(before, piece, before.voice)]
-        elif after is not None:
-            pieces[index : index + 2] = [_join(piece, after, after.voice)]
+
+        index = min(
+            short,
+            key=lambda i: (
+                all(_length(pieces[j]) < MIN_PIECE_MS for j in _neighbours(i, len(pieces))),
+                _length(pieces[i]),
+            ),
+        )
+        target = max(_neighbours(index, len(pieces)), key=lambda j: (_length(pieces[j]), j < index))
+        first, second = sorted((index, target))
+        pieces[first : second + 1] = [_join(pieces[first], pieces[second], pieces[target].voice)]
         pieces = _merge_same_voice(pieces)
     return pieces
 
