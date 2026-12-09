@@ -12,7 +12,7 @@ const roleContent: Record<RoleNavigationProps["role"], { label: string; items: N
     { label: "Inicio", to: "/", icon: "home" },
     { label: "Calendario", icon: "calendar", future: true },
     { label: "Mis clases", to: "/classes", icon: "document" },
-    { label: "Revisión pendiente", icon: "check", future: true, badge: "3" },
+    { label: "Revisión pendiente", icon: "check", future: true },
     { label: "Grupos y alumnado", icon: "group", future: true, separatorBefore: true },
     { label: "Recursos", icon: "resource", future: true },
     { label: "Subir grabación", to: "/upload", icon: "upload" }
