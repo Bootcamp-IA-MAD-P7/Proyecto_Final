@@ -108,13 +108,25 @@ const fail = (status: 403 | 404 | 409 | 422, code: ErrorCode, message: string) =
   HttpResponse.json({ error: { code, message, retryable: false }, request_id: `request-demo-${code}` }, { status });
 
 const teacherToken = "Bearer synthetic-demo-teacher";
+const serviceToken = "Bearer synthetic-coteach-service";
+const studentSubjects: Record<string, string> = {
+  "Bearer synthetic-demo-student": "demo-student",
+  "Bearer synthetic-demo-other-student": "demo-other-student"
+};
 const notAvailable = () => fail(404, "resource_not_available", "El recurso no está disponible");
 
-/** The result a caller can see: the teacher any of them, the student only when published (spec api-access). */
+/** Every synthetic reviewed result belongs to the participants declared for its class. */
+function isParticipant(classId: string, subject: string) {
+  return reviewResults.has(classId) && classParticipants.some((participant) => participant.participant_id === subject);
+}
+
+/** The result a caller can see: the teacher any of them, a participant only once published (spec api-access). */
 function visibleResult(request: Request, classId: string) {
   const result = reviewResults.get(classId);
   if (!result) return undefined;
-  if (request.headers.get("authorization") === teacherToken || result.publication.status === "published") return result;
+  const authorization = request.headers.get("authorization") ?? "";
+  if (authorization === teacherToken) return result;
+  if (result.publication.status === "published" && isParticipant(classId, studentSubjects[authorization] ?? "")) return result;
   return undefined;
 }
 
@@ -211,12 +223,42 @@ export const teacherClasses = { classes: [
 ] } satisfies components["schemas"]["ClassList"];
 export const studentClasses = { classes: publishedClasses } satisfies components["schemas"]["ClassList"];
 export const emptyClassList = { classes: [] } satisfies components["schemas"]["ClassList"];
-const classLists: Record<string, components["schemas"]["ClassList"]> = {
-  "Bearer synthetic-demo-teacher": teacherClasses,
-  "Bearer synthetic-demo-student": studentClasses,
-  "Bearer synthetic-demo-other-student": emptyClassList,
-  "Bearer synthetic-coteach-service": teacherClasses
+
+const reviewSubmissionTimes: Record<string, string> = {
+  [reviewClassId]: "2026-12-10T09:30:00Z",
+  [approvedClassId]: "2026-12-09T10:00:00Z",
+  [automaticClassId]: "2026-12-09T09:00:00Z"
 };
+
+/**
+ * Builds the synthetic list from the same state that review and approval mutate,
+ * mirroring the server-side visibility rule of GET /v1/classes.
+ */
+function visibleClassList(authorization: string): components["schemas"]["ClassList"] | undefined {
+  if (authorization === teacherToken || authorization === serviceToken) {
+    return {
+      classes: [
+        { ...synthetic("08", "2026-12-10T11:00:00Z"), job_state: "transcribing", ...withoutResult },
+        { ...synthetic("07", "2026-12-10T10:00:00Z"), job_state: "retry_wait", ...withoutResult },
+        summaryOf(reviewResults.get(reviewClassId)!, reviewSubmissionTimes[reviewClassId]),
+        { ...synthetic("05", "2026-12-10T09:00:00Z"), job_state: "ready_for_review", result_version: 3, review: { status: "in_review", review_due_at: "2026-12-11T09:00:00Z" }, publication: unpublished },
+        { ...synthetic("04", "2026-12-09T12:00:00Z"), job_state: "failed", ...withoutResult },
+        summaryOf(reviewResults.get(approvedClassId)!, reviewSubmissionTimes[approvedClassId]),
+        summaryOf(reviewResults.get(automaticClassId)!, reviewSubmissionTimes[automaticClassId]),
+        { ...synthetic("03", "2026-12-01T09:00:00Z"), job_state: "expired", ...withoutResult }
+      ]
+    };
+  }
+
+  const subject = studentSubjects[authorization];
+  if (!subject) return undefined;
+  return {
+    classes: [...reviewResults.values()]
+      .filter((result) => result.publication.status === "published" && isParticipant(result.class_id, subject))
+      .map((result) => summaryOf(result, reviewSubmissionTimes[result.class_id]))
+      .sort((left, right) => Date.parse(right.submitted_at) - Date.parse(left.submitted_at))
+  };
+}
 
 let polls = 0;
 const classSubmitters = new Set(["Bearer synthetic-demo-teacher", "Bearer synthetic-coteach-service"]);
@@ -263,7 +305,7 @@ export const handlers = [
     return HttpResponse.json({ ...accepted, state: polls < 2 ? "analyzing" : "ready_for_review", stage: polls < 2 ? "analyzing" : null, attempt: 1, error: null });
   }),
   http.get(`${apiUrl}/v1/classes`, ({ request }) => {
-    const list = classLists[request.headers.get("authorization") ?? ""];
+    const list = visibleClassList(request.headers.get("authorization") ?? "");
     if (!list) return HttpResponse.json({ error: { code: "unauthenticated", message: "Authentication required.", retryable: false }, request_id: "request-demo-classes" }, { status: 401 });
     return HttpResponse.json(list);
   }),
