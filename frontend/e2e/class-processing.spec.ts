@@ -124,7 +124,7 @@ test("a teacher corrects, assigns a voice and approves a lesson that only its st
   await expect(page.getByRole("heading", { name: /tu espacio de aprendizaje/i })).toBeVisible();
   await page.locator(`a[href="/classes/${classId}/result"]`).click();
   await expect(page.getByRole("heading", { name: /repaso de la clase/i })).toBeVisible();
-  await expect(page.getByText(`Resultado · v${approved.result_version}`)).toBeVisible();
+  await expect(page.getByText("Mis clases · resultado publicado")).toBeVisible();
   await expect(page.getByText(summary)).toBeVisible();
   await expect(page.getByText("demo-student", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /corregir el resultado|aprobar resultado/i })).toHaveCount(0);
@@ -173,7 +173,7 @@ test("a lesson nobody reviews is published when its deadline passes and its stud
   await expect(item.getByText(/publicada al vencer el plazo de revisión/i)).toBeVisible();
   await item.locator(`a[href="/classes/${classId}/result"]`).click();
   await expect(page.getByText(/publicado automáticamente al vencer el plazo de revisión/i)).toBeVisible();
-  await expect(page.getByText(`Resultado · v${ready.result_version}`)).toBeVisible();
+  await expect(page.getByText("Mis clases · resultado publicado")).toBeVisible();
 });
 
 test("a teacher uploads a class without voice and sees that no voice was found", async ({ page }) => {

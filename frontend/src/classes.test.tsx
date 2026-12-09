@@ -41,6 +41,7 @@ it("keeps teacher dashboard demonstrations non-interactive and links recent clas
   expect(await screen.findByRole("heading", { level: 2, name: "Clases recientes" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Ver todas" })).toHaveAttribute("href", "/classes");
   expect(screen.queryByRole("button", { name: /notificaciones|ayuda/i })).not.toBeInTheDocument();
+  expect(screen.queryByText("3", { exact: true })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "Ver todas" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Mis clases" })).toBeInTheDocument();
 });
