@@ -6,7 +6,7 @@ En clases reales de inglés, el análisis pedagógico mezcla castellano e inglé
 
 ## What Changes
 
-- El prompt pide redactar en castellano el resumen general y el contenido de cada elemento, aunque la clase sea en otro idioma.
+- El prompt y el mensaje de sistema piden redactar en castellano el resumen general y el contenido de cada elemento, aunque la clase sea en otro idioma.
 - Las palabras, expresiones y frases del idioma estudiado se citan entre comillas simples, con un ejemplo en el prompt.
 - El vocabulario puede seguir en el idioma estudiado.
 - El perfil del prompt pasa a `pedagogical-analysis-v4`.

@@ -21,7 +21,8 @@
 
 ### Instrucción explícita de idioma con un ejemplo positivo
 
-- **Decisión:** añadir al prompt un bloque «Idioma de la respuesta» con tres reglas: castellano en el resumen y en cada elemento, términos del idioma estudiado entre comillas simples (con el ejemplo «uso de 'based on current trends' para 'projection' y 'prediction'») y la excepción de vocabulary. Solo un ejemplo positivo: un ejemplo negativo en inglés podría acabar copiado en la respuesta.
+- **Decisión:** añadir al final de las instrucciones, justo antes de la transcripción, un bloque «Idioma de la respuesta» con cuatro reglas: castellano en el resumen y en cada elemento, términos del idioma estudiado entre comillas simples (con el ejemplo «uso de 'based on current trends' para 'projection' y 'prediction'»), explicaciones que empiezan en castellano («Uso de…», «Diferencia entre…», «Se corrige…» y no «Use of…») y la excepción de vocabulary. El mensaje de sistema repite la regla de idioma.
+- **Ejemplos sin contenido:** en la medición, un bloque solo con la regla y sin mensaje de sistema apenas cambió el idioma (7 de 8 elementos seguían en inglés), y unos ejemplos completos por categoría lo dejaron todo en castellano, pero el modelo copió su contenido como si fuera de la clase. Por eso los ejemplos solo dan el arranque de la frase, sin términos que copiar.
 - **Rationale:** es el cambio mínimo que fija el idioma sin tocar el esquema ni el contrato.
 - **Alternativa considerada: comprobar el idioma después y reintentar.** Se descarta: detectar el idioma de forma fiable añade dependencias y duplica el tiempo del análisis en el peor caso.
 
