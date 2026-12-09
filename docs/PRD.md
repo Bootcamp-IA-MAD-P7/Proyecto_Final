@@ -293,6 +293,7 @@ El producto no requiere entregar la transcripción ni el repaso durante la clase
 | DEC-06 | La interfaz visual de demostración será un cliente web separado del servicio y consumirá su API versionada; la tecnología concreta pertenece a la arquitectura. | Lay acepta una presentación visual; el equipo la incluye en el MVP. No debe condicionar el contrato ni trasladar autorización o reglas de negocio fuera del servicio. | Aceptada |
 | DEC-07 | Si el plazo de revisión vence con una revisión empezada pero no aprobada, se publica automáticamente al alumnado autorizado la última versión guardada por el profesorado. | Lay pidió que la revisión no bloquee el acceso del alumnado ([respuesta 17](references/RESPUESTAS_LAY.md)); mantenerla sin publicar hasta la aprobación podría dejarlo sin resultado indefinidamente. Regla provisional del plan de E5 (`add-review-and-publication`). Requiere validación de Lay. | Propuesta |
 | DEC-08 | Un resultado publicado, por aprobación o automáticamente, ya no admite correcciones: lo que ve el alumnado no cambia después de publicarse. | Evita servir a la vez una versión publicada y otra en corrección y mantiene una sola regla de publicación. Si Lay pide corregir después de publicar, se puede añadir como cambio compatible del contrato. Regla provisional del plan de E5. Requiere validación de Lay. | Propuesta |
+| DEC-09 | El repaso (resumen general y elementos) se redacta en castellano. Las palabras, expresiones y frases de la lengua estudiada se citan entre comillas simples, por ejemplo «uso de 'based on current trends' para 'projection' y 'prediction'»; solo el vocabulario puede ir en la lengua estudiada. | En el ensayo con clases reales de inglés el análisis mezclaba castellano e inglés y el equipo (Glezino) fijó el castellano como lengua del repaso ([#175](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/175)). | Aceptada |
 
 ## 14. Preguntas abiertas
 
@@ -304,7 +305,6 @@ El producto no requiere entregar la transcripción ni el repaso durante la clase
 - ¿Qué formato de resultado espera CoTeach y qué documentación estable de su API proporcionará? **Bloquea:** definición del contrato de integración.
 - ¿Qué se enseña el 11 y qué el 15 de diciembre, y qué es imprescindible? **Bloquea:** reparto de épicas entre hitos en el ROADMAP.
 - ¿Cómo se identifican profesorado y alumnado: tokens emitidos por Odoo, llamadas a través de Odoo u otra vía? **Bloquea:** autorización (RNF-01) y su ADR.
-- ¿En qué idioma se redacta el repaso (lengua vehicular, lengua meta o ambas)? **Bloquea:** criterios de RF-03.
 - ¿Se señalan también los errores que el profesorado no corrigió en clase? **Bloquea:** criterios de RF-03.
 - ¿Qué pasa con una revisión empezada pero no aprobada cuando vence el plazo? Propuesta provisional: DEC-07. **Bloquea:** regla definitiva de RF-05.
 - En una clase grupal, ¿qué ocurre si una persona participante no consiente? **Bloquea:** reglas de consentimiento (RD-02).

@@ -27,5 +27,5 @@ En clases reales de inglés, el análisis pedagógico mezcla castellano e inglé
 - Tests: `backend/tests/test_pedagogical_evaluation.py`.
 - Contrato: sin cambios en `docs/CONTRACTS/coteach-ai-api.md`.
 - ADR: no requiere ADR nuevo.
-- Requisito: RF-03.
+- Requisito: RF-03; decisión DEC-09 del PRD, que cierra la pregunta abierta sobre el idioma del repaso.
 - Issue: #175.
