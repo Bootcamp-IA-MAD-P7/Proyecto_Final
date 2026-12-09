@@ -301,13 +301,22 @@ def test_qwen_evaluation_disables_thinking_in_the_llama_server_and_reported_conf
 def test_prompt_profile_defines_categories_and_has_a_transcript_independent_fingerprint() -> None:
     prompt = render_prompt(PEDAGOGICAL_CORPUS[0].transcript)
 
-    assert PROMPT_PROFILE_VERSION == "pedagogical-analysis-v3"
+    assert PROMPT_PROFILE_VERSION == "pedagogical-analysis-v4"
     assert all(category.value in prompt for category in AnalysisCategory)
     assert "ausencia de corrección" in prompt
     assert "toda corrección individual pertenece a esta categoría" in prompt
     assert "TRANSCRIPCIÓN" in prompt
     assert prompt_fingerprint() == prompt_fingerprint()
     assert prompt_fingerprint() != prompt_fingerprint(PEDAGOGICAL_INSTRUCTIONS + " changed")
+
+
+def test_prompt_asks_for_spanish_explanations_with_quoted_terms() -> None:
+    prompt = render_prompt(PEDAGOGICAL_CORPUS[0].transcript)
+
+    assert "Redacta en castellano el resumen general y el contenido de cada elemento" in prompt
+    assert "'based on current trends'" in prompt
+    assert "entre comillas simples" in prompt
+    assert "vocabulary" in prompt.split("Idioma de la respuesta:")[1]
 
 
 def test_prompt_expansion_keeps_the_previously_valid_cases_within_budget() -> None:
