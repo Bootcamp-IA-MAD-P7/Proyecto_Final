@@ -10,6 +10,7 @@ import { StatusBadge } from "./ui/StatusBadge/StatusBadge";
 import { AppShell } from "../layouts/AppShell/AppShell";
 import { TranscriptPanel } from "./results/TranscriptPanel/TranscriptPanel";
 import { AnalysisPanel } from "./results/AnalysisPanel/AnalysisPanel";
+import { ResultExperience } from "./results/ResultExperience/ResultExperience";
 
 it("renders button variants as accessible buttons", () => {
   render(<><Button>Continuar</Button><Button disabled variant="secondary">Cancelar</Button><Button variant="text">Volver</Button></>);
@@ -57,6 +58,13 @@ it("uses indeterminate progress when the API does not provide a percentage", () 
   render(<ProgressIndicator label="Transcribiendo" />);
   expect(screen.getByRole("progressbar", { name: "Transcribiendo" })).not.toHaveAttribute("value");
   expect(screen.queryByText(/^\d+%$/)).not.toBeInTheDocument();
+});
+
+it("keeps the future result surfaces informative and non-operational", () => {
+  render(<ResultExperience analysis={{ general_summary: "", items: [] }} publicationStatus="published" role="student" version={1}><p>Contenido contractual</p></ResultExperience>);
+  expect(screen.getByLabelText(/calendario: funcionalidad futura demostrativa/i)).toBeVisible();
+  expect(screen.getByLabelText(/audio de la clase: funcionalidad futura demostrativa/i)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /audio|calendario|prepara/i })).not.toBeInTheDocument();
 });
 
 it("keeps the file picker accessible through its associated label", () => {

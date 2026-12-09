@@ -39,7 +39,7 @@ describe("teacher review of an unpublished result", () => {
     fireEvent.change(screen.getByLabelText("Categoría del elemento 2"), { target: { value: "key_concepts" } });
     save();
     expect(await screen.findByText(/corrección guardada como versión 2/i)).toBeVisible();
-    expect(screen.getByText("Resultado · v2")).toBeVisible();
+    expect(screen.getByText("Resultado pendiente de revisión · v2")).toBeVisible();
     expect(screen.getAllByRole("status")[0]).toHaveTextContent("En revisión");
     expect(screen.getByText("Resumen corregido por la docente.")).toBeVisible();
     expect(within(screen.getByRole("region", { name: "Explicaciones o conceptos clave" })).getByText(/uso de preguntas cortas/i)).toBeVisible();
@@ -99,7 +99,7 @@ describe("teacher review of an unpublished result", () => {
     expect(screen.getByRole("button", { name: "Guardar la corrección" })).toBeDisabled();
     expect(reviewMocks.get(reviewClassId)!.analysis.general_summary).not.toBe("Mi corrección.");
     fireEvent.click(screen.getByRole("button", { name: "Cargar la versión vigente" }));
-    expect(await screen.findByText("Resultado · v2")).toBeVisible();
+    expect(await screen.findByText("Resultado pendiente de revisión · v2")).toBeVisible();
     expect(screen.queryByRole("form", { name: "Corrección del resultado" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Corregir el resultado" })).toBeEnabled();
     expect(document.querySelector(".review-status")).toHaveFocus();
@@ -127,6 +127,7 @@ describe("teacher review of an unpublished result", () => {
   it("asks for confirmation and then shows the result as published and read-only", async () => {
     renderResult(teacher);
     fireEvent.click(await screen.findByRole("button", { name: "Aprobar resultado" }));
+    expect(screen.getByRole("dialog", { name: "Confirmar publicación" })).toBeVisible();
     const confirm = screen.getByRole("button", { name: "Confirmar y publicar" });
     expect(confirm).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
@@ -157,7 +158,7 @@ describe("teacher review of an unpublished result", () => {
     // Coming back to the tab refetches the result in the background.
     focusManager.setFocused(false);
     focusManager.setFocused(true);
-    await waitFor(() => expect(screen.getByText("Resultado · v2")).toBeVisible());
+    await waitFor(() => expect(screen.getByText("Resultado pendiente de revisión · v2")).toBeVisible());
     focusManager.setFocused(undefined);
     save();
     expect(await screen.findByText(/el resultado ha cambiado/i)).toBeVisible();

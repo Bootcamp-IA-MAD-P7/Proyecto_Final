@@ -110,7 +110,7 @@ it("keeps a published result route available when the API authorizes it to a stu
   }));
   renderAuthenticatedApp(demoUsers[1], ["/classes/class-demo-01/result"]);
   expect(await screen.findByRole("heading", { name: /repaso de la clase/i })).toBeInTheDocument();
-  expect(screen.getByText("Vocabulario")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Vocabulario" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /aprobar resultado/i })).not.toBeInTheDocument();
 });
 

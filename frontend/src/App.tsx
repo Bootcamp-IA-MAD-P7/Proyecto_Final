@@ -12,6 +12,7 @@ import { Card } from "./components/ui/Card/Card";
 import { Icon } from "./components/ui/Icon/Icon";
 import { JobScreen } from "./components/processing/JobScreen";
 import { UploadScreen } from "./components/processing/UploadScreen";
+import { ResultExperience } from "./components/results/ResultExperience/ResultExperience";
 import { AppShell } from "./layouts/AppShell/AppShell";
 import { ResultView } from "./review/ResultView";
 
@@ -77,7 +78,7 @@ function Result() {
   if (!token || !user) return <Navigate replace to="/" />;
   if (result.isPending || detail.isPending) return <Layout><p>Cargando resultado…</p></Layout>;
   if (result.isError) return <Layout><InlineNotice tone="error">{result.error.message}</InlineNotice></Layout>;
-  return <Layout><section aria-labelledby="result-title" className="result"><p className="eyebrow">Resultado · v{result.data.result_version}</p><h1 id="result-title">Repaso de la clase</h1><ResultView canReview={user.role === "teacher"} onReload={() => result.refetch()} participants={detail.data?.participants ?? []} queryKey={resultKey} result={result.data} token={token} /><Button onClick={() => navigate("/classes")} variant="secondary">Volver a mis clases</Button></section></Layout>;
+  return <Layout><ResultExperience analysis={result.data.analysis} publicationStatus={result.data.publication.status} role={user.role} version={result.data.result_version}><ResultView canReview={user.role === "teacher"} onReload={() => result.refetch()} participants={detail.data?.participants ?? []} queryKey={resultKey} result={result.data} token={token} /><Button onClick={() => navigate("/classes")} variant="secondary">Volver a mis clases</Button></ResultExperience></Layout>;
 }
 
 export function App() { return <Routes><Route element={<Home />} path="/" /><Route element={<Classes />} path="/classes" /><Route element={<Layout><UploadScreen /></Layout>} path="/upload" /><Route element={<Layout><JobScreen /></Layout>} path="/jobs/:jobId" /><Route element={<Result />} path="/classes/:classId/result" /><Route element={<Navigate replace to="/" />} path="*" /></Routes>; }
