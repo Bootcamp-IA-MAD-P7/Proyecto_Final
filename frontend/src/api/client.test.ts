@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automaticClassId, expiredJobHandler, receptionRejections, reviewClassId, studentClasses, teacherClasses } from "../mocks/handlers";
+import { automaticClassId, expiredJobHandler, receptionRejections, reviewClassId, reviewMocks, studentClasses, teacherClasses } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { createApiClient } from "./client";
 
@@ -102,6 +102,45 @@ describe("API client", () => {
     expect(error).toBeUndefined();
     expect(data).toEqual(studentClasses);
     expect(data?.classes.every(({ publication }) => publication?.status === "published")).toBe(true);
+  });
+
+  it("lists the corrected version for its participant after teacher publication", async () => {
+    const teacher = createApiClient("synthetic-demo-teacher");
+    const path = { params: { path: { class_id: reviewClassId } } };
+    const saved = await teacher.PATCH("/v1/classes/{class_id}/review", {
+      ...path,
+      body: { expected_result_version: 1, changes: { speaker_assignments: [{ speaker_id: "speaker-01", participant_id: "demo-student" }] } }
+    });
+    expect(saved.data?.result_version).toBe(2);
+    await teacher.POST("/v1/classes/{class_id}/approve", { ...path, body: { expected_result_version: 2 } });
+
+    const student = createApiClient("synthetic-demo-student");
+    const listed = await student.GET("/v1/classes");
+    expect(listed.data?.classes.find(({ class_id }) => class_id === reviewClassId)).toMatchObject({
+      result_version: 2,
+      publication: { status: "published", result_version: 2, mode: "teacher_approved" }
+    });
+    const result = await student.GET("/v1/classes/{class_id}/result", path);
+    expect(result.data?.result_version).toBe(2);
+  });
+
+  it("keeps published results hidden from a student outside the class", async () => {
+    const teacher = createApiClient("synthetic-demo-teacher");
+    const path = { params: { path: { class_id: reviewClassId } } };
+    await teacher.POST("/v1/classes/{class_id}/approve", { ...path, body: { expected_result_version: 1 } });
+
+    const outsider = createApiClient("synthetic-demo-other-student");
+    expect((await outsider.GET("/v1/classes")).data?.classes).toEqual([]);
+    expect((await outsider.GET("/v1/classes/{class_id}/result", path)).response.status).toBe(404);
+    expect((await outsider.GET("/v1/classes/{class_id}", path)).response.status).toBe(404);
+  });
+
+  it("updates the participant list when the review deadline publishes a result automatically", async () => {
+    reviewMocks.publishAutomatically(reviewClassId);
+    const { data } = await createApiClient("synthetic-demo-student").GET("/v1/classes");
+    expect(data?.classes.find(({ class_id }) => class_id === reviewClassId)).toMatchObject({
+      publication: { status: "published", mode: "automatic" }
+    });
   });
 
   it("rejects the class list without a credential", async () => {

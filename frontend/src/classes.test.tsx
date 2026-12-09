@@ -4,8 +4,9 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it } from "vitest";
 import { App } from "./App";
+import { createApiClient } from "./api/client";
 import { AuthProvider, demoUsers, type DemoUser } from "./auth";
-import { emptyClassList, teacherClasses, teacherPublishedResult } from "./mocks/handlers";
+import { emptyClassList, reviewClassId, teacherClasses, teacherPublishedResult } from "./mocks/handlers";
 import { server } from "./mocks/server";
 import { formatDateTime } from "./presentation";
 
@@ -219,6 +220,29 @@ it("keeps the class list of each identity apart when the session changes", async
   } finally {
     server.events.removeAllListeners();
   }
+});
+
+it("loads a newly published class for its participant after changing identity", async () => {
+  const { queryClient } = renderApp(["/classes"], teacher);
+  await classItems();
+  const api = createApiClient("synthetic-demo-teacher");
+  const path = { params: { path: { class_id: reviewClassId } } };
+  await api.PATCH("/v1/classes/{class_id}/review", {
+    ...path,
+    body: { expected_result_version: 1, changes: { speaker_assignments: [{ speaker_id: "speaker-01", participant_id: "demo-student" }] } }
+  });
+  await api.POST("/v1/classes/{class_id}/approve", { ...path, body: { expected_result_version: 2 } });
+
+  fireEvent.click(screen.getByRole("button", { name: "Salir" }));
+  await waitFor(() => expect(queryClient.getQueryData(["classes", "demo-teacher"])).toBeUndefined());
+  fireEvent.click(await screen.findByRole("button", { name: /estudiante de prueba/i }));
+  fireEvent.click(await screen.findByRole("link", { name: "Mis clases" }));
+
+  expect(await classItems()).toHaveLength(3);
+  expect(itemOf("demo-class-01")).toHaveTextContent("Publicada");
+  expect(queryClient.getQueryData(["classes", "demo-student"])).toEqual(expect.arrayContaining([
+    expect.objectContaining({ class_id: reviewClassId, result_version: 2 })
+  ]));
 });
 
 it("keeps the static state badges of the list out of live regions", async () => {
