@@ -68,6 +68,46 @@ def test_short_stretch_at_the_end_of_a_phrase_joins_the_previous_voice() -> None
     assert len(result.speakers) == 1
 
 
+def test_short_stretches_do_not_add_up_to_a_voice_that_splits_the_phrase() -> None:
+    result = transcript(
+        phrase(("uno", 0, 1500), ("dos", 1500, 2100), ("tres", 2100, 2600)),
+        turns=[Turn(0, 1500, "a"), Turn(1500, 2100, "b"), Turn(2100, 2600, "a")],
+    )
+
+    assert [segment.text for segment in result.segments] == ["uno dos tres"]
+    assert len(result.speakers) == 1
+
+
+def test_alternating_short_stretches_stay_with_the_long_voice() -> None:
+    result = transcript(
+        phrase(("uno", 0, 2000), ("dos", 2000, 2600), ("tres", 2600, 3000), ("cuatro", 3000, 3500)),
+        turns=[
+            Turn(0, 2000, "a"),
+            Turn(2000, 2600, "b"),
+            Turn(2600, 3000, "a"),
+            Turn(3000, 3500, "b"),
+        ],
+    )
+
+    assert [segment.text for segment in result.segments] == ["uno dos tres cuatro"]
+    assert len(result.speakers) == 1
+
+
+def test_absorbed_phrases_that_overlap_stay_ordered_without_losing_text() -> None:
+    result = transcript(
+        phrase(("uno", 0, 1500), ("eh", 1500, 1800)),
+        phrase(("dos", 1700, 2900), ("tres", 2900, 4000)),
+        turns=[Turn(0, 1500, "a"), Turn(1500, 1800, "b"), Turn(1800, 4000, "b")],
+    )
+
+    assert " ".join(segment.text for segment in result.segments) == "uno eh dos tres"
+    assert all(segment.end_ms > segment.start_ms for segment in result.segments)
+    assert all(
+        current.end_ms <= following.start_ms
+        for current, following in zip(result.segments, result.segments[1:], strict=False)
+    )
+
+
 def test_short_phrase_of_another_voice_between_phrases_is_kept() -> None:
     result = transcript(
         phrase(("uno", 0, 1500)),
