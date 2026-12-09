@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { InlineNotice } from "./feedback/InlineNotice/InlineNotice";
 import { ProgressIndicator } from "./feedback/ProgressIndicator/ProgressIndicator";
 import { Button } from "./ui/Button/Button";
@@ -11,6 +11,8 @@ import { AppShell } from "../layouts/AppShell/AppShell";
 import { TranscriptPanel } from "./results/TranscriptPanel/TranscriptPanel";
 import { AnalysisPanel } from "./results/AnalysisPanel/AnalysisPanel";
 import { ResultExperience } from "./results/ResultExperience/ResultExperience";
+
+afterEach(() => vi.unstubAllEnvs());
 
 it("renders button variants as accessible buttons", () => {
   render(<><Button>Continuar</Button><Button disabled variant="secondary">Cancelar</Button><Button variant="text">Volver</Button></>);
@@ -65,6 +67,17 @@ it("keeps the future result surfaces informative and non-operational", () => {
   expect(screen.getByLabelText(/calendario: funcionalidad futura demostrativa/i)).toBeVisible();
   expect(screen.getByLabelText(/audio de la clase: funcionalidad futura demostrativa/i)).toBeVisible();
   expect(screen.queryByRole("button", { name: /audio|calendario|prepara/i })).not.toBeInTheDocument();
+});
+
+it("removes synthetic calendar and session data when demo content is disabled", async () => {
+  vi.stubEnv("VITE_DEMO_CONTENT", "false");
+  vi.resetModules();
+  const { ResultExperience: NonDemoResultExperience } = await import("./results/ResultExperience/ResultExperience");
+  render(<NonDemoResultExperience analysis={{ general_summary: "", items: [] }} publicationStatus="published" role="student" version={1}><p>Contenido contractual</p></NonDemoResultExperience>);
+  expect(screen.queryByText("Noviembre 2026")).not.toBeInTheDocument();
+  expect(screen.queryByText("English B1 · Travel and holidays")).not.toBeInTheDocument();
+  expect(screen.getByText("El calendario estará disponible próximamente.")).toBeVisible();
+  expect(screen.getByText("Las sesiones estarán disponibles próximamente.")).toBeVisible();
 });
 
 it("keeps the file picker accessible through its associated label", () => {
