@@ -152,12 +152,13 @@ export function ResultView({ result, participants, canReview, token, queryKey, o
       <Button disabled={busy || stale} onClick={() => setConfirming(true)} ref={approveButton}><Icon name="check" />Aprobar resultado</Button>
       <Button disabled={busy || stale} onClick={startEditing} ref={editButton} variant="secondary">Corregir el resultado</Button>
     </div>}
-    {editable && confirming && <div aria-labelledby="approve-confirm-text" className="confirm" role="group">
+    {editable && confirming && <section aria-labelledby="approve-confirm-title" aria-modal="true" className="confirm" role="dialog">
+      <h2 id="approve-confirm-title">Confirmar publicación</h2>
       <p id="approve-confirm-text">Se publicará la versión {result.result_version} y el alumnado participante podrá verla. Después ya no se podrá corregir.</p>
       <div className="actions">
         <Button disabled={busy} onClick={() => approve.mutate()} ref={confirmButton}><Icon name="check" />{approve.isPending ? "Publicando…" : "Confirmar y publicar"}</Button>
         <Button disabled={busy} onClick={() => { setConfirming(false); setFocusAfter("approve"); }} variant="secondary">Cancelar</Button>
       </div>
-    </div>}
+    </section>}
   </>;
 }

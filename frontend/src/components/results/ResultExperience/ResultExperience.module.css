@@ -1,0 +1,31 @@
+@import "../../../styles/tokens.css";
+
+.experience, .resultContent, .sidebar, .extras { display: grid; gap: var(--ct-space-4); min-width: 0; }
+.header { border-bottom: 1px solid var(--ct-color-border); padding-bottom: var(--ct-space-4); }
+.header h1 { margin-bottom: var(--ct-space-2); }
+.header p:last-child { color: var(--ct-color-text-muted); margin: 0; }
+.content { align-items: start; display: grid; gap: var(--ct-space-4); grid-template-columns: minmax(13rem, .48fr) minmax(0, 1fr); }
+.teacherContent { grid-template-columns: minmax(0, 1fr); }
+.sidebar { position: sticky; top: var(--ct-space-4); }
+.futureCard { display: grid; gap: var(--ct-space-3); padding: var(--ct-space-4); }
+.cardHeading { align-items: start; display: flex; gap: var(--ct-space-2); justify-content: space-between; }
+.cardHeading h2 { font-size: 1.15rem; }
+.calendar { display: grid; gap: .35rem; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.calendar strong, .calendar span { font-size: .75rem; padding: .2rem 0; }
+.calendarMarked { background: var(--ct-color-primary-soft); border-radius: 50%; color: var(--ct-color-primary-strong); font-weight: 800; }
+.outsideMonth { color: var(--ct-color-text-muted); }
+.session { align-items: center; display: grid; gap: var(--ct-space-3); grid-template-columns: auto 1fr; }
+.session time { background: var(--ct-color-primary-soft); border-radius: var(--ct-radius-control); color: var(--ct-color-primary-strong); font-size: 1rem; font-weight: 800; padding: var(--ct-space-2); text-align: center; }
+.session p, .session span { display: block; margin: 0; }
+.session span, .futureCard > p { color: var(--ct-color-text-muted); font-size: .875rem; }
+.tabs { border-bottom: 1px solid var(--ct-color-border); display: flex; flex-wrap: wrap; gap: var(--ct-space-2); padding-bottom: var(--ct-space-2); }
+.tabs > span { align-items: center; color: var(--ct-color-text-muted); display: inline-flex; font-size: .875rem; font-weight: 700; gap: .35rem; padding: var(--ct-space-2); }
+.tabs > span:first-child { border-bottom: 2px solid var(--ct-color-primary); color: var(--ct-color-ink); }
+.extras { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vocabulary { display: grid; gap: var(--ct-space-3); }
+.vocabulary ul { display: grid; gap: var(--ct-space-2); margin: 0; padding-inline-start: 1.2rem; }
+.audioTrack { align-items: center; display: flex; gap: var(--ct-space-2); }
+.audioTrack svg { color: var(--ct-color-primary-strong); font-size: 1.5rem; }
+.audioTrack span { background: var(--ct-color-border); border-radius: 2px; height: .35rem; width: 100%; }
+@media (max-width: 62rem) { .content { grid-template-columns: 1fr; } .sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); position: static; } .extras { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 38rem) { .sidebar, .extras { grid-template-columns: 1fr; } .tabs { overflow-x: auto; flex-wrap: nowrap; } .tabs > span { white-space: nowrap; } }
