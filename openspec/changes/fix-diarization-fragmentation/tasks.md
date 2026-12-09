@@ -15,7 +15,7 @@
 - [x] 1.2 Implementar la absorción de tramos cortos en `backend/app/inference/speakers.py`; verificar que pasan todos los tests de `test_assign_speakers.py`.
 - [x] 1.3 Añadir en `backend/tests/test_diarization.py` los casos de dos participantes (`num_speakers=2`) y de más participantes (`max_speakers`), e implementarlo en `backend/app/inference/diarization.py`; verificar que pasan.
 - [x] 1.4 Ejecutar `make test` y `make lint`; verificar que no hay regresiones.
-- [ ] 1.5 Medir con `make measure-stages REUSE=1` sobre los primeros 5 min de la clase real 1–1, reutilizando la transcripción, y comparar las cifras de fragmentación con la línea base; verificar que bajan.
+- [x] 1.5 Medir con `make measure-stages REUSE=1` sobre los primeros 5 min de la clase real 1–1, reutilizando la transcripción, y comparar las cifras de fragmentación con la línea base; verificar que bajan.
 
 ## 2. Integración y archivo del cambio (integración)
 
