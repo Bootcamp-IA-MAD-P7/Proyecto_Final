@@ -35,6 +35,7 @@ from app.evaluation.runner import (
     EvaluationRunner,
     MetricSource,
 )
+from app.inference.pedagogical_prompt import SYSTEM_MESSAGE
 
 
 @dataclass
@@ -316,7 +317,9 @@ def test_prompt_asks_for_spanish_explanations_with_quoted_terms() -> None:
     assert "Redacta en castellano el resumen general y el contenido de cada elemento" in prompt
     assert "'based on current trends'" in prompt
     assert "entre comillas simples" in prompt
-    assert "vocabulary" in prompt.split("Idioma de la respuesta:")[1]
+    assert "Solo en vocabulary el contenido puede ir en el idioma estudiado." in prompt
+    assert "Escribe siempre en castellano" in SYSTEM_MESSAGE
+    assert "solo el vocabulario puede ir en el idioma estudiado" in SYSTEM_MESSAGE
 
 
 def test_prompt_expansion_keeps_the_previously_valid_cases_within_budget() -> None:

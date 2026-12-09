@@ -33,6 +33,7 @@
 ## Risks / Trade-offs
 
 - **[El modelo local no siempre obedece]** → Se mide en los primeros 5 min de una clase real con un recuento local de elementos que no están en castellano, y se compara con la línea base.
+- **[Arranques de contraste en inglés]** → «Use of…», «Difference between…» y «Correction…» solo ilustran el fallo visto con clases de inglés; con otro idioma estudiado la regla general sigue siendo castellano con el idioma estudiado entre comillas. El castellano como idioma del repaso es la decisión de Glezino del 2026-12-09 en el ensayo con clases reales.
 - **[Prompt más largo]** → Unas pocas decenas de tokens; los tests del presupuesto de contexto siguen pasando.
 
 ## Migration Plan
