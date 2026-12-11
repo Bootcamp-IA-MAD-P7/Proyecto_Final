@@ -11,6 +11,10 @@ from pathlib import Path
 
 import pytest
 
+from app.auth.principal import Principal, Role
+from app.auth.tokens import verify_token
+from app.settings import Settings
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "rehearse.py"
 START = datetime(2026, 12, 2, 22, 0, tzinfo=UTC)
 
@@ -217,18 +221,43 @@ def test_a_token_rejected_early_is_renewed_once(rehearse, tmp_path):
     assert api.tokens_issued == 2
 
 
-def test_without_the_test_issuer_it_stops_with_a_hint(rehearse, tmp_path):
+def without_issuer(rehearse, clock):
     class NoIssuer(FakeService):
         def request(self, method, path, **kwargs):
             if path == "/dev/token":
                 raise rehearse.ApiError(404, "resource_not_available")
             return super().request(method, path, **kwargs)
 
+    return NoIssuer(rehearse, clock)
+
+
+def test_without_the_test_issuer_or_a_secret_it_stops_with_a_hint(rehearse, tmp_path):
     clock = Clock()
     folder = audio_folder(tmp_path, b"one")
 
-    with pytest.raises(SystemExit, match="AUTH_DEV_ISSUER=true"):
-        run_batch(rehearse, NoIssuer(rehearse, clock), folder, clock)
+    with pytest.raises(SystemExit, match="AUTH_SECRET"):
+        run_batch(rehearse, without_issuer(rehearse, clock), folder, clock)
+
+
+def test_in_a_server_without_the_test_issuer_it_signs_the_token(rehearse, tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTH_SECRET", "rehearsal-secret-with-enough-length-0123")
+    sign = rehearse._token_signer()
+    clock = Clock()
+    service = without_issuer(rehearse, clock)
+    folder = audio_folder(tmp_path, b"one")
+    signed: list[str] = []
+
+    def signing(user):
+        answer = sign(user)
+        signed.append(answer["access_token"])
+        service.tokens[answer["access_token"]] = clock.monotonic() + answer["expires_in"]
+        return answer
+
+    api = rehearse.Api(service, monotonic=clock.monotonic, sign=signing)
+    api.submit(folder / "Clase de Ana 1.mp3", rehearse.class_metadata("a" * 64, 2), "k")
+
+    principal = verify_token(Settings.from_env(), signed[0])
+    assert principal == Principal("demo-teacher", Role.TEACHER)
 
 
 # --- Report -----------------------------------------------------------------------------------
