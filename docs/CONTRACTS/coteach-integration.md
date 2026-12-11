@@ -18,14 +18,13 @@ El secreto permite actuar como cualquier persona. Guárdalo solo en el servidor 
 
 [`integration-client.py`](../../backend/scripts/integration-client.py) hace el papel de Odoo con una clase completa. Solo necesita Python 3.11 o posterior, sin instalar nada, y sus funciones se pueden copiar.
 
-Con el servicio levantado y `INFERENCE_PIPELINE=fake` en `backend/.env`, que termina en segundos y sin modelos, usa un audio sintético de al menos un minuto:
+Pon `INFERENCE_PIPELINE=fake` en `backend/.env`, que termina en segundos y sin modelos, y vuelve a levantar el servicio para que lo aplique. Después, con un audio sintético de al menos un minuto:
 
 ```sh
-export AUTH_SECRET=<el secreto del servicio>
-python backend/scripts/integration-client.py --audio clase.mp3 --poll-seconds 1
+AUTH_SECRET=<el secreto del servicio> python3 backend/scripts/integration-client.py --audio clase.mp3 --poll-seconds 1
 ```
 
-Con `make up`, el secreto es el de `backend/.env`; con `make up-prod`, el del `.env` de la raíz. Si el servicio usa otro emisor u otra audiencia, exporta también `AUTH_ISSUER` y `AUTH_AUDIENCE`.
+Con `make up`, el secreto es el de `backend/.env`; con `make up-prod`, el del `.env` de la raíz. Si el servicio usa otro emisor u otra audiencia, pon también `AUTH_ISSUER` y `AUTH_AUDIENCE` delante. No los exportes en la shell: tendrían prioridad sobre los `.env` al levantar el servicio.
 
 El programa corrige el resumen y publica la clase, así que no lo uses con una clase real.
 
@@ -33,7 +32,19 @@ El programa corrige el resumen y publica la clase, así que no lo uses con una c
 
 ### 1. Firmar un token para quien hace la petición
 
-Cada petición lleva `Authorization: Bearer <token>`. La plataforma firma el token en el momento, según quién actúa ([formato del token](coteach-ai-api.md#token)):
+Cada petición lleva `Authorization: Bearer <token>`. La plataforma firma el token en el momento, según quién actúa. Es un JWT con HS256, que cualquier biblioteca genera a partir del secreto y de estos campos ([detalle](coteach-ai-api.md#token)):
+
+```json
+{
+  "sub": "odoo-partner-7",
+  "role": "teacher",
+  "iss": "coteach-ai-dev-issuer",
+  "aud": "coteach-ai-api",
+  "exp": 1797000000
+}
+```
+
+En Python, con PyJWT, es `jwt.encode(campos, secreto, algorithm="HS256")`; la función `sign_token` del cliente de ejemplo lo hace sin bibliotecas. Hay tres tipos de token:
 
 | Quién | `role` | `sub` | Para qué |
 |---|---|---|---|
@@ -41,7 +52,7 @@ Cada petición lleva `Authorization: Bearer <token>`. La plataforma firma el tok
 | La docente | `teacher` | Su identificador | Ver el borrador, corregir y aprobar |
 | El alumno | `student` | Su identificador | Leer el resultado publicado de sus clases |
 
-El identificador de cada persona lo elige la plataforma y tiene que ser **el mismo** en el `sub` del token y en el `participant_id` con el que se la apunta en la clase. Así sabe el servicio qué clases puede ver. Conviene que sea estable y opaco, como `odoo-partner-42`, y no un correo.
+El identificador de cada persona lo elige la plataforma y tiene que ser **el mismo** en el `sub` del token y en el `participant_id` con el que se la apunta en la clase. Así sabe el servicio qué clases puede ver. Conviene que sea estable y opaco, como `odoo-partner-42`, y no un correo ni un número suelto: tiene que ser texto.
 
 ### 2. Enviar la clase
 
@@ -63,6 +74,8 @@ El identificador de cada persona lo elige la plataforma y tiene que ser **el mis
 ```
 
 Añade la cabecera `Idempotency-Key` con un valor propio de esa clase, como `class-odoo-class-1024`. Si la conexión se corta y repites el envío con la misma clave, recibes la clase que ya existía en lugar de crear otra. La clave vale para el mismo `sub`: por eso el de la plataforma es fijo.
+
+Antes del primer envío, comprueba el token con una petición pequeña, como `GET /v1/classes`. Si el token no vale o el audio es demasiado grande, el servicio responde y cierra sin leer el resto: con un audio largo, muchos clientes HTTP ven una conexión cortada en lugar del `401` o el `413`.
 
 La respuesta, `202`, trae `class_id` y `job_id`. Guarda los dos.
 
@@ -87,11 +100,31 @@ Con el token de la docente:
 2. `PATCH /v1/classes/{class_id}/review` guarda las correcciones y crea otra versión. También asigna cada voz a una persona: el servicio separa las voces, pero no sabe de quién son. Cada sección enviada **reemplaza a la anterior entera**, así que hay que mandarla completa.
 3. `POST /v1/classes/{class_id}/approve` publica el resultado.
 
-Las dos últimas llevan `expected_result_version`, la versión que se leyó. Después de aprobar ya no se puede corregir.
+Las dos últimas llevan `expected_result_version`, la versión que se leyó. Una corrección que cambia el repaso y asigna dos voces:
+
+```json
+{
+  "expected_result_version": 1,
+  "changes": {
+    "analysis": {
+      "general_summary": "La clase practica saludos.",
+      "items": [
+        { "item_id": "item-01", "category": "vocabulary", "content": "Saludos" }
+      ]
+    },
+    "speaker_assignments": [
+      { "speaker_id": "speaker-1", "participant_id": "odoo-partner-7" },
+      { "speaker_id": "speaker-2", "participant_id": "odoo-partner-42" }
+    ]
+  }
+}
+```
+
+Para aprobar basta con `{ "expected_result_version": 2 }`. Después de aprobar ya no se puede corregir.
 
 ### 5. Entregar el resultado
 
-El alumno lo lee con `GET /v1/classes/{class_id}/result` y su propio token. Antes de publicarse recibe `404`, igual que si la clase no existiera. La plataforma también puede leer lo publicado con su token.
+El alumno lo lee con `GET /v1/classes/{class_id}/result` y su propio token. Antes de publicarse recibe `404`, igual que si la clase no existiera. La plataforma también puede leer lo publicado con su token, y hasta entonces recibe el mismo `404`.
 
 ## Qué pasa si nadie revisa
 
@@ -103,19 +136,20 @@ El plazo es de 24 horas desde que termina el procesamiento y se cambia con `REVI
 
 ## Qué errores repetir
 
-Todo error trae `error.code`, `error.retryable` y `request_id`, que sirve para buscarlo en los registros ([lista completa](coteach-ai-api.md#errores)).
+Todo error trae `error.code`, `error.retryable` y `request_id` ([lista completa](coteach-ai-api.md#errores)).
 
 | Respuesta | Qué hacer |
 |---|---|
-| Sin conexión, o `503` con `retryable: true` | Repetir con esperas cada vez mayores. El envío de una clase, siempre con la misma `Idempotency-Key` |
+| Sin conexión, o `503` con `retryable: true` | Repetir con esperas cada vez mayores. El envío de una clase, siempre con la misma `Idempotency-Key`. Si se corta siempre durante el envío, puede ser un `401` o un `413` (paso 2) |
 | `401` | Firmar otro token. Si sigue igual, revisar el secreto, el emisor, la audiencia y la hora del servidor |
-| `403`, `404` | No repetir: el `role` o el `sub` no tienen acceso a esa clase, o la clase no existe |
-| `409 result_not_ready` | El procesamiento no ha terminado: volver al paso 3 |
+| `403` | No repetir: ese `role` no puede hacer esa operación |
+| `404` | Al pedir el resultado como alumno o como plataforma, puede que aún no esté publicado: esperar a que el estado sea `published`. En los demás casos, no repetir: la clase no existe o ese `sub` no la ve |
+| `409 result_not_ready` | Solo para la docente: el procesamiento no ha terminado: volver al paso 3 |
 | `409 result_version_conflict` | Alguien guardó antes, o se perdió la respuesta de una corrección que sí se guardó. Leer el resultado otra vez y decidir |
 | `409 result_already_published` | Ya no admite correcciones |
 | `409 idempotency_conflict` | Esa clave se usó con otro audio u otros datos |
 | `413`, `415`, `422` | No repetir: corregir el audio o los datos |
-| `500` | No repetir a ciegas: buscar el `request_id` en los registros |
+| `500` | Puede ser pasajero, como un reinicio de la base de datos. Repetir unas pocas veces solo las consultas y el envío con su `Idempotency-Key`. Si sigue, buscar la hora y la ruta de la petición en los registros (`make logs`) |
 
 ## Pendiente de acordar
 
