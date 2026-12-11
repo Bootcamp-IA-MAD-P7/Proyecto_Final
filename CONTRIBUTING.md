@@ -246,6 +246,8 @@ El pie solo sube la versión. Si `X.Y.Z` es mayor que la que darían los tipos d
   - `compose.override.yaml`: desarrollo. `docker compose up` lo combina con la base de forma automática.
   - `compose.production.yaml`: producción, con `docker compose -f compose.yaml -f compose.production.yaml up -d`.
   - `compose.demo.yaml`: la demo pública, encima de la de producción, con `make up-demo` ([ADR-0007](docs/ADR/0007-deployment-targets.md)).
+  - `compose.server.yaml`: el servidor sin la web, encima de la de producción, con `make up-server`.
+- Las versiones de Python se fijan en `backend/constraints.txt`. Tras cambiar un `requirements*.txt`, ejecuta `make python-lock` y versiona el resultado.
 
 ### Variables de entorno
 

@@ -29,13 +29,13 @@ Todos los comandos se ejecutan en la raíz del clon, con Bash (en Windows, Git B
    make env
    ```
 
-3. Fija el secreto de firma en el `.env` de la raíz. `make up-prod` no arranca sin un `AUTH_SECRET` propio de al menos 32 caracteres, y backend, worker y maintenance rechazan el de desarrollo. Esto lo genera y lo añade sin mostrarlo:
+3. Genera el secreto de firma y la contraseña de la base de datos en el `.env` de la raíz, sin mostrarlos. `make up-prod` no arranca sin un `AUTH_SECRET` propio de al menos 32 caracteres, y backend, worker y maintenance rechazan el de desarrollo:
 
    ```sh
-   grep -q '^AUTH_SECRET=' .env || printf 'AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+   make secret
    ```
 
-   Si ya hay uno, no lo cambia. Guarda el mismo secreto mientras el servicio esté en uso: si cambia, los tokens emitidos dejan de valer. No lo copies a ningún archivo versionado.
+   Lo que ya tenga un valor propio no lo cambia. Tampoco la contraseña de ejemplo si la base de datos ya existe, porque dejaría de abrirse ([cambiarla](#cambiar-la-contraseña-de-la-base-de-datos)). Guarda el mismo secreto mientras el servicio esté en uso: si cambia, los tokens emitidos dejan de valer. No lo copies a ningún archivo versionado.
 
 4. Para una demo local, activa el emisor de tokens de prueba en el `.env` de la raíz (`AUTH_DEV_ISSUER=true`). Firma a una docente y a dos alumnos sintéticos y está apagado por defecto: con CoTeach de verdad, la identidad la da su emisor, cuyo contrato sigue pendiente ([ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos)).
 5. Prepara los modelos ([§3](#3-modelos-de-inferencia)) y levanta el servicio. La primera vez construye las imágenes y tarda varios minutos:
@@ -51,6 +51,36 @@ Para pararlo, `make down-prod`. Los volúmenes (`db-data`, `audio-data` y `model
 La base de datos, el audio y los modelos son los mismos con `make up` y con `make up-prod`, porque comparten el proyecto de Compose. Los contenedores de desarrollo corren como root y los de producción como el usuario `app` (uid 10001); por eso `make up-prod` da antes los volúmenes del audio y de los modelos a ese usuario con el servicio `volume-owner`. En un equipo de operación usa solo `make up-prod` y `make down-prod`: `make up`, `make up-e2e` y los `make <servicio>-up` (como `make worker-up` o `make backend-up`) vuelven a crear los contenedores con la configuración de desarrollo. `make up-prod-e2e` mantiene la de producción, pero con el plazo de revisión de 3 minutos de la prueba, el emisor de pruebas encendido y lo que suba `make e2e PROD=1` en la misma base de datos: ejecútala antes de preparar una demo, o restaura después su copia, y vuelve a `make up-prod` al terminar.
 
 La configuración de cada servicio está en `backend/.env` (plazo de revisión, conservación del audio, intentos, límites de subida y del análisis) y la de Compose, en el `.env` de la raíz (puertos, credenciales de la base y rutas de los volúmenes). Qué significa cada variable está en sus `.env.example` y en [ARCHITECTURE §6](ARCHITECTURE.md#6-datos-configuración-y-secretos). Tras cambiar un `.env`, vuelve a ejecutar `make up-prod`, que recrea los contenedores afectados.
+
+### Sin la web, en un servidor
+
+Para el uso real, CoTeach solo necesita la API: `make up-server` levanta `backend`, `worker`, `maintenance` y `db` con la configuración de producción, sin la web. Los pasos son los de arriba, con estas diferencias:
+
+- **Emisor de pruebas:** está siempre apagado, aunque un `.env` lo active. Los tokens los firma la plataforma ([guía de integración](CONTRACTS/coteach-integration.md)).
+- **Contraseña:** no arranca con la de ejemplo de la base de datos. La cambia `make secret`.
+- **Dirección:** la API solo responde dentro de la propia máquina. Para abrirla a otra, pon en `API_BIND_ADDRESS`, en el `.env` de la raíz, la dirección de esta máquina en una red privada. Va sin cifrar: no la publiques en internet.
+- **Reinicios:** los cuatro servicios vuelven a arrancar solos con Docker.
+
+```sh
+make secret
+make models PROD=1
+make up-server
+make doctor
+```
+
+Usa siempre `make up-server` y `make down-server` en lugar de `make up-prod` y `make down-prod`, también donde el resto de la guía nombre estos. Los dos comparten datos, y `make up-server` para la web si estaba levantada.
+
+### Cambiar la contraseña de la base de datos
+
+PostgreSQL solo lee `POSTGRES_PASSWORD` al crear la base. En una que ya existe hay que cambiarla dentro y en el `.env` a la vez. Con el servicio levantado:
+
+```sh
+password="$(openssl rand -hex 24)"
+echo "ALTER USER CURRENT_USER PASSWORD '$password'" | docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  && sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$password/" .env
+unset password
+make up-server   # o make up-prod
+```
 
 ### Junto a otra instalación
 
@@ -119,7 +149,7 @@ Haz una copia antes de cada actualización ([§6](#6-actualización)) y antes de
 
 ### Restaurar
 
-`make db-restore FILE=<copia>` sustituye **toda** la base de datos por la de la copia, también la de desarrollo, que es la misma. Necesita `db` en marcha y los contenedores de `backend`, `worker` y `maintenance` creados, aunque estén parados, y comprueba primero que el archivo es una copia válida. Después pide escribir `RESTORE`; cualquier otra respuesta lo cancela sin cambiar nada. Mientras `backend` vuelve a arrancar, el comando lo consulta cada segundo y pueden salir errores de `curl` como `Empty reply from server`: son normales mientras termine con `Database restored from …`.
+`make db-restore FILE=<copia>` sustituye **toda** la base de datos por la de la copia, también la de desarrollo, que es la misma. Necesita `db` en marcha y los contenedores de `backend`, `worker` y `maintenance` creados, aunque estén parados, y comprueba primero que el archivo es una copia válida. Después pide escribir `RESTORE`; cualquier otra respuesta lo cancela sin cambiar nada. Termina con `Database restored from …`.
 
 ```sh
 make db-backup                                        # por si hay que volver al estado actual
@@ -145,7 +175,7 @@ Las versiones estables se publican en [Releases](https://github.com/Bootcamp-IA-
 1. Espera a que no haya trabajos en cola ni en curso: la actualización reinicia el worker y el trabajo en curso volvería a empezar. Para verlos, cuenta los trabajos por estado; solo puede haber estados finales (`ready_for_review`, `published`, `failed` y `expired`):
 
    ```sh
-   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT state, count(*) FROM jobs GROUP BY state"'
+   make jobs
    ```
 
 2. Haz una copia: `make db-backup`.
@@ -194,11 +224,14 @@ Con la versión publicada, se actualiza como cualquier otra, con `make models PR
 
 ## 7. Diagnóstico
 
+`make doctor` lo comprueba casi todo de una vez, sin cambiar nada ni mostrar datos de las clases: la memoria de Docker, los contenedores, si la API está lista y en qué dirección, el emisor de pruebas, los modelos, el disco y los trabajos fallidos. Marca con `ERROR` lo que impide funcionar y con `note` lo que conviene mirar. Para el detalle:
+
 | Comprobación | Comando |
 |---|---|
 | Estado de los contenedores | `make ps` |
 | La API está viva | `curl -fsS http://localhost:8000/health` |
 | La API tiene la base de datos | `curl -fsS http://localhost:8000/ready` (503 si no) |
+| Clases por estado | `make jobs` |
 | Logs de todos los servicios | `make logs` |
 | Logs del worker o de `maintenance` | `make worker-logs` / `make maintenance-logs` |
 | Modelos preparados | `make models-check PROD=1` |
@@ -258,7 +291,7 @@ Si cambias algún valor, anota el cambio y el motivo: son los datos que faltan p
 
 ## 8. Ensayo por lotes
 
-Sirve para medir un equipo con la carga de un día antes de usarlo, o tras cambiar de equipo, de versión o de modelo. Funciona contra lo que esté levantado; está pensado para `make up-prod` con `AUTH_DEV_ISSUER=true`.
+Sirve para medir un equipo con la carga de un día antes de usarlo, o tras cambiar de equipo, de versión o de modelo. Funciona contra lo que esté levantado; está pensado para `make up-prod` y `make up-server`. Si el emisor de pruebas está apagado, firma el token con el `AUTH_SECRET` del servicio.
 
 `make rehearse AUDIO_DIR=<carpeta>` envía por la API cada audio de la carpeta como una clase sintética, igual que lo haría CoTeach: sin nombres, con una referencia de consentimiento de ensayo y con 2 voces, o las que diga un `voices.json` opcional de la carpeta (`{"archivo.mp3": 4}`). Solo cuentan los archivos con extensión de audio admitida (`.mp3`, `.ogg`, `.opus`, `.m4a`, `.mp4`, `.webm`…). Espera a que todos los trabajos lleguen a un estado final o a `TIMEOUT_HOURS` (12 por defecto) y escribe en `rehearsals/<RUN>/` un `report.md` y un `report.json`, fuera de Git:
 
