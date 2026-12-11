@@ -18,7 +18,7 @@ CoTeach-AI es un servicio independiente de inteligencia artificial para clases p
 ## 3. Usuarios y partes interesadas
 
 - **Usuarios:** profesorado de idiomas, que necesita revisar y compartir el resultado de una clase; alumnado, que necesita consultar la transcripción y el repaso posterior.
-- **Partes interesadas:** CoTeach, entidad colaboradora y futura mantenedora; el equipo del proyecto, responsable de entregar el MVP; y Lay, interlocutora que ha confirmado los requisitos documentados en `docs/references/RESPUESTAS_LAY.md`.
+- **Partes interesadas:** CoTeach, entidad colaboradora y futura mantenedora, y el equipo del proyecto, responsable de entregar el MVP. CoTeach confirmó los requisitos al responder a las preguntas del equipo.
 
 ## 4. Objetivos y criterios de éxito
 
@@ -43,7 +43,7 @@ CoTeach-AI es un servicio independiente de inteligencia artificial para clases p
 
 ### Incluido
 
-**Confirmado por Lay para el MVP:**
+**Confirmado por CoTeach para el MVP:**
 
 - Un servicio independiente y desacoplado de CoTeach que recibe por API un archivo de audio comprimido; la integración posterior con CoTeach se hará mediante esa API.
 - Procesamiento diferido, no en tiempo real, de clases individuales y grupales de las modalidades 1–1 y 1–4.
@@ -53,11 +53,11 @@ CoTeach-AI es un servicio independiente de inteligencia artificial para clases p
 - Conservación del audio original durante dos semanas y acceso previsto para profesorado y alumnado.
 - Uso de software libre, privacidad por diseño, soberanía tecnológica y consideración del impacto ecológico.
 
-**Decidido por el equipo para el MVP, con la conformidad de Lay a una presentación visual:**
+**Decidido por el equipo para el MVP, con la conformidad de CoTeach a una presentación visual:**
 
 - Un cliente web de demostración, separado del servicio, que consume su API: lista de clases, subida del audio y seguimiento del procesamiento, consulta del resultado con corrección y aprobación docente, y vista del alumnado. No contiene reglas de negocio ni de autorización ([DEC-06](#13-decisiones-de-producto)); la tecnología está en [ARCHITECTURE](ARCHITECTURE.md).
 
-**Alcance aprobado para el MVP, con una regla provisional pendiente de validación por Lay:**
+**Alcance aprobado para el MVP, con una regla provisional pendiente de validación por CoTeach:**
 
 - Revisión y corrección de resultados por el profesorado antes de compartirlos. Si no hay revisión, los resultados se publican automáticamente al alumnado autorizado al transcurrir el plazo configurable de 24 horas.
 
@@ -101,7 +101,7 @@ CoTeach-AI es un servicio independiente de inteligencia artificial para clases p
 
 - **Objetivo:** OBJ-1, OBJ-5
 - **Ámbito:** Base
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El sistema debe aceptar mediante API un archivo de audio comprimido de una clase, junto con el número de participantes y sus nombres cuando se proporcionen.
 
@@ -115,7 +115,7 @@ El sistema debe aceptar mediante API un archivo de audio comprimido de una clase
 
 - **Objetivo:** OBJ-1, OBJ-2
 - **Ámbito:** Base
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El sistema debe generar, tras el procesamiento, una transcripción estructurada con intervenciones separadas por persona hablante y marcas temporales.
 
@@ -129,7 +129,7 @@ El sistema debe generar, tras el procesamiento, una transcripción estructurada 
 
 - **Objetivo:** OBJ-1, OBJ-2
 - **Ámbito:** Base
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El sistema debe extraer y clasificar, a partir de la transcripción, los contenidos relevantes para el aprendizaje de idiomas: vocabulario, gramática y construcciones, errores y correcciones, aciertos reforzados, explicaciones o conceptos clave y dudas resueltas. Debe incluir también un resumen general de la clase.
 
@@ -144,7 +144,7 @@ El sistema debe extraer y clasificar, a partir de la transcripción, los conteni
 
 - **Objetivo:** OBJ-1, OBJ-2
 - **Ámbito:** Base
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El sistema debe entregar un resultado estructurado que reúna la transcripción diarizada y el repaso pedagógico, de modo que CoTeach pueda integrarlo posteriormente mediante API.
 
@@ -158,7 +158,7 @@ El sistema debe entregar un resultado estructurado que reúna la transcripción 
 
 - **Objetivo:** OBJ-2
 - **Ámbito:** Base
-- **Estado:** Alcance aprobado para el MVP; plazo provisional pendiente de validación por Lay
+- **Estado:** Alcance aprobado para el MVP; plazo provisional pendiente de validación por CoTeach
 
 El sistema debe permitir que el profesorado revise y corrija los resultados antes de compartirlos con el alumnado autorizado. Si no hay revisión, debe publicarlos automáticamente al transcurrir el plazo configurado, propuesto provisionalmente en 24 horas.
 
@@ -167,7 +167,7 @@ El sistema debe permitir que el profesorado revise y corrija los resultados ante
 - El profesorado puede distinguir un resultado pendiente de revisión de uno revisado.
 - Si el profesorado revisa y aprueba antes del plazo, las correcciones se reflejan en el resultado que se comparte.
 - Si no hay revisión al vencer el plazo configurado, el resultado se publica automáticamente al alumnado autorizado.
-- El plazo de revisión se configura sin fijarlo directamente en el código; para el MVP se propone 24 horas, pendiente de validación por Lay.
+- El plazo de revisión se configura sin fijarlo directamente en el código; para el MVP se propone 24 horas, pendiente de validación por CoTeach.
 
 ### RF-06 — Ofrecer resúmenes individualizados en clases grupales
 
@@ -200,7 +200,7 @@ El sistema debería incluir referencias temporales en elementos pedagógicos don
 ### RNF-01 — Privacidad por diseño y acceso limitado
 
 - **Objetivo:** OBJ-3
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El producto debe procesar grabaciones consentidas o datos de prueba apropiados, evitar publicar información personal o sensible en el repositorio y limitar el acceso a profesorado y alumnado autorizados.
 
@@ -213,7 +213,7 @@ El producto debe procesar grabaciones consentidas o datos de prueba apropiados, 
 ### RNF-02 — Conservación limitada del audio original
 
 - **Objetivo:** OBJ-3
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El audio original debe almacenarse en infraestructura propia y purgarse automáticamente transcurridos 14 días desde su recepción.
 
@@ -226,7 +226,7 @@ El audio original debe almacenarse en infraestructura propia y purgarse automát
 ### RNF-03 — Software libre, interoperabilidad y soberanía tecnológica
 
 - **Objetivo:** OBJ-4
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El producto debe priorizar software libre, estándares abiertos e infraestructura que preserve la soberanía tecnológica y evite dependencias innecesarias de proveedores.
 
@@ -238,7 +238,7 @@ El producto debe priorizar software libre, estándares abiertos e infraestructur
 ### RNF-04 — Eficiencia y primera capacidad operativa
 
 - **Objetivo:** OBJ-4, OBJ-5
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El producto debe evaluar la eficiencia computacional junto con calidad, privacidad y coste, y estar orientado a una primera estimación de diez clases diarias con capacidad de evolución.
 
@@ -250,7 +250,7 @@ El producto debe evaluar la eficiencia computacional junto con calidad, privacid
 ### RNF-05 — Procesamiento no síncrono
 
 - **Objetivo:** OBJ-1, OBJ-5
-- **Estado:** Confirmado por Lay
+- **Estado:** Confirmado por CoTeach
 
 El producto no requiere entregar la transcripción ni el repaso durante la clase; puede procesarlos después de que esta termine.
 
@@ -266,7 +266,7 @@ El producto no requiere entregar la transcripción ni el repaso durante la clase
 - **RD-03:** El MVP no cubre a menores de edad.
 - **RD-04:** El servicio trata cada sesión de forma independiente; no requiere reconocer automáticamente a una misma persona entre sesiones.
 - **RD-05:** La transcripción y el repaso son ayudas al aprendizaje y están sujetos al criterio y revisión del profesorado.
-- **RD-06 (provisional, pendiente de validación por Lay):** Un resultado revisado y aprobado por el profesorado puede compartirse antes del vencimiento; si no se revisa, se publica automáticamente al alumnado autorizado al alcanzar el plazo configurable, propuesto en 24 horas para el MVP.
+- **RD-06 (provisional, pendiente de validación por CoTeach):** Un resultado revisado y aprobado por el profesorado puede compartirse antes del vencimiento; si no se revisa, se publica automáticamente al alumnado autorizado al alcanzar el plazo configurable, propuesto en 24 horas para el MVP.
 
 ## 12. Restricciones, supuestos y riesgos
 
@@ -285,20 +285,20 @@ El producto no requiere entregar la transcripción ni el repaso durante la clase
 
 | ID | Decisión | Motivo | Estado |
 |---|---|---|---|
-| DEC-01 | El MVP será un servicio independiente, desacoplado de CoTeach e integrable mediante API. | CoTeach dispone de un prototipo y mockups no definitivos; Lay confirma este enfoque. | Aceptada |
-| DEC-02 | El MVP procesará audio después de la clase, sin requisito de tiempo real. | Lay confirma que la transcripción en tiempo real no es necesaria. | Aceptada |
-| DEC-03 | El audio original se conservará 14 días y se purgará automáticamente. | Lay fija dos semanas de conservación. | Aceptada |
+| DEC-01 | El MVP será un servicio independiente, desacoplado de CoTeach e integrable mediante API. | CoTeach dispone de un prototipo y mockups no definitivos, y confirma este enfoque. | Aceptada |
+| DEC-02 | El MVP procesará audio después de la clase, sin requisito de tiempo real. | CoTeach confirma que la transcripción en tiempo real no es necesaria. | Aceptada |
+| DEC-03 | El audio original se conservará 14 días y se purgará automáticamente. | CoTeach fija dos semanas de conservación. | Aceptada |
 | DEC-04 | Para diciembre, el flujo Base incluye RF-01 a RF-05; RF-06 y RF-07 se trasladan a una segunda fase. | Alcance aprobado para concentrar la demostración en el flujo completo de audio a resultados estructurados y publicación. | Aceptada |
-| DEC-05 | Para el MVP se propone un plazo configurable de revisión de 24 horas; antes del plazo el profesorado puede aprobar la compartición y, al vencerlo sin revisión, el resultado se publica al alumnado autorizado. | Materializa el alcance aprobado de RF-05 sin fijar el plazo en el código. Requiere validación de Lay. | Propuesta |
-| DEC-06 | La interfaz visual de demostración será un cliente web separado del servicio y consumirá su API versionada; la tecnología concreta pertenece a la arquitectura. | Lay acepta una presentación visual; el equipo la incluye en el MVP. No debe condicionar el contrato ni trasladar autorización o reglas de negocio fuera del servicio. | Aceptada |
-| DEC-07 | Si el plazo de revisión vence con una revisión empezada pero no aprobada, se publica automáticamente al alumnado autorizado la última versión guardada por el profesorado. | Lay pidió que la revisión no bloquee el acceso del alumnado ([respuesta 17](references/RESPUESTAS_LAY.md)); mantenerla sin publicar hasta la aprobación podría dejarlo sin resultado indefinidamente. Regla provisional del plan de E5 (`add-review-and-publication`). Requiere validación de Lay. | Propuesta |
-| DEC-08 | Un resultado publicado, por aprobación o automáticamente, ya no admite correcciones: lo que ve el alumnado no cambia después de publicarse. | Evita servir a la vez una versión publicada y otra en corrección y mantiene una sola regla de publicación. Si Lay pide corregir después de publicar, se puede añadir como cambio compatible del contrato. Regla provisional del plan de E5. Requiere validación de Lay. | Propuesta |
+| DEC-05 | Para el MVP se propone un plazo configurable de revisión de 24 horas; antes del plazo el profesorado puede aprobar la compartición y, al vencerlo sin revisión, el resultado se publica al alumnado autorizado. | Materializa el alcance aprobado de RF-05 sin fijar el plazo en el código. Requiere validación de CoTeach. | Propuesta |
+| DEC-06 | La interfaz visual de demostración será un cliente web separado del servicio y consumirá su API versionada; la tecnología concreta pertenece a la arquitectura. | CoTeach acepta una presentación visual; el equipo la incluye en el MVP. No debe condicionar el contrato ni trasladar autorización o reglas de negocio fuera del servicio. | Aceptada |
+| DEC-07 | Si el plazo de revisión vence con una revisión empezada pero no aprobada, se publica automáticamente al alumnado autorizado la última versión guardada por el profesorado. | CoTeach pidió que la revisión no bloquee el acceso del alumnado; mantenerla sin publicar hasta la aprobación podría dejarlo sin resultado indefinidamente. Regla provisional del plan de E5 (`add-review-and-publication`). Requiere validación de CoTeach. | Propuesta |
+| DEC-08 | Un resultado publicado, por aprobación o automáticamente, ya no admite correcciones: lo que ve el alumnado no cambia después de publicarse. | Evita servir a la vez una versión publicada y otra en corrección y mantiene una sola regla de publicación. Si CoTeach pide corregir después de publicar, se puede añadir como cambio compatible del contrato. Regla provisional del plan de E5. Requiere validación de CoTeach. | Propuesta |
 | DEC-09 | El repaso (resumen general y elementos) se redacta en castellano. Las palabras, expresiones y frases de la lengua estudiada se citan entre comillas simples, por ejemplo «uso de 'based on current trends' para 'projection' y 'prediction'»; solo el vocabulario puede ir en la lengua estudiada. | En el ensayo con clases reales de inglés el análisis mezclaba castellano e inglés y el equipo (Glezino) fijó el castellano como lengua del repaso ([#175](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/175)). | Aceptada |
 
 ## 14. Preguntas abiertas
 
-- ¿Qué idiomas concretos deben estar soportados y demostrados en diciembre? Lay menciona castellano, catalán, inglés, francés y chino, pero permite reducir el alcance. **Bloquea:** criterios de aceptación de calidad lingüística y selección de datos de prueba.
-- ¿Lay valida el plazo provisional configurable de 24 horas para la revisión docente y la publicación automática al alumnado autorizado? **Bloquea:** cerrar DEC-05 y la regla definitiva de RF-05.
+- ¿Qué idiomas concretos deben estar soportados y demostrados en diciembre? CoTeach menciona castellano, catalán, inglés, francés y chino, pero permite reducir el alcance. **Bloquea:** criterios de aceptación de calidad lingüística y selección de datos de prueba.
+- ¿CoTeach valida el plazo provisional configurable de 24 horas para la revisión docente y la publicación automática al alumnado autorizado? **Bloquea:** cerrar DEC-05 y la regla definitiva de RF-05.
 - ¿Cuánto tiempo se conservarán transcripciones y resultados estructurados, y quién podrá eliminarlos antes de ese plazo? **Bloquea:** política completa de retención y acceso.
 - ¿Cuál es el presupuesto disponible y bajo qué condiciones se podría usar infraestructura o GPU remota privada? **Bloquea:** límites de coste y evaluación de capacidad.
 - ¿Qué consentimiento, información y responsabilidades de protección de datos se aplicarán a las grabaciones reales, especialmente antes de incorporar menores en una fase futura? **Bloquea:** paso a producción con datos reales.
@@ -312,4 +312,4 @@ El producto no requiere entregar la transcripción ni el repaso durante la clase
 - Tras purgar el audio a los 14 días, ¿las referencias temporales apuntan solo a la transcripción? **Bloquea:** RF-07 y el contrato de resultados.
 - ¿Qué umbrales mínimos de calidad (WER, DER, revisión humana del repaso) o qué protocolo de evaluación se aceptan para la demo? **Bloquea:** criterios de aceptación de calidad de RF-02 y RF-03.
 - ¿Se pueden usar las tres grabaciones reales en una demostración pública, y nos podéis dar el resultado esperado de alguna? **Bloquea:** datos de evaluación y demo.
-- ¿Qué licencia se aplica al código? **Bloquea:** el primer código publicado.
+- ¿Qué licencia se aplica al código? **Bloquea:** que CoTeach u otras personas puedan reutilizarlo con garantías.
