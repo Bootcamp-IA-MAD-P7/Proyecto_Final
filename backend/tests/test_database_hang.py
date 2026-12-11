@@ -4,6 +4,7 @@ import json
 import socket
 import threading
 import time
+from concurrent.futures import Future
 from dataclasses import replace
 
 import pytest
@@ -12,7 +13,7 @@ from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 
 from app import main
-from app.db import make_engine
+from app.db import is_database_unavailable, make_engine
 from app.logs import JsonFormatter
 from app.main import create_app
 from tests.conftest import SETTINGS
@@ -94,12 +95,16 @@ def client(settings, proxy, monkeypatch):
 
 def in_time(request):
     """Response of the request, which fails the test instead of blocking it if it never comes."""
-    answers = []
-    thread = threading.Thread(target=lambda: answers.append(request()), daemon=True)
-    thread.start()
-    thread.join(BOUNDED_SECONDS)
-    assert answers, f"no answer in {BOUNDED_SECONDS} seconds"
-    return answers[0]
+    answer = Future()
+
+    def run():
+        try:
+            answer.set_result(request())
+        except BaseException as error:
+            answer.set_exception(error)
+
+    threading.Thread(target=run, daemon=True).start()
+    return answer.result(BOUNDED_SECONDS)
 
 
 def get_job(client):
@@ -145,6 +150,19 @@ def test_the_api_recovers_when_the_database_answers_again(client, proxy):
     proxy.resume()
 
     assert_error(get_job(client), 404, "resource_not_available")
+
+
+def test_a_database_that_hangs_on_commit_fails_in_time(client, proxy):
+    engine = client.app.state.engine
+
+    def write():
+        with engine.begin() as connection:
+            connection.execute(text("SELECT 1"))
+            proxy.hang()
+
+    with pytest.raises(OperationalError) as error:
+        in_time(write)
+    assert is_database_unavailable(error.value)
 
 
 def test_a_query_shorter_than_the_limit_ends_and_a_longer_one_loses_its_connection(pg):
