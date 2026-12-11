@@ -1,5 +1,12 @@
 # Public demo (compose.demo.yaml): one HTTPS address for the web and the API. Caddy gets and renews
 # the certificate of DEMO_DOMAIN and redirects HTTP to HTTPS; for localhost it signs its own.
+{
+	# compose.demo.yaml publishes no UDP port, so do not announce HTTP/3.
+	servers {
+		protocols h1 h2
+	}
+}
+
 {$DEMO_DOMAIN:localhost} {
 	encode gzip
 	# Only for those who have the link: search engines must not index the example classes.
