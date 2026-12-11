@@ -369,12 +369,12 @@ En el [portal de Azure](https://portal.azure.com), con una suscripción que teng
    ```
 
 4. En la máquina, carga la copia: `make demo-reset FILE=<copia>.dump`.
-5. Desde otro equipo, abre `https://<nombre DNS>`, entra con los tres usuarios de prueba y sube un audio de al menos un minuto que no sea de una persona. Si el certificado no es válido, comprueba que los puertos 80 y 443 están abiertos y que el nombre DNS coincide con el de `.env.demo`.
+5. Desde otro equipo, abre `https://<nombre DNS>`, entra con los tres usuarios de prueba y sube un audio de al menos un minuto y como mucho 25 MB que no sea de una persona. Si el certificado no es válido, comprueba que los puertos 80 y 443 están abiertos y repite `make up-demo DEMO_DOMAIN=<nombre DNS>`, que corrige el nombre. Conserva `.env.demo`: la base de datos ya creada solo acepta su contraseña.
 
 ### Encender, restablecer y apagar
 
 - **Antes de una presentación:** enciende la máquina en el portal. Los servicios arrancan solos.
-- **Después:** ejecuta `make demo-reset FILE=<copia>.dump`, que devuelve las clases a su estado inicial y borra los audios que se hayan subido. No pide confirmación y solo afecta a la demo.
+- **Después:** ejecuta `make demo-reset FILE=<copia>.dump`, que devuelve las clases a su estado inicial y borra los audios que se hayan subido. No pide confirmación y solo afecta a la demo. Hazlo también si alguien llena la lista o el disco a base de subidas: no hay límite de cuántas se envían.
 - **Para dejar de pagar el cálculo:** detén la máquina **desde el portal** hasta que aparezca como *desasignada*. Apagarla desde dentro sigue cobrando. El disco y la dirección IP cuestan aunque esté detenida.
-- **Para actualizarla:** `git fetch --tags`, `git switch --detach vX.Y.Z` y `make up-demo`.
+- **Para actualizarla:** `git fetch --tags`, `git switch --detach vX.Y.Z` y `make up-demo`. Si la versión nueva trae migraciones (archivos nuevos en `backend/migrations/versions/`), prepara con ella una copia nueva antes de volver a restablecer: `make demo-reset` no quita las tablas que la copia antigua no conoce, y el backend podría no arrancar ([§5](#5-copia-y-restauración)).
 - **Cuando ya no haga falta:** borra el grupo de recursos entero en el portal, para que no quede nada cobrando.

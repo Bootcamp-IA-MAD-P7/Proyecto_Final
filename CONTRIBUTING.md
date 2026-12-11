@@ -248,5 +248,6 @@ El pie solo sube la versión. Si `X.Y.Z` es mayor que la que darían los tipos d
 ### Variables de entorno
 
 - `.env` en la raíz: lo usa Docker Compose para levantar todo junto (puertos, valores compartidos).
+- `.env.demo` en la raíz: solo para la demo pública. Lo crea `make env-demo` con secretos propios y no se versiona.
 - `<servicio>/.env`: lo usa el servicio cuando se levanta solo, en local o con su imagen sin Compose.
 - Solo se versionan los `.env.example`, con nombres y valores inocuos; `make setup` crea cada `.env` a partir de su ejemplo si no existe. Los nombres de las variables van en inglés y en `UPPER_SNAKE_CASE`.
