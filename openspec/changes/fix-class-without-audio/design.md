@@ -23,7 +23,7 @@
 
 ### Señalar solo la confirmación dudosa
 
-- **Decisión:** `PostgresJobStore.create_class` confirma de forma explícita y, si falla la confirmación, lanza `ClassNotConfirmedError`, declarado en la interfaz `JobStore`. La ruta conserva entonces el audio y responde `503 service_unavailable`, con esa excepción como causa en los registros. Cualquier otra excepción sigue borrando el audio.
+- **Decisión:** `PostgresJobStore.create_class` confirma de forma explícita y, si falla la confirmación, lanza `ClassNotConfirmedError`, declarado en la interfaz `JobStore`. La ruta conserva entonces el audio y responde `503 service_unavailable`, con esa excepción como causa en los registros. Cualquier otra excepción sigue borrando el audio. La conexión que falló se descarta: si siguiera abierta, conservaría la transacción y el bloqueo de la clave.
 - **Rationale:** solo el almacén sabe en qué punto falló. Ante la duda se conserva el archivo: sobrar un archivo se corrige solo y que falte no.
 - **Alternativa descartada:** conservar el audio ante cualquier error de conexión. Dejaría audios de clases que seguro no existen cada vez que la base esté caída.
 - **Alternativa descartada:** consultar la base tras el fallo para decidir. Lo normal es que siga caída, y una confirmación aún en curso daría una respuesta equivocada.

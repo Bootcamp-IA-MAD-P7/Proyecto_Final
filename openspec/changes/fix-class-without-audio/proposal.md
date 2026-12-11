@@ -25,7 +25,7 @@ Si la conexión con PostgreSQL se pierde justo al confirmar el envío de una cla
 
 ## Impact
 
-- Código: `backend/app/jobs/store.py`, `backend/app/jobs/postgres.py` y `backend/app/api/routes.py`, con sus tests.
+- Código: `backend/app/jobs/store.py`, `backend/app/jobs/postgres.py`, `backend/app/api/routes.py` y `backend/app/api/errors.py` (causa en los registros), con sus tests.
 - Contrato: no cambian rutas, campos ni códigos. Sigue en 0.3.0 y `openapi.json` no cambia.
 - Documentación: `docs/ARCHITECTURE.md` (recepción de una clase).
 - ADR: no requiere ADR nuevo.
