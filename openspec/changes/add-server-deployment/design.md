@@ -49,7 +49,7 @@ El emisor de pruebas queda público: quien tenga la dirección puede entrar como
 - **En la misma máquina, en Docker:** una red de Docker compartida.
 - **En otra máquina:** una red privada, o HTTPS con el Caddy de la demo.
 
-El emisor de pruebas se fija apagado en `compose.server.yaml`, por encima de cualquier `.env`. Los comandos que hoy consultan la API en `localhost` (`make db-restore` y `make rehearse`) tienen que seguir funcionando con otra dirección.
+El emisor de pruebas se fija apagado en `compose.server.yaml`, por encima de cualquier `.env`. `make db-restore` y `make rehearse` consultan la API dentro de su contenedor, para funcionar con cualquier dirección. Sin emisor de pruebas, `make rehearse` firma su token con el secreto del servicio.
 
 ### Contraseña de la base de datos
 
@@ -61,7 +61,7 @@ La API valida tokens HS256 con `sub`, `role`, `aud`, `iss` y `exp`. CoTeach pued
 
 ### Dependencias de Python
 
-Los archivos de requisitos actuales pasan a ser la entrada y se generan otros con todas las versiones resueltas, que son los que instalan las imágenes.
+Los archivos de requisitos dicen qué hace falta y `backend/constraints.txt`, generado a partir de ellos con uv, fija la versión de todo lo que arrastran. Es uno solo para todas las imágenes, así que la API y el worker no pueden llevar versiones distintas de lo mismo. Cada construcción comprueba que no se ha instalado nada fuera de él. Vale para x86 y ARM, porque no se conoce la arquitectura del servidor.
 
 ## Risks / Trade-offs
 
