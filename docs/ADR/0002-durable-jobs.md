@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-24
-- **Decisores:** Equipo de tres personas; CoTeach/Lay para restricciones de producto y datos.
+- **Decisores:** Equipo de tres personas; CoTeach para restricciones de producto y datos.
 - **Relacionado:** RF-01 a RF-05; RNF-04; ADR-0001. Sin Issue: fase 1.
 
 ## Contexto
