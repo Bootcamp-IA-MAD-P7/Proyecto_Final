@@ -20,3 +20,5 @@ Estados: `Propuesto` (acordado, aún sin implementar) y `Vigente` (implementado 
 | Contrato | Productor → consumidores | Versión | Estado |
 |---|---|---|---|
 | [API de CoTeach AI](coteach-ai-api.md) | backend → frontend, CoTeach | 0.3.0 | Vigente |
+
+Cómo integrarse con la API paso a paso: [guía de integración para CoTeach](coteach-integration.md).

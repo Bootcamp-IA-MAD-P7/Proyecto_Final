@@ -27,7 +27,7 @@ Qué hace y por qué está en el [PRD](docs/PRD.md); cómo está construido, en 
 | Instalarlo y operarlo con la configuración de producción | [Guía de operación](docs/OPERATIONS.md) |
 | Preparar una demo en un equipo | [Guía de operación §10](docs/OPERATIONS.md#10-demo-local) |
 | Publicar la demo en internet | [Guía de operación §11](docs/OPERATIONS.md#11-demo-pública-en-azure) |
-| Integrarse con la API | [Contrato de la API](docs/CONTRACTS/coteach-ai-api.md) |
+| Integrarse con la API | [Guía de integración](docs/CONTRACTS/coteach-integration.md) y [contrato](docs/CONTRACTS/coteach-ai-api.md) |
 | Contribuir | [CONTRIBUTING](CONTRIBUTING.md) y [WORKFLOW](WORKFLOW.md) |
 
 Las versiones se publican en [Releases](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/releases) y el trabajo se sigue en [Issues](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues).

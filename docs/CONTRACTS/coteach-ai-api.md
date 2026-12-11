@@ -26,6 +26,25 @@ Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está 
 - Corregir y aprobar exige el rol docente en el token y ser quien envió la clase o su docente participante. El alumnado participante recibe 403; la credencial de CoTeach crea clases, pero no las corrige ni las aprueba.
 - Mientras CoTeach no defina su emisor, la demo usa un emisor de pruebas aislado que no forma parte del contrato (PRD §14).
 
+### Token
+
+Un [JWT](https://www.rfc-editor.org/rfc/rfc7519) firmado con **HS256** y el secreto `AUTH_SECRET` del servicio, de al menos 32 caracteres. Cómo firmarlo paso a paso, con un cliente de ejemplo: [guía de integración](coteach-integration.md).
+
+| Campo | Obligatorio | Valor |
+|---|---|---|
+| `sub` | Sí | Quién actúa. Para una persona, el mismo valor que su `participant_id` en las clases, con su mismo formato |
+| `role` | Sí | `teacher`, `student` o `service` |
+| `iss` | Sí | El `AUTH_ISSUER` del servicio |
+| `aud` | Sí | El `AUTH_AUDIENCE` del servicio |
+| `exp` | Sí | Cuándo caduca, en segundos Unix. Se recomiendan pocos minutos |
+| `iat` | No | Cuándo se firmó. Si va, no puede estar en el futuro |
+
+- **Roles:** `service` envía clases y ve las que envió; de su resultado, solo lo publicado. `teacher` envía, ve, corrige y aprueba las clases que envió o imparte. `student` lee lo publicado de las clases en las que participa.
+- El rol de la lista de participantes no da permisos: una docente necesita `teacher` en su token.
+- No hay margen para relojes desajustados: los dos equipos tienen que tener la hora sincronizada.
+- Cualquier fallo del token responde 401 `unauthenticated`, sin decir cuál es.
+- No hay renovación ni revocación: se firma otro token, y cambiar `AUTH_SECRET` invalida todos los anteriores.
+
 ### Errores
 
 - Todo error usa el sobre `ErrorResponse`: `error.code`, `error.message` seguro, `error.retryable` y `request_id`, que también va en la cabecera `X-Request-ID`. Nunca lleva trazas, tokens, audio, transcripciones ni datos de la petición.
