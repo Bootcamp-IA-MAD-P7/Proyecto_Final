@@ -1,13 +1,17 @@
 """Reception of a class with its audio: specs class-processing and audio-retention."""
 
 import json
-from datetime import timedelta
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.db import make_engine
 from app.jobs import InMemoryJobStore, PostgresJobStore
 from app.main import create_app
+from app.maintenance import Maintenance
 from app.settings import Settings
 from app.storage import AudioInfo, FfprobeAudioProbe, UnreadableAudioError
 from tests.conftest import SETTINGS, FixedProbe, load_fixture
@@ -303,6 +307,78 @@ def test_postgres_keeps_class_audio_and_job_together(pg, audio_storage, probe):
     assert again == first
     assert_error(other, 409, "idempotency_conflict")
     assert committed(audio_storage) == [store.get_audio(first["class_id"]).storage_key]
+
+
+# --- Connection lost while confirming the class (#195) ----------------------------------------
+
+
+@pytest.fixture
+def lose_commit(pg) -> Iterator[Callable[[bool], PostgresJobStore]]:
+    """Store on PostgreSQL that loses the connection in its first commit.
+
+    The argument says whether PostgreSQL had already applied that commit.
+    """
+    engine = make_engine(pg.url.render_as_string(hide_password=False))
+    commit = engine.dialect.do_commit
+
+    def store(applied: bool) -> PostgresJobStore:
+        def lost(connection) -> None:
+            engine.dialect.do_commit = commit
+            if applied:
+                commit(connection)
+            connection.driver_connection.close()
+            raise psycopg.OperationalError("server closed the connection unexpectedly")
+
+        # Connected before, so the first commit is the one of the class.
+        engine.connect().close()
+        engine.dialect.do_commit = lost
+        return PostgresJobStore(engine)
+
+    yield store
+    engine.dispose()
+
+
+@pytest.mark.parametrize("applied", [True, False], ids=["saved", "not saved"])
+def test_repeating_an_unconfirmed_submission_ends_in_one_class_with_its_audio(
+    lose_commit, audio_storage, probe, applied
+):
+    store = lose_commit(applied)
+    client = app_client(store, audio_storage, probe)
+
+    first = submit(client, METADATA, files=audio(), headers=with_key("key-1"))
+    assert_error(first, 503, "service_unavailable", True)
+    again = submit(client, METADATA, files=audio(), headers=with_key("key-1"))
+
+    assert again.status_code == 202
+    [only] = client.get("/v1/classes", headers=TEACHER).json()["classes"]
+    assert only["class_id"] == again.json()["class_id"]
+    kept = store.get_audio(only["class_id"])
+    assert audio_storage.path(kept.storage_key).read_bytes() == b"synthetic class audio"
+
+
+@pytest.mark.parametrize("applied", [True, False], ids=["saved", "not saved"])
+def test_maintenance_removes_the_unconfirmed_audio_only_without_its_class(
+    lose_commit, audio_storage, probe, applied
+):
+    store = lose_commit(applied)
+    client = app_client(store, audio_storage, probe)
+    submit(client, METADATA, files=audio(), headers=with_key("key-1"))
+    assert len(committed(audio_storage)) == 1
+
+    later = datetime.now(UTC) + timedelta(hours=2)
+    Maintenance(store, audio_storage, clock=lambda: later).run_cycle()
+
+    assert set(committed(audio_storage)) == store.stored_audio_keys()
+    assert len(committed(audio_storage)) == (1 if applied else 0)
+
+
+def test_an_unconfirmed_class_is_named_in_the_logs(lose_commit, audio_storage, probe, caplog):
+    client = app_client(lose_commit(True), audio_storage, probe)
+
+    submit(client, METADATA, files=audio(), headers=TEACHER)
+
+    [record] = [record for record in caplog.records if record.name == "app.api.errors"]
+    assert (record.status, record.error_type) == (503, "ClassNotConfirmedError")
 
 
 # --- With the real ffprobe and synthetic audio -----------------------------------------------

@@ -43,6 +43,7 @@ from app.contract import (
 from app.db import database_available
 from app.jobs import (
     AudioAsset,
+    ClassNotConfirmedError,
     Idempotency,
     IdempotencyKeyTakenError,
     InvalidReviewChangesError,
@@ -199,6 +200,9 @@ def submit_class(
             # The winning class disappeared in between: nothing to replay, a 500 is honest.
             raise
         return _same_submission(store, previous, idempotency)
+    except ClassNotConfirmedError as error:
+        # The audio stays: the class may exist. Repeating with the same key finds or creates it.
+        raise ApiError(503, ErrorCode.SERVICE_UNAVAILABLE) from error
     except BaseException:
         storage.delete(storage_key)
         raise

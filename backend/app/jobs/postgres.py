@@ -59,6 +59,7 @@ from app.jobs.store import (
     STAGE_ORDER,
     UNFINISHED_STATES,
     AudioAsset,
+    ClassNotConfirmedError,
     Idempotency,
     IdempotencyKeyTakenError,
     InvalidJobTransitionError,
@@ -94,8 +95,13 @@ class PostgresJobStore:
             submitted_at=datetime.now(UTC),
         )
         try:
-            with self._engine.begin() as connection:
+            with self._engine.connect() as connection:
                 self._insert_class(connection, stored, audio, idempotency)
+                try:
+                    connection.commit()
+                except Exception as error:
+                    # PostgreSQL may have applied it before the connection was lost.
+                    raise ClassNotConfirmedError(stored.class_id) from error
         except IntegrityError as error:
             constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
             if idempotency is not None and constraint == "classes_idempotency_key":
