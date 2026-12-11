@@ -13,8 +13,10 @@
 
 Archivo `nombre-del-contrato.md`, creado a partir de [`_template.md`](_template.md).
 
+Estados: `Propuesto` (acordado, aún sin implementar) y `Vigente` (implementado por el productor).
+
 ## Índice
 
 | Contrato | Productor → consumidores | Versión | Estado |
 |---|---|---|---|
-| [API de CoTeach AI](coteach-ai-api.md) | backend → frontend, CoTeach | 0.3.0 | Propuesto |
+| [API de CoTeach AI](coteach-ai-api.md) | backend → frontend, CoTeach | 0.3.0 | Vigente |

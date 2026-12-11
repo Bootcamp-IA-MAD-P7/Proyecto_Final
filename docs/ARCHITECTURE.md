@@ -5,7 +5,7 @@
 - **Estado del documento:** Aprobado el 2026-11-24
 - **Leyenda de estados:** Actual (existe en el código), Objetivo (decidido, aún sin construir) o Candidata (por decidir: pendiente de medir o de una respuesta, ver [§11](#11-preguntas-abiertas)).
 
-Fuentes: [PRD](PRD.md), [briefing](references/BRIEFING_COTEACH.md), [respuestas de Lay](references/RESPUESTAS_LAY.md) y [WORKFLOW](../WORKFLOW.md). Los requisitos pertenecen al PRD; aquí solo se describe cómo se cumplen.
+Los requisitos pertenecen al [PRD](PRD.md); aquí solo se describe cómo se cumplen.
 
 ## 1. Visión general
 
@@ -32,7 +32,7 @@ RF-01 a RF-05 incluyen revisión y publicación. RF-06 (resumen individual grupa
 
 ## 2. Stack
 
-| Área | Tecnología propuesta y compromiso | Estado | Decisión |
+| Área | Tecnología y compromiso | Estado | Decisión |
 |---|---|---|---|
 | API y dominio | Python 3.11, FastAPI, Pydantic 2; validación y OpenAPI, sin inferencia dentro de peticiones HTTP | Actual | [ADR-0001](ADR/0001-modular-backend.md) |
 | Persistencia | PostgreSQL 17, SQLAlchemy 2, Alembic; mismo motor en desarrollo y producción | Actual | [ADR-0002](ADR/0002-durable-jobs.md) |
@@ -54,15 +54,13 @@ Las revisiones de los pesos de ASR y diarización están fijadas en el código d
 | maintenance | Publicar vencidos y purgar audio | Vencimientos, publicaciones automáticas y borrados | PostgreSQL, almacenamiento | Actual |
 | frontend | Vistas React para docente/alumnado, carga y seguimiento de trabajos | Solo estado de interfaz; nunca copia autoritativa de resultados | API REST FastAPI | Actual |
 
-Los cuatro funcionan de extremo a extremo desde el walking skeleton ([add-walking-skeleton](../openspec/changes/archive/2026-11-25-add-walking-skeleton/design.md)), aún con responsabilidades parciales. El worker procesa con `StagedPipeline` y los modelos reales (`INFERENCE_PIPELINE=models`): normaliza, transcribe, diariza y analiza con Qwen3-8B Q4_K_M; con `INFERENCE_PIPELINE=fake` devuelve el resultado sintético del walking skeleton. Maintenance caduca los trabajos sin terminar y purga el audio vencido (E2) y, desde E5, publica los resultados cuyo plazo de revisión vence sin aprobación.
+El worker procesa con `StagedPipeline` y los modelos reales (`INFERENCE_PIPELINE=models`): normaliza, transcribe, diariza y analiza con Qwen3-8B Q4_K_M; con `INFERENCE_PIPELINE=fake` devuelve el resultado sintético del walking skeleton. Maintenance caduca los trabajos sin terminar, purga el audio vencido y publica los resultados cuyo plazo de revisión vence sin aprobación.
 
 API, worker y maintenance comparten paquete de dominio y migraciones; no son microservicios independientes. El worker usa su propia imagen (objetivos `worker-dev` y `worker` del `Dockerfile` de `backend`): el mismo código más `requirements-inference.txt`, con PyTorch para CPU, unos 3,4 GB. La API y maintenance siguen con la imagen ligera de `backend`, sin dependencias de inferencia. La IA se encapsula en adaptadores para sustituir modelos sin cambiar la API pública. Ningún modelo decide permisos ni ejecuta instrucciones contenidas en el audio.
 
-Reparto propuesto entre tres personas, sin crear aún historias: persona A, API/persistencia/autorización/maintenance; B, inferencia y evaluación; C, interfaz/revisión y pruebas de extremo a extremo. A y C comparten la validación de RF-05. Primero acordar contratos y ejemplos sintéticos; B y C desarrollan contra ellos con dobles mientras A construye persistencia. La integración y revisión son responsabilidad conjunta. El reparto se formalizará en fase 2, con contrato primero e integración al final.
-
 ## 4. Estructura del repositorio
 
-Actual, desde el walking skeleton:
+Actual:
 
 ```text
 backend/                 # Makefile, Dockerfile dev/prod, .env.example; imagen de api, worker y maintenance
@@ -89,9 +87,11 @@ compose.override.yaml    # desarrollo (make up)
 compose.production.yaml  # producción en local (make up-prod)
 compose.ci-cache.yaml    # caché de capas del CI (make ci CI_CACHE=gha)
 compose.e2e.yaml         # plazo de revisión corto de la prueba E2E (make up-e2e; make up-prod-e2e)
+compose.demo.yaml        # demo pública con HTTPS y procesamiento simulado (make up-demo)
+deploy/demo/             # Caddyfile de la demo pública
 ```
 
-El mismo backend ofrece entradas para API, worker y maintenance. Modelos, audios y secretos se almacenan fuera del árbol versionado. `app/storage/` guarda el audio tras la interfaz `AudioStorage` (en disco, bajo `AUDIO_STORAGE_DIR`, con nombres opacos) y lo valida por su contenido con `ffprobe` ([ADR-0004](ADR/0004-access-and-retention.md)). `app/inference/` declara las interfaces `Normalizer`, `Transcriber`, `Diarizer` y `Analyzer` y ejecuta un adaptador por etapa; `assign_speakers` combina palabras y turnos sin modelo ([add-diarized-transcription](../openspec/changes/archive/2026-11-27-add-diarized-transcription/design.md)). Se conserva un único Makefile raíz y los cinco archivos Compose.
+El mismo backend ofrece entradas para API, worker y maintenance. Modelos, audios y secretos se almacenan fuera del árbol versionado. `app/storage/` guarda el audio tras la interfaz `AudioStorage` (en disco, bajo `AUDIO_STORAGE_DIR`, con nombres opacos) y lo valida por su contenido con `ffprobe` ([ADR-0004](ADR/0004-access-and-retention.md)). `app/inference/` declara las interfaces `Normalizer`, `Transcriber`, `Diarizer` y `Analyzer` y ejecuta un adaptador por etapa; `assign_speakers` combina palabras y turnos sin modelo ([add-diarized-transcription](../openspec/changes/archive/2026-11-27-add-diarized-transcription/design.md)). El `Makefile` raíz es la única entrada a los comandos.
 
 ## 5. Flujos principales
 
@@ -100,7 +100,7 @@ El mismo backend ofrece entradas para API, worker y maintenance. Modelos, audios
 1. API autentica al emisor y valida acceso a la clase, referencia del consentimiento, participantes y límites de tamaño/duración configurados. Formatos admitidos y límites por defecto: [contrato](CONTRACTS/coteach-ai-api.md).
 2. Escritura temporal con nombre opaco, validación de contenido y movimiento al almacenamiento privado. Transacción crea clase/audio/trabajo; responder 202 solo tras persistencia. Un limpiador elimina huérfanos de cargas fallidas.
 3. Worker reclama un trabajo mediante transacción corta; copia el audio a un directorio de trabajo privado y ejecuta `StagedPipeline`: normaliza, transcribe, diariza y analiza, cargando y liberando un modelo por etapa. No mantiene bloqueos de base de datos durante inferencia y borra la copia al terminar el intento.
-4. `assign_speakers` declara las voces en orden de primera intervención y produce segmentos temporales no solapados con marcas de la grabación original. Los nombres aportados no identifican voces por sí solos: su asignación manual es trabajo de E5. Con diarización exclusiva, el texto simultáneo se atribuye a la voz dominante y no se marca; no se inventan hablantes ni texto.
+4. `assign_speakers` declara las voces en orden de primera intervención y produce segmentos temporales no solapados con marcas de la grabación original. Los nombres aportados no identifican voces por sí solos: los asigna la docente al revisar. Con diarización exclusiva, el texto simultáneo se atribuye a la voz dominante y no se marca; no se inventan hablantes ni texto.
 5. El analizador fragmenta por el contexto real de la plantilla, consolida categorías y resumen general y valida el resultado completo antes de devolverlo; no asigna calificaciones ni diagnósticos no solicitados. Las instrucciones dentro de la transcripción son datos no confiables.
 6. Persistir versión de resultados válida y pasar a revisión. Fallos de IA no producen resultados publicables.
 
@@ -108,7 +108,7 @@ Estados del trabajo (Actual): queued → normalizing → transcribing → diariz
 
 ### Revisión y publicación
 
-Actual: el worker guarda el plazo (`review_due_at`, en UTC) al pasar a `ready_for_review`, como el fin del trabajo más `REVIEW_PERIOD_HOURS`. Las 24 horas son provisionales según PRD DEC-05, pendientes de Lay. Cambiar la configuración afecta a los nuevos resultados; no altera los plazos guardados.
+Actual: el worker guarda el plazo (`review_due_at`, en UTC) al pasar a `ready_for_review`, como el fin del trabajo más `REVIEW_PERIOD_HOURS`. Las 24 horas son provisionales según PRD DEC-05, pendientes de CoTeach. Cambiar la configuración afecta a los nuevos resultados; no altera los plazos guardados.
 
 Actual: el resultado se guarda como una cabecera por clase y versiones inmutables ([diseño de add-review-and-publication](../openspec/changes/archive/2026-12-02-add-review-and-publication/design.md#cabecera-y-versiones-inmutables)); la versión 1 es la de la IA. La docente que imparte la clase corrige con control de versión: en una transacción corta, la API bloquea la cabecera, comprueba que el resultado no esté publicado y que la versión leída sea la vigente, valida los cambios contra las reglas de la clase y crea la versión siguiente con su autor, con la revisión en `in_review`. Al aprobar, la API publica la versión vigente en la misma transacción que pasa la revisión a `approved` y el trabajo a `published`; aprobar de nuevo la versión publicada devuelve esa publicación. Un resultado publicado queda cerrado a correcciones (regla provisional, PRD DEC-08). La API del alumno solo devuelve la versión publicada de su clase.
 
@@ -135,15 +135,15 @@ PostgreSQL independiente de la base de Odoo. Actual: classes, participants, jobs
 
 Audio en volumen privado del servidor propio, con abstracción de almacenamiento para evolución; no en PostgreSQL ni en una carpeta servida por web. Cifrado de disco y transporte TLS; permisos mínimos por proceso. Capacidad inicial: diez clases × catorce días × tamaño medio medido, más espacio temporal y modelos. No se infiere tamaño del audio sin bitrate real.
 
-La API exige identidad verificada y pertenencia a clase, también al consultar jobs y descargar audio. Proponer tokens firmados de vida corta con issuer/audience/expiry validados y permisos resueltos en servidor. El contrato del emisor de CoTeach sigue pendiente: no asumir que sus tokens de videollamada sirven. Demo con identidades sintéticas y tokens individuales emitidos por un emisor de pruebas aislado; nunca un selector de rol como autorización. Revisiones solo por docentes asignados. El alumno no obtiene borradores ni acceso a otra clase.
+La API exige identidad verificada y pertenencia a clase, también al consultar trabajos; el audio no se puede descargar. Los tokens van firmados, con emisor, audiencia y caducidad validados, y los permisos se resuelven en el servidor. El contrato del emisor de CoTeach sigue pendiente: no asumir que sus tokens de videollamada sirven. Las demos usan identidades sintéticas y tokens individuales emitidos por un emisor de pruebas aislado; nunca un selector de rol como autorización. Revisiones solo por docentes asignados. El alumno no obtiene borradores ni acceso a otra clase.
 
-Consentimiento: registrar referencia, finalidad, fecha y responsable de la evidencia aportada por CoTeach; no confundir subir un audio con consentir. Validar con Lay autorización de las tres grabaciones, uso en demo y política antes de datos reales. No usar menores. Audios externos requieren permiso o licencia adecuados; estar publicados no basta.
+Consentimiento: registrar referencia, finalidad, fecha y responsable de la evidencia aportada por CoTeach; no confundir subir un audio con consentir. Antes de usar datos reales hay que acordar con CoTeach la autorización de las grabaciones y la política. No usar menores. Audios externos requieren permiso o licencia adecuados; estar publicados no basta.
 
-Retención del original según RNF-02: 14 días desde recepción, guardando expires_at. Bloquear lectura y nuevas tareas al vencer; barrido periódico candidato de un minuto elimina original, normalizados, temporales y copias de inferencia. Registrar deleted_at; reintentar y alertar fallos físicos. La cadencia y tolerancia de borrado deben validarse para no prometer precisión imposible durante una caída. Al reiniciar, purgar vencidos antes de retomar trabajos.
+Retención del original según RNF-02: 14 días desde recepción, guardando expires_at. Bloquear lectura y nuevas tareas al vencer; `maintenance` lo borra en su siguiente ciclo (`MAINTENANCE_INTERVAL_SECONDS`, un minuto), guarda `deleted_at` y reintenta los borrados que fallan. Durante una parada no se borra nada: los vencidos se purgan al volver a arrancar.
 
-**Copias y restauración. Actual:** `make db-backup` crea manualmente un `pg_dump` en formato personalizado en `backups/`, fuera de Git, y no incluye el volumen `audio-data`; `make db-restore FILE=<copia>` pide confirmación explícita y restaura solo la base. Al arrancar, los mecanismos existentes vuelven a aplicar los vencimientos. Cómo hacerlas y qué efectos tiene restaurar: [guía de operación](OPERATIONS.md#5-copia-y-restauración). Verificar también que snapshots del host no retengan audio. **Objetivo:** copias cifradas y programadas, con política de conservación y borrado acordada con Lay; hasta entonces no se adopta una retención ficticia ni almacenamiento remoto.
+**Copias y restauración. Actual:** `make db-backup` crea manualmente un `pg_dump` en formato personalizado en `backups/`, fuera de Git, y no incluye el volumen `audio-data`; `make db-restore FILE=<copia>` pide confirmación explícita y restaura solo la base. Al arrancar, los mecanismos existentes vuelven a aplicar los vencimientos. Cómo hacerlas y qué efectos tiene restaurar: [guía de operación](OPERATIONS.md#5-copia-y-restauración). Verificar también que snapshots del host no retengan audio. **Objetivo:** copias cifradas y programadas, con política de conservación y borrado acordada con CoTeach; hasta entonces no se adopta una retención ficticia ni almacenamiento remoto.
 
-Los temporales de inferencia viven en `WORK_DIR/<job_id>/`, fuera de `AUDIO_STORAGE_DIR`, y se borran al finalizar cada intento, acabe bien o mal; al arrancar, el worker vacía `WORK_DIR` antes de reclamar trabajos. Retención de transcripciones, revisiones, auditoría y backups pendiente de Lay: no adoptar conservación indefinida por defecto ni introducir un plazo ficticio.
+Los temporales de inferencia viven en `WORK_DIR/<job_id>/`, fuera de `AUDIO_STORAGE_DIR`, y se borran al finalizar cada intento, acabe bien o mal; al arrancar, el worker vacía `WORK_DIR` antes de reclamar trabajos. Retención de transcripciones, revisiones, auditoría y copias pendiente de CoTeach: no adoptar conservación indefinida por defecto ni introducir un plazo ficticio.
 
 Configuración: `REVIEW_PERIOD_HOURS` (24 provisional, PRD DEC-05), `MAINTENANCE_INTERVAL_SECONDS` (60), `ANALYSIS_CONTEXT_TOKENS` (8192), `ANALYSIS_MAX_TOKENS` (4096 por respuesta), `ANALYSIS_REQUEST_TIMEOUT_SECONDS` (3600, espera de cada respuesta de llama.cpp; los tres, del ensayo de E6, §7), límites de carga, MAX_ATTEMPTS, rutas/modelos/revisiones, dispositivos y concurrencia. Credenciales DB, firma y descarga de modelos solo en servidor mediante secretos; ejemplos inocuos versionados. Logs excluyen audio, nombres, transcripciones, tokens y prompts.
 
@@ -153,11 +153,11 @@ Sin APIs públicas de inferencia por defecto. Descarga de pesos separada de ejec
 
 ## 7. Entorno local y operación
 
-Windows 11 + Git Bash permanece válido para Make, CLI, API e interfaz. Python 3.11 y FFmpeg sirven al backend; Node.js y npm sirven al frontend React/Vite, con versiones por fijar tras comprobar compatibilidad. PostgreSQL se ejecuta en Docker o instalación equivalente. Dependencias GPU requieren drivers y versiones compatibles de CUDA/cuDNN/PyTorch/CTranslate2, a probar y fijar conjuntamente.
+El servicio se levanta con Docker en Linux, macOS o Windows 11 con Git Bash. Fuera de Docker, el backend necesita Python 3.11 y FFmpeg, y la web, Node.js 24; PostgreSQL 17 corre en Docker o en una instalación equivalente.
 
-Advertencia técnica concreta: [Docker Desktop ofrece GPU en Windows mediante backend WSL2](https://docs.docker.com/desktop/features/gpu/). Esto no obliga a mover el checkout ni usar una terminal WSL, pero sí requiere ese backend para GPU en contenedores. Si se evita WSL2 totalmente, evaluar worker GPU nativo Windows o servidor Linux privado; CPU permanece como alternativa de pruebas. No se ha verificado compatibilidad del equipo real.
+No hay imagen del worker con GPU: todo se ha medido en CPU. Una GPU exigiría una NVIDIA con versiones compatibles de CUDA, PyTorch y CTranslate2 y, en Windows, [Docker Desktop con WSL2](https://docs.docker.com/desktop/features/gpu/).
 
-Puertos en local, publicados solo en 127.0.0.1: API 8000 (`BACKEND_PORT`) y web 5173 (`FRONTEND_PORT`), con Vite en desarrollo y nginx con el artefacto estático en `make up-prod` (8080 si no se fija `FRONTEND_PORT`). PostgreSQL usa el 5432 solo dentro de la red de Compose; worker y maintenance no publican puertos. En un despliegue real, producción expone únicamente TLS por proxy. Web y API tienen orígenes distintos, así que CORS admite solo `FRONTEND_ORIGIN`, que Compose fija al puerto de la web.
+Puertos en local, publicados solo en 127.0.0.1: API 8000 (`BACKEND_PORT`) y web 5173 (`FRONTEND_PORT`), con Vite en desarrollo y nginx con el artefacto estático en `make up-prod` (8080 si no se fija `FRONTEND_PORT`). PostgreSQL usa el 5432 solo dentro de la red de Compose; worker y maintenance no publican puertos. En un servidor solo se expone un proxy con TLS ([§9](#9-despliegue)). Web y API tienen orígenes distintos, así que CORS admite solo `FRONTEND_ORIGIN`, que Compose fija al puerto de la web.
 
 `make up` levanta los cinco servicios; el worker y `maintenance` esperan a que `backend` esté sano (`/ready`), porque es la API la que aplica las migraciones al arrancar. `make up-prod` exige un `AUTH_SECRET` propio de al menos 32 caracteres para backend, worker y maintenance; Compose lo suministra explícitamente y esos procesos rechazan también el secreto de desarrollo. El emisor de pruebas está apagado salvo con `AUTH_DEV_ISSUER=true` para una demo local; firma a una docente, un alumno que participa en las clases de la demo y otro que no participa en ninguna (`demo-other-student`). `make up-e2e` levanta lo mismo que `make up` con `compose.e2e.yaml`, que fija esos usuarios, un plazo de revisión de 3 minutos y un ciclo de `maintenance` de 5 segundos; `make e2e` ejecuta Playwright en el equipo contra lo levantado y no corre en el CI. Todos los comandos están en `make help`. Cómo se opera el servicio con `make up-prod` (puesta en marcha, modelos, purga, copias, actualización, diagnóstico, ensayo por lotes y demo) está en la [guía de operación](OPERATIONS.md).
 
@@ -167,16 +167,14 @@ Los volúmenes `audio-data` y `models-data` son los mismos con `make up` y con `
 
 | Modalidad | Ventajas | Límites y costes | Uso propuesto |
 |---|---|---|---|
-| CPU local | Sin alquiler; control de datos | Latencia alta, carga prolongada y consumo a medir | Desarrollo y audios cortos |
-| GPU local | Evita transferencias; coste marginal eléctrico | Disponibilidad compartida, VRAM y drivers desconocidos | Primera evaluación preferida |
-| GPU privada remota | Capacidad reservable, equipo reproducible | Alquiler, almacenamiento, transferencias, operación y exposición al operador | Solo si el equipo local no alcanza la demostración y se aprueba presupuesto |
+| CPU local | Sin alquiler; control de datos | Casi el doble de lo que dura cada clase | El actual: desarrollo, demos y ensayos |
+| GPU local | Evita transferencias; coste marginal eléctrico | Necesita una NVIDIA y una imagen que hoy no existe | Primera opción si hay que acelerar |
+| GPU privada remota | Capacidad reservable, equipo reproducible | Alquiler, almacenamiento, transferencias, operación y exposición al operador | Solo si el equipo local no alcanza y se aprueba presupuesto |
 | API comercial de inferencia | Menor operación | Transferencias y dependencia; condiciones de privacidad/licencia por validar | No recomendada como base del MVP |
-
-Hipótesis de dimensionamiento para E4, aún sin comprobar: host de 32 GB RAM y GPU de 12–16 GB VRAM para ensayar el LLM cuantizado, sin mantener ASR, diarizador y LLM a la vez. En la CPU de 16 GB ya están medidas las cuatro etapas, también con clases grupales (abajo).
 
 **Medición actual.** `make measure-stages AUDIO=<archivo>` ejecuta cada etapa (normalizar, transcribir, diarizar y analizar) en su propio proceso dentro de la imagen del worker e imprime solo números: segundos por minuto de audio y pico de memoria por etapa. El del análisis incluye el proceso hijo de llama-server y se informa también del número de fragmentos. Requiere los modelos preparados (`make models`). La diarización usa un máximo de dos voces por defecto; para grabaciones con más se pasa `DIARIZATION_MAX_SPEAKERS=<n>` al comando, que es solo un tope: el número de voces se sigue detectando. Con 2, como en una clase de dos participantes, la diarización busca exactamente dos voces (#174). Con `OUT=<carpeta fuera del repositorio>` guarda además en local las frases, los turnos, la transcripción, el análisis y los tiempos de cada etapa, y `REUSE=1` repite solo el análisis sobre lo ya guardado. Los vídeos se convierten antes con `make extract-audio IN=<carpeta> OUT=<carpeta>`.
 
-**Recursos medidos (E3, 2026-11-27).** Equipo de referencia: el de desarrollo, Ryzen 5 5600 (6 núcleos, 12 hilos), 16 GB de RAM y Docker Desktop con 8 GB, solo CPU (su gráfica es AMD y Docker en Windows solo expone GPU NVIDIA). Dos grabaciones de debates públicos, de 31,6 y 57,6 minutos (antes figuraban por error como clases autorizadas), con `make measure-stages AUDIO=<archivo>`: cada etapa en su propio proceso dentro de la imagen del worker, y la diarización con un máximo de dos voces (`DIARIZATION_MAX_SPEAKERS`, por defecto 2). Los debates tienen más de dos voces, así que la diarización con tope de dos no es representativa de su reparto de hablantes, aunque sí de su coste. Solo se guardan los números; ni el audio ni su contenido salen del equipo (RNF-04).
+**Transcripción y diarización (E3, 2026-11-27).** Equipo de referencia: el de desarrollo, Ryzen 5 5600 (6 núcleos, 12 hilos), 16 GB de RAM y Docker Desktop con 8 GB, solo CPU (su gráfica es AMD y Docker en Windows solo expone GPU NVIDIA). Dos grabaciones de debates públicos, de 31,6 y 57,6 minutos (antes figuraban por error como clases autorizadas), con `make measure-stages AUDIO=<archivo>`: cada etapa en su propio proceso dentro de la imagen del worker, y la diarización con un máximo de dos voces (`DIARIZATION_MAX_SPEAKERS`, por defecto 2). Los debates tienen más de dos voces, así que la diarización con tope de dos no es representativa de su reparto de hablantes, aunque sí de su coste. Solo se guardan los números; ni el audio ni su contenido salen del equipo (RNF-04).
 
 | Etapa | Modelo | 31,6 min: s por min de audio | 31,6 min: pico de memoria | 57,6 min: s por min de audio | 57,6 min: pico de memoria |
 |---|---|---|---|---|---|
@@ -211,10 +209,10 @@ En cada nueva medición (otro equipo, GPU o modelo), medir segundos de cómputo 
 - Contratos: API y adaptadores con payloads sintéticos; respuestas malformadas de IA se rechazan. Tratar texto transcrito como datos, con pruebas de instrucciones maliciosas dentro del audio.
 - Frontend: comprobación de tipos, pruebas de componentes y del cliente REST, construcción Vite de producción y aislamiento del estado entre identidades.
 - E2E (`make e2e` contra `make up-e2e`, con los modelos): la docente sube una clase sintética, consulta el progreso, corrige el resumen, asigna una voz y aprueba antes del plazo; el alumno participante ve exactamente la versión aprobada y el ajeno ni la ve ni la abre. Otra clase sin revisión se publica sola al vencer el plazo corto de la prueba, con el reloj real; la regla de vencimiento se cubre además con reloj controlado. La publicación automática de un resultado en `in_review` (PRD DEC-07) sigue siendo provisional.
-- Evaluación IA separada del CI habitual: corpus autorizado y simulado, sin audio real en repositorio ni artefactos públicos. Cubrir silencio, ruido, solapamientos, nombres, idiomas y cambios de idioma. Anotar transcripción/hablantes de referencia y contenidos pedagógicos esperados con Lay.
+- Evaluación IA separada del CI habitual: corpus autorizado y simulado, sin audio real en repositorio ni artefactos públicos. Cubrir silencio, ruido, solapamientos, nombres, idiomas y cambios de idioma. Anotar transcripción/hablantes de referencia y contenidos pedagógicos esperados con CoTeach.
 - Medir WER/CER según idioma, DER para diarización, atribución de hablante y revisión humana de errores, omisiones y afirmaciones inventadas. Umbrales y lenguas de aceptación pendientes; un JSON válido no prueba calidad pedagógica.
-- CI existente conserva Convenciones/OpenSpec/Servicios. Los futuros servicios aportan lint/tests y construcción Docker a make ci; CI CPU usa dobles, evaluación GPU privada es una validación adicional antes de demo.
-- Logs estructurados por job_id, etapa y error; métricas de cola, latencia por etapa, reintentos, memoria, vencimientos pendientes y fallos de purga. Health y readiness distinguen API viva de DB/modelos disponibles.
+- CI: los jobs Convenciones, OpenSpec y Servicios. Servicios ejecuta `make ci`: linters, pruebas y construcción de las imágenes, con dobles en lugar de los modelos.
+- Observabilidad. Actual: logs en JSON con el trabajo, la etapa y el error, y `/health` y `/ready`, que distinguen la API viva de sus dependencias disponibles. Objetivo: métricas de cola, latencia por etapa, reintentos, memoria y fallos de purga.
 
 ## 9. Despliegue
 
@@ -224,7 +222,7 @@ En cada nueva medición (otro equipo, GPU o modelo), medir segundos de cómputo 
 | Demo pública | una versión publicada | A mano, para cada presentación, en una máquina virtual de Azure con `make up-demo` ([guía](OPERATIONS.md#11-demo-pública-en-azure)) | Configuración lista |
 | Servidor de CoTeach | `main` | A mano, sin la web | Pendiente de E9 y de los datos del servidor ([§11](#11-preguntas-abiertas)) |
 
-Los dos destinos y sus motivos están en el [ADR-0007](ADR/0007-deployment-targets.md). No hay un entorno de pruebas para `dev`: se prueba en local y en el CI. La demo pública usa el procesamiento simulado y sirve la web y la API desde una sola dirección, detrás de Caddy, con su propio proyecto de Compose. Usar datos sintéticos hasta resolver consentimiento y acceso. Compose por entorno, bases/volúmenes/secretos separados. El frontend se construye como artefacto estático y accede únicamente a la API REST publicada; no contiene secretos ni decide permisos. Servidor de CoTeach pendiente de acuerdo; no asumir GPU en el servidor actual de Odoo. Inferencia inicialmente junto al almacenamiento; mover worker a GPU privada solo con conectividad privada y limpieza de copias definida. Sin Kubernetes, broker adicional, vector DB ni entrenamiento propio para diciembre.
+Los dos destinos y sus motivos están en el [ADR-0007](ADR/0007-deployment-targets.md). No hay un entorno de pruebas para `dev`: se prueba en local y en el CI. La demo pública usa el procesamiento simulado y sirve la web y la API desde una sola dirección, detrás de Caddy, con su propio proyecto de Compose. Hasta resolver el consentimiento y el acceso solo se usan datos sintéticos o públicos. Cada entorno tiene su base, sus volúmenes y sus secretos. El frontend se construye como artefacto estático y accede únicamente a la API REST publicada; no contiene secretos ni decide permisos. No se asume que el servidor de CoTeach tenga GPU. El worker corre junto al almacenamiento; moverlo a una GPU privada exigiría conexión privada y una limpieza de copias definida. No hay Kubernetes, cola externa, base vectorial ni entrenamiento propio.
 
 **Actual:** conservar imágenes y migraciones compatibles; antes de migrar, crear una copia manual de la base sin audio y ensayar su restauración. **Objetivo:** automatizar y cifrar las copias, con programación y política de retención aprobadas. Las instrucciones de operación, purga, copia y restauración y actualización de modelos con evaluación previa están en la [guía de operación](OPERATIONS.md).
 
@@ -239,10 +237,9 @@ Fuentes técnicas consultadas: [faster-whisper](https://github.com/SYSTRAN/faste
 
 Las preguntas de producto (plazo de revisión, retención de derivados, idiomas, identidad de los usuarios, límites de calidad) están en el [PRD §14](PRD.md#14-preguntas-abiertas). Aquí solo las técnicas:
 
-- **Servidor de CoTeach** (equipo y Lay): sistema, memoria libre y arquitectura, dónde corre su plataforma, y si hay presupuesto para GPU remota privada. **Bloquea:** la instalación en ese servidor ([ADR-0007](ADR/0007-deployment-targets.md)).
+- **Servidor de CoTeach** (equipo y CoTeach): sistema, CPU, memoria libre, disco y arquitectura, dónde corre su plataforma, y si hay GPU o presupuesto para una remota privada. **Bloquea:** la instalación y la configuración del análisis en ese servidor ([ADR-0007](ADR/0007-deployment-targets.md)).
 - **Hardware del equipo** (equipo): el equipo de referencia está medido en CPU (§7) y su gráfica AMD no sirve con Docker en Windows; falta saber si habrá una GPU NVIDIA en algún equipo o servidor. **Bloquea:** una imagen del worker con GPU, que hoy no existe.
 - **Detección de idioma** (equipo): falta comparar con una muestra multilingüe de referencia la detección por frase de faster-whisper (`multilingual`) con la del archivo completo, que es la actual (`ASR_LANGUAGE` vacía). **Bloquea:** fijar el valor por defecto para clases que mezclan lengua vehicular y lengua meta.
 - **Velocidad del procesamiento** (equipo): en CPU, una clase cuesta unos 100 s por minuto de audio (§7): la diarización unos 42 y el análisis con Qwen unos 49. Diez clases de una hora al día caben en 24 horas con un worker, pero no en una jornada. Opciones por medir: ajustar lotes e hilos de PyTorch, un diarizador ONNX más ligero (por ejemplo, sherpa-onnx), un segundo worker si la memoria lo permite o GPU NVIDIA, que aceleraría sobre todo el análisis. **Bloquea:** procesar el día dentro de la jornada en un solo equipo.
-- **Recursos del servidor de E4** (equipo y cliente): Qwen3-8B Q4_K_M está seleccionado e integrado en el worker tras evaluación sintética local, pero faltan CPU, RAM, GPU, VRAM, almacenamiento y sistema operativo del servidor del cliente. **Bloquea:** la configuración y validación del despliegue; no la selección ni las pruebas unitarias de #75.
 - **Emisor de identidad** (CoTeach): quién emite los tokens y cómo se resuelve la pertenencia a una clase. Mientras, la demo usa un emisor de pruebas aislado ([ADR-0004](ADR/0004-access-and-retention.md)). **Bloquea:** producción con usuarios reales.
-- **Licencias** (equipo y CoTeach): licencia del código y revisión de licencias de pesos y dependencias. **Bloquea:** el primer código publicado y aceptar los modelos.
+- **Licencias** (equipo y CoTeach): licencia del código y revisión de licencias de pesos y dependencias. **Bloquea:** que CoTeach u otras personas reutilicen el código, y aceptar los modelos.
