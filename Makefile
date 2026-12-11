@@ -52,10 +52,11 @@ endif
 
 .PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e up-prod-e2e models models-check measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod env-demo up-demo down-demo demo-reset labels github-setup github-protect claude-skills
 
+# Commands are grouped by the `# --- Section ---` comments of this file.
 help: ## List every available command
 	@echo "Usage: make <command>"
 	@echo
-	@grep -hE '^[a-z][a-z0-9-]*:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+	@grep -hE '^# --- .* ---$$|^[a-z][a-z0-9-]*:.*## ' Makefile | awk -F ':.*## ' '/^# --- Per service/ {exit} /^# ---/ {gsub(/^# --- | ---$$/, ""); print "\n" $$0; next} {printf "  %-28s %s\n", $$1, $$2}'
 	@echo
 	@if [ -n "$(SERVICES)" ]; then \
 		echo "Per service ($(SERVICES)):"; \
