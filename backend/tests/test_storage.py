@@ -3,6 +3,7 @@
 import pytest
 
 from app.storage import AudioStorage, DiskAudioStorage, InvalidStorageKeyError
+from app.storage.clear import clear
 
 
 @pytest.fixture
@@ -68,3 +69,16 @@ def test_keys_are_opaque_names_not_paths(storage, key):
 
 def test_list_of_a_missing_directory_is_empty(storage):
     assert storage.list() == []
+
+
+def test_clear_deletes_every_audio_and_nothing_else(storage, tmp_path):
+    storage.commit(storage.write_temporary([b"a"]), "audio-0001")
+    storage.write_temporary([b"b"])
+    other = tmp_path / "audio" / "not an audio.txt"
+    other.write_text("kept")
+
+    assert clear(storage) == 2
+
+    assert storage.list() == []
+    assert other.exists()
+    assert clear(storage) == 0
