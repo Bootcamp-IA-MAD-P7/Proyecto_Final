@@ -10,7 +10,7 @@ help: ## List the backend commands
 	@grep -hE '^[a-z][a-z0-9-]*:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 install: ## Install the runtime, test and lint dependencies
-	$(PYTHON) -m pip install -r requirements-dev.txt
+	$(PYTHON) -m pip install -r requirements-dev.txt -c constraints.txt
 
 migrate: ## Apply the database migrations to DATABASE_URL
 	$(PYTHON) -m app.db.migrate
