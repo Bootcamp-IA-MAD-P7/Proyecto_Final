@@ -120,7 +120,7 @@ def test_repeats_a_retryable_error_and_gives_up_on_the_others(script):
     assert not answers
 
 
-def test_repeats_an_unexpected_error_only_when_it_is_safe(script):
+def test_does_not_repeat_an_unexpected_error(script):
     calls: list[str] = []
 
     def send(method, *_):
@@ -129,15 +129,9 @@ def test_repeats_an_unexpected_error_only_when_it_is_safe(script):
 
     client = script.Client("http://testserver", lambda: "token", send, lambda _: None)
 
-    for method, headers, expected in (
-        ("GET", {}, script.ATTEMPTS),
-        ("POST", {"Idempotency-Key": "class-1"}, script.ATTEMPTS),
-        ("PATCH", {}, 1),
-    ):
-        calls.clear()
-        with pytest.raises(script.ApiError):
-            client.call(method, "/v1/classes", headers=headers)
-        assert len(calls) == expected
+    with pytest.raises(script.ApiError):
+        client.call("GET", "/v1/classes")
+    assert calls == ["GET"]
 
 
 def test_over_the_network_it_repeats_a_cut_answer_and_follows_no_redirect(script):

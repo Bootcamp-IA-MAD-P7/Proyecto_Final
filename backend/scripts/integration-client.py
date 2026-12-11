@@ -123,9 +123,8 @@ class Client:
         content_type: str = "application/json",
         headers: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        """Repeats a lost connection, an error marked retryable and, if it changes nothing to
-        repeat it, an unexpected error, such as the one of a database that is restarting."""
-        repeatable = method == "GET" or "Idempotency-Key" in (headers or {})
+        """Repeats a lost connection and an error marked retryable, such as the one of a database
+        that is restarting."""
         for attempt in range(1, ATTEMPTS + 1):
             all_headers = {"Authorization": f"Bearer {self._token()}", **(headers or {})}
             if body is not None:
@@ -143,8 +142,7 @@ class Client:
                     status,
                     error.get("code", "unknown"),
                     # Without the error of the API, 502 to 504 come from a proxy in front of it.
-                    error.get("retryable", status in (502, 503, 504))
-                    or (repeatable and status == 500),
+                    error.get("retryable", status in (502, 503, 504)),
                     answer.get("request_id", "-"),
                 )
                 if not failure.retryable or attempt == ATTEMPTS:
