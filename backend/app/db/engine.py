@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
-from sqlalchemy import Engine, create_engine, text
+import psycopg
+from psycopg.errors import _WaitTimeout
+from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
@@ -13,12 +16,42 @@ logger = logging.getLogger(__name__)
 CONNECT_TIMEOUT_SECONDS = 3
 
 
-def make_engine(database_url: str) -> Engine:
-    return create_engine(
+def make_engine(database_url: str, answer_timeout: float | None = None) -> Engine:
+    """Engine whose connections wait answer_timeout seconds for each answer, or without a limit."""
+    engine = create_engine(
         database_url,
         pool_pre_ping=True,
         connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
     )
+    if answer_timeout is not None:
+        connection_class = _limited_connection(answer_timeout)
+
+        @event.listens_for(engine, "do_connect")
+        def connect(_dialect: Any, _record: Any, args: list[Any], options: dict[str, Any]) -> Any:
+            return connection_class.connect(*args, **options)
+
+    return engine
+
+
+def _limited_connection(answer_timeout: float) -> type[psycopg.Connection]:
+    """Connection that fails if the database takes longer than answer_timeout to answer.
+
+    The limit is here because nobody else sees a database that hangs: statement_timeout needs the
+    server to answer, and TCP keepalives succeed while its operating system is alive.
+    """
+
+    class LimitedConnection(psycopg.Connection):
+        def wait(self, gen: Any, interval: float = 0.1, timeout: float | None = None) -> Any:
+            if timeout is not None:
+                return super().wait(gen, interval, timeout)
+            try:
+                return super().wait(gen, interval, answer_timeout)
+            except _WaitTimeout as error:
+                # Closed, so a late answer never reaches the next user of the connection.
+                self.pgconn.finish()
+                raise psycopg.OperationalError("the database did not answer in time") from error
+
+    return LimitedConnection
 
 
 def is_database_unavailable(error: BaseException) -> bool:
