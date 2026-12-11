@@ -358,7 +358,9 @@ down-prod: ## Stop the production configuration
 # --- Docker: public demo (docs/OPERATIONS.md, section 11) ---
 
 env-demo: ## Create .env.demo with its own secrets (DEMO_DOMAIN=<public name>, localhost by default)
-	@if [ -f .env.demo ]; then echo "Using the existing .env.demo."; exit 0; fi; \
+	@if [ -f .env.demo ]; then \
+		if [ -n "$(DEMO_DOMAIN)" ]; then sed -i 's/^DEMO_DOMAIN=.*/DEMO_DOMAIN=$(DEMO_DOMAIN)/' .env.demo; fi; \
+		echo "Using the existing .env.demo for $$(sed -n 's/^DEMO_DOMAIN=//p' .env.demo)."; exit 0; fi; \
 	umask 077; \
 	{ echo "# Variables of make up-demo, created by make env-demo. Never version this file."; \
 	  echo "# Public name of the machine; Caddy gets its certificate. For localhost it signs its own."; \
@@ -368,10 +370,14 @@ env-demo: ## Create .env.demo with its own secrets (DEMO_DOMAIN=<public name>, l
 	echo "Created .env.demo"
 
 up-demo: env env-demo ## Run the public demo: web and API on one HTTPS address, simulated processing, no models
-	@password="$$(sed -n 's/^POSTGRES_PASSWORD=//p' .env.demo | tr -d '\r')"; \
+	@# The value that Compose resolves, because the shell wins over .env.demo.
+	@set -euo pipefail; \
+	password="$$($(COMPOSE_DEMO) config | sed -nE 's/^ *POSTGRES_PASSWORD: "?([^"]*)"?$$/\1/p' | head -n 1)"; \
 	example="$$(sed -n 's/^POSTGRES_PASSWORD=//p' .env.example | tr -d '\r')"; \
-	if [ "$$password" = "$$example" ]; then echo "POSTGRES_PASSWORD in .env.demo is the one of .env.example: set another one." >&2; exit 1; fi
+	if [ "$$password" = "$$example" ]; then echo "POSTGRES_PASSWORD of the demo is the one of .env.example: set another one in .env.demo." >&2; exit 1; fi
 	$(COMPOSE_DEMO) up -d --build
+	@# Compose does not see a change inside the Caddyfile.
+	$(COMPOSE_DEMO) up -d --no-deps --force-recreate caddy
 
 down-demo: ## Stop the public demo, keeping its data
 	$(COMPOSE_DEMO) down
