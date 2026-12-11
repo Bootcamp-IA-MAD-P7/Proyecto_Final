@@ -29,6 +29,6 @@ Las clases reales solo se procesan en infraestructura de CoTeach, nunca en la de
 
 - Desplegar la demo ensaya el procedimiento que seguirá el servidor de CoTeach.
 - La demo muestra un resultado de ejemplo en cada subida: no prueba los modelos ni su rendimiento.
-- La demo está abierta a quien tenga la dirección, y los audios que se suban llegan a la máquina hasta que se restablece. Por eso la web lo avisa y la máquina no se deja encendida.
+- La demo está abierta a quien tenga la dirección, y los audios que se suban llegan a la máquina hasta que se restablece. Por eso la web lo avisa y la máquina no se deja encendida. Se limita el tamaño de cada subida, pero no cuántas se envían: un abuso se corta apagando la máquina o restableciendo la demo.
 - Hay otra configuración de Compose que mantener por cada destino, y un coste de Azure.
 - El servidor de CoTeach necesita que confirmen sus recursos y dónde corre su plataforma.
