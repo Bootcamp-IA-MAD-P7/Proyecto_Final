@@ -8,7 +8,8 @@ Usage, in a container of the worker service on the Compose network (`make rehear
 
 `submit` sends every audio of the folder as a synthetic class, as CoTeach would, and polls each
 job until a final state or the timeout. It asks the test issuer for a teacher token and renews it
-before it expires, because a batch lasts hours and a token one. The Idempotency-Key and the
+before it expires, because a batch lasts hours and a token one. Where the issuer is off, as in a
+server, it signs the token with AUTH_SECRET, as the platform would. The Idempotency-Key and the
 external class id come from the sha256 of the audio, so sending the same folder again (or the
 same file in another batch) returns the classes already created instead of duplicating them.
 An optional `voices.json` in the folder gives the number of voices of a file ({"<file>": 4});
@@ -65,6 +66,7 @@ AUDIO_EXTENSIONS = frozenset(
 )
 DEFAULT_VOICES = 2
 TOKEN_MARGIN_SECONDS = 120
+TOKEN_SECONDS = 3600
 CHUNK_BYTES = 1024 * 1024
 TIMEOUT_EXIT = 3
 KEY_LENGTH = 16
@@ -129,8 +131,10 @@ class Api:
         transport: Transport,
         user: str = "demo-teacher",
         monotonic: Callable[[], float] = time.monotonic,
+        sign: Callable[[str], dict[str, Any]] | None = None,
     ) -> None:
         self._transport = transport
+        self._sign = sign
         self._user = user
         self._monotonic = monotonic
         self._token: str | None = None
@@ -146,13 +150,14 @@ class Api:
                 body=json.dumps({"user": self._user}).encode(),
             )
         except ApiError as error:
-            if error.status == 404:
+            if error.status != 404:
+                raise
+            if self._sign is None:
                 raise SystemExit(
-                    "The test issuer did not give a token: set AUTH_DEV_ISSUER=true in .env "
-                    "(make up-prod) and check that AUTH_DEV_USERS has the teacher "
-                    f"{self._user!r}."
+                    "The test issuer did not give a token and there is no AUTH_SECRET to sign "
+                    f"one for the teacher {self._user!r}."
                 ) from None
-            raise
+            answer = self._sign(self._user)
         self._token = answer["access_token"]
         lifetime = float(answer.get("expires_in") or 0)
         self._renew_at = self._monotonic() + max(lifetime - TOKEN_MARGIN_SECONDS, lifetime / 2)
@@ -723,6 +728,22 @@ def write_report(work: Path, out: Path) -> dict[str, Any]:
 # --- Command line -----------------------------------------------------------------------------
 
 
+def _token_signer() -> Callable[[str], dict[str, Any]]:
+    # Only `submit` needs the application. Python looks in scripts/, not in the folder above.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from app.auth.principal import Principal, Role
+    from app.auth.tokens import issue_token
+    from app.settings import Settings
+
+    settings = Settings.from_env()
+
+    def sign(user: str) -> dict[str, Any]:
+        token = issue_token(settings, Principal(user, Role.TEACHER), TOKEN_SECONDS)
+        return {"access_token": token, "expires_in": TOKEN_SECONDS}
+
+    return sign
+
+
 def _save_to(path: Path) -> Callable[[BatchRun], None]:
     def save(batch: BatchRun) -> None:
         temporary = path.with_suffix(".tmp")
@@ -762,7 +783,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "submit":
         batch = submit_batch(
-            Api(HttpTransport(args.api), user=args.user),
+            Api(HttpTransport(args.api), user=args.user, sign=_token_signer()),
             args.audio_dir,
             probe=_ffprobe_minutes,
             timeout_seconds=args.timeout_hours * 3600,
