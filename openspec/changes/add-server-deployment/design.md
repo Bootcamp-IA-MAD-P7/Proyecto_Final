@@ -15,9 +15,9 @@
 
 ## Decisions
 
-### Una máquina virtual para la demo
+### Un servidor en la nube para la demo
 
-La demo va en una máquina virtual Linux con Docker Compose. Es el mismo procedimiento que en el servidor de CoTeach, así que desplegar una ensaya la otra. Alternativas descartadas: los servicios de contenedores y de base de datos gestionados de Azure, que piden otra configuración que CoTeach no reutilizaría.
+La demo va en un servidor Linux con Docker Compose, en Azure o en cualquier proveedor que alquile uno con Ubuntu y 4 GB de memoria. Es el mismo procedimiento que en el servidor de CoTeach, así que ahí se comprueba también la instalación sin la web. Los modelos no caben en esa memoria: se prueban al instalar el servicio en el servidor de CoTeach. Alternativas descartadas: los servicios de contenedores y de base de datos gestionados de Azure, que piden otra configuración que CoTeach no reutilizaría.
 
 Se paga con el crédito de [Azure for Students](https://azure.microsoft.com/free/students): 100 $ durante 12 meses, sin tarjeta. Las máquinas gratuitas de esa oferta (B1s, B2ats v2 y B2pts v2) tienen 1 GB de memoria, poco para construir y ejecutar cinco contenedores, así que se usa una de 4 GB con cargo al crédito. Apagarla desde Azure (*deallocate*) detiene el cobro del cálculo; el disco y la dirección IP siguen contando.
 

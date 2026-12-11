@@ -342,6 +342,8 @@ La copia se prepara como en la [demo local](#preparar). La web queda en `https:/
 
 ### Crear la máquina
 
+Los pasos son los de Azure. Vale también cualquier otro proveedor que alquile un servidor con Ubuntu 24.04 y 4 GB de memoria: solo cambian los nombres de las pantallas. Si no da un nombre DNS para la dirección IP, usa un dominio propio que apunte a ella, porque Caddy lo necesita para pedir el certificado.
+
 En el [portal de Azure](https://portal.azure.com), con una suscripción que tenga crédito, como [Azure for Students](https://azure.microsoft.com/free/students):
 
 1. Crea una máquina virtual con **Ubuntu Server 24.04 LTS (x64)** y unos 4 GB de memoria, por ejemplo `Standard_B2s`. Si la suscripción no permite esa región o ese tamaño, elige otros parecidos. Sin modelos, los contenedores usan unos 200 MB; el resto es para construir las imágenes.

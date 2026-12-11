@@ -48,17 +48,18 @@
 - [x] 3.2 Añadir un cliente de ejemplo que envía una clase, sigue su estado, la corrige, la aprueba y recoge el resultado; verificarlo con `INFERENCE_PIPELINE=fake`.
 - [x] 3.3 Documentar el recorrido, los errores que hay que reintentar y qué pasa si nadie revisa.
 
-## 4. Ensayo en un servidor limpio (integración) · #184
+## 4. Comprobación en un servidor en la nube (integración) · #184
 
 **Criterios de aceptación:**
 
-- En una máquina virtual con Ubuntu Server recién instalada, siguiendo solo la guía, el servicio procesa una clase sintética con los modelos reales.
+- En un servidor Ubuntu recién creado en Azure o en otro proveedor, siguiendo solo la guía, el servicio sin la web completa una clase sintética con procesamiento simulado.
+- Lo que queda por comprobar con los modelos reales al instalarlo en el servidor de CoTeach está escrito en la guía.
 - El cambio completo pasa `verify`, las specs están sincronizadas y el cambio queda archivado.
 
 **Depende de:** 1, 2, 3
 
 - [ ] 4.1 Escribir en OPERATIONS la instalación en un servidor: requisitos, red según dónde esté Odoo, copias programadas, actualización y vuelta atrás; actualizar ARCHITECTURE §7, §9 y §11.
-- [ ] 4.2 Ejecutar la guía en la máquina virtual, primero con `INFERENCE_PIPELINE=fake` y después con los modelos; registrar tiempos y memoria.
+- [ ] 4.2 Ejecutar la guía en el servidor con `INFERENCE_PIPELINE=fake`; registrar tiempos y memoria.
 - [ ] 4.3 Desde otro equipo, recorrer una clase con el cliente de ejemplo, comprobar los tokens inválidos y que solo se alcanza la API.
 - [ ] 4.4 Reiniciar la máquina, hacer y restaurar una copia y actualizar de versión.
 - [ ] 4.5 Ejecutar `verify` del cambio completo, `sync` y `archive`.
