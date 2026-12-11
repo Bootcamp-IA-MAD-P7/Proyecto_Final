@@ -20,6 +20,9 @@ from app.logs import configure_logging
 from app.settings import Settings
 from app.storage import AudioProbe, AudioStorage, DiskAudioStorage, FfprobeAudioProbe
 
+DATABASE_ANSWER_TIMEOUT_SECONDS = 10
+"""A request that waits longer for the database gets a 503 that the client can repeat."""
+
 DESCRIPTION = """\
 Contract between the CoTeach AI service and its consumers (the web and CoTeach).
 Rules that this document does not tell, such as authentication, visibility and compatibility,
@@ -48,7 +51,7 @@ def create_app(
     """
     settings = settings or Settings.from_env()
     if engine is None and settings.database_url:
-        engine = make_engine(settings.database_url)
+        engine = make_engine(settings.database_url, DATABASE_ANSWER_TIMEOUT_SECONDS)
     if store is None and engine is not None:
         store = PostgresJobStore(engine)
 
