@@ -3,9 +3,10 @@
 import json
 import logging
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import event
 from sqlalchemy.exc import DBAPIError, IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
@@ -108,20 +109,22 @@ def test_any_other_error_is_internal(error):
     assert PRIVATE not in response.text
 
 
-def test_the_api_recovers_when_the_database_ends_its_connections(pg):
-    client = TestClient(create_app(SETTINGS, engine=pg))
-    assert_error(get_job(client), 404, "resource_not_available")
-    admin = create_engine(pg.url)
-    with admin.begin() as connection:
-        connection.execute(
-            text(
-                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                "WHERE datname = current_database() AND pid <> pg_backend_pid()"
-            )
-        )
-    admin.dispose()
+def test_the_api_recovers_when_the_database_comes_back(pg):
+    engine = make_engine(pg.url.render_as_string(hide_password=False))
+    down = True
 
-    assert_error(get_job(client), 404, "resource_not_available")
+    @event.listens_for(engine, "do_connect")
+    def refuse(*_):
+        if down:
+            raise psycopg.OperationalError("connection refused")
+
+    client = TestClient(create_app(SETTINGS, engine=engine))
+    try:
+        assert_error(get_job(client), 503, "service_unavailable", True)
+        down = False
+        assert_error(get_job(client), 404, "resource_not_available")
+    finally:
+        engine.dispose()
 
 
 # --- Finding an error by its request_id -------------------------------------------------------
@@ -150,6 +153,15 @@ def test_a_database_that_is_down_is_logged_as_a_warning(down, caplog):
     assert entry["level"] == "warning"
     assert entry["request_id"] == response.json()["request_id"]
     assert (entry["error_code"], entry["error_type"]) == ("service_unavailable", "OperationalError")
+
+
+def test_a_service_without_a_configured_database_is_logged_too(caplog):
+    response = get_job(TestClient(create_app(SETTINGS)))
+
+    [entry] = api_logs(caplog)
+    assert entry["request_id"] == response.json()["request_id"]
+    assert (entry["error_code"], entry["status"]) == ("service_unavailable", 503)
+    assert "get_store" in entry["trace"][-1]
 
 
 def test_the_message_of_the_error_never_reaches_the_logs(caplog):

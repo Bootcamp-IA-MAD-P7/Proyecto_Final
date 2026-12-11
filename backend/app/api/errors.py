@@ -50,7 +50,7 @@ def error_response(
         "request_id": request_id(request),
     }
     if error.status_code >= 500:
-        _log(request, error, cause)
+        _log(request, error, cause or error)
     return JSONResponse(
         body, status_code=error.status_code, headers={REQUEST_ID_HEADER: body["request_id"]}
     )
@@ -63,7 +63,7 @@ def unexpected_error_response(request: Request, exc: Exception) -> JSONResponse:
     return error_response(request, ApiError(500, ErrorCode.INTERNAL_ERROR), exc)
 
 
-def _log(request: Request, error: ApiError, cause: Exception | None) -> None:
+def _log(request: Request, error: ApiError, cause: Exception) -> None:
     # The path of the route, not the one received: that one could carry anything.
     route = getattr(request.scope.get("route"), "path", None)
     fields: dict[str, Any] = {
@@ -72,9 +72,9 @@ def _log(request: Request, error: ApiError, cause: Exception | None) -> None:
         "route": route,
         "status": error.status_code,
         "error_code": error.code,
+        "error_type": type(cause).__name__,
+        "trace": safe_trace(cause),
     }
-    if cause is not None:
-        fields |= {"error_type": type(cause).__name__, "trace": safe_trace(cause)}
     level = logging.WARNING if error.retryable else logging.ERROR
     logger.log(level, "request failed", extra=fields)
 
