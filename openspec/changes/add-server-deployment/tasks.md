@@ -44,9 +44,9 @@
 
 **Depende de:** —
 
-- [ ] 3.1 Describir en el contrato el token: algoritmo, campos, roles y cómo se relaciona `sub` con los participantes.
-- [ ] 3.2 Añadir un cliente de ejemplo que envía una clase, sigue su estado, la corrige, la aprueba y recoge el resultado; verificarlo con `INFERENCE_PIPELINE=fake`.
-- [ ] 3.3 Documentar el recorrido, los errores que hay que reintentar y qué pasa si nadie revisa.
+- [x] 3.1 Describir en el contrato el token: algoritmo, campos, roles y cómo se relaciona `sub` con los participantes.
+- [x] 3.2 Añadir un cliente de ejemplo que envía una clase, sigue su estado, la corrige, la aprueba y recoge el resultado; verificarlo con `INFERENCE_PIPELINE=fake`.
+- [x] 3.3 Documentar el recorrido, los errores que hay que reintentar y qué pasa si nadie revisa.
 
 ## 4. Ensayo en un servidor limpio (integración) · #184
 
