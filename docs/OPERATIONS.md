@@ -84,7 +84,7 @@ Para comprobar que están todos sin procesar nada:
 make models-check PROD=1
 ```
 
-Si falta un modelo de transcripción o de diarización, cada trabajo falla como `processing_unavailable`, se reintenta (esperas de 60 y 120 s) y termina en `failed`. Si falta o está dañado el GGUF del análisis, el trabajo falla sin reintentos. En ningún caso se sustituye por otro modelo ni por un resultado sintético. `INFERENCE_PIPELINE=fake`, que devuelve un resultado sintético, es solo para desarrollo ([README](../README.md#demo-en-local)).
+Si falta un modelo de transcripción o de diarización, cada trabajo falla como `processing_unavailable`, se reintenta (esperas de 60 y 120 s) y termina en `failed`. Si falta o está dañado el GGUF del análisis, el trabajo falla sin reintentos. En ningún caso se sustituye por otro modelo ni por un resultado sintético. `INFERENCE_PIPELINE=fake`, que devuelve un resultado sintético, es solo para desarrollo ([README](../README.md#puesta-en-marcha)).
 
 ## 4. Purga del audio
 
