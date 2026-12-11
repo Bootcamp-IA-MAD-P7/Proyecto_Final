@@ -24,7 +24,7 @@ Pon `INFERENCE_PIPELINE=fake` en `backend/.env`, que termina en segundos y sin m
 AUTH_SECRET=<el secreto del servicio> python3 backend/scripts/integration-client.py --audio clase.mp3 --poll-seconds 1
 ```
 
-Con `make up`, el secreto es el de `backend/.env`; con `make up-prod`, el del `.env` de la raíz. Si el servicio usa otro emisor u otra audiencia, pon también `AUTH_ISSUER` y `AUTH_AUDIENCE` delante. No exportes `AUTH_SECRET` en la shell: tendría prioridad sobre el `.env` de la raíz al levantar el servicio.
+Con `make up`, el secreto es el de `backend/.env`; con `make up-prod` o `make up-server`, el del `.env` de la raíz. Si el servicio usa otro emisor u otra audiencia, pon también `AUTH_ISSUER` y `AUTH_AUDIENCE` delante. No exportes `AUTH_SECRET` en la shell: tendría prioridad sobre el `.env` de la raíz al levantar el servicio.
 
 El programa corrige el resumen y publica la clase, así que no lo uses con una clase real.
 
