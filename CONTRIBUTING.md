@@ -222,6 +222,8 @@ chore: release 1.0.0
 Release-As: 1.0.0
 ```
 
+El commit tiene que cambiar algún archivo: al mergear con rebase, GitHub descarta los commits vacíos y el pie se perdería.
+
 El pie solo sube la versión. Si `X.Y.Z` es mayor que la que darían los tipos de commit desde la última versión estable (o que esa versión estable, si los tipos no dan ninguna), el CI crea `vX.Y.Z-beta.N` aunque el tipo del commit no cambie la versión, y las betas siguientes y la promoción usan `X.Y.Z`, salvo que los tipos den después una mayor. Si no es mayor, se ignora, y con varios pies cuenta el mayor. Un pie mergeado no se puede retirar, porque `dev` no se reescribe: rige hasta la siguiente versión estable. Lo comprueba `make ci-version-regression`, dentro de `make ci`.
 
 ## 10. Entorno de ejecución: Makefile, Docker y variables
