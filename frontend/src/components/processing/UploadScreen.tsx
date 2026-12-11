@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "react-router-dom";
 import { createApiClient } from "../../api/client";
 import { useAuth } from "../../auth";
+import { isProcessingSimulated } from "../../demo";
 import { InlineNotice } from "../feedback/InlineNotice/InlineNotice";
 import { Button } from "../ui/Button/Button";
 import { FilePicker } from "../ui/FilePicker/FilePicker";
@@ -42,6 +43,7 @@ export function UploadScreen() {
         <h2>Selecciona el audio</h2>
         <p className={styles.copy}>La grabación se conserva solo durante el plazo configurado y después se elimina.</p>
         <form className={styles.uploadForm} onSubmit={(event) => { event.preventDefault(); submit.mutate(new FormData(event.currentTarget)); }}>
+          {isProcessingSimulated() && <InlineNotice tone="warning">Esta demo simula el procesamiento: el resultado es siempre el mismo ejemplo y no sale de tu audio. No subas grabaciones de personas.</InlineNotice>}
           <FilePicker accept={acceptedAudio} name="audio" required />
           <input name="metadata" type="hidden" value={JSON.stringify(metadata)} />
           {submit.isError && <InlineNotice tone="error">{submit.error.message}</InlineNotice>}

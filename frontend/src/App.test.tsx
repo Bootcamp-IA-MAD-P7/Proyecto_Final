@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { App } from "./App";
 import { AuthProvider, demoUsers, type DemoUser } from "./auth";
 import { allCategoriesResult, diarizedResult, emptyCategoriesResult, expiredJob, expiredSubmissionHandler, failedJob, noVoiceResult, partialCategoriesResult, receptionRejections, retryWaitJobHandler } from "./mocks/handlers";
@@ -35,6 +35,17 @@ function uploadNamedAudio(name: string) {
   fireEvent.change(screen.getByLabelText("Audio"), { target: { files: [new File(["audio"], name, { type: "audio/mpeg" })] } });
   fireEvent.submit(screen.getByRole("button", { name: /enviar a procesar/i }).closest("form")!);
 }
+
+it.each([["true", 1], ["false", 0]])("warns before an upload only when the processing is simulated (%s)", async (simulated, notices) => {
+  vi.stubEnv("VITE_SIMULATED_PROCESSING", simulated);
+  try {
+    renderAuthenticatedApp(demoUsers[0], ["/upload"]);
+    expect(await screen.findByRole("heading", { name: /sube una grabación/i })).toBeInTheDocument();
+    expect(screen.queryAllByText(/esta demo simula el procesamiento/i)).toHaveLength(notices);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 it("runs the synthetic teacher flow with MSW", async () => {
   renderApp();

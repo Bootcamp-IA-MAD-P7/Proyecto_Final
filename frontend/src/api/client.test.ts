@@ -1,9 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { automaticClassId, expiredJobHandler, receptionRejections, reviewClassId, reviewMocks, studentClasses, teacherClasses } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { createApiClient } from "./client";
 
 describe("API client", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+
+  it("calls its own address when VITE_API_URL is empty, as in the public demo", async () => {
+    vi.stubEnv("VITE_API_URL", "");
+    vi.resetModules();
+    const sameOrigin = await import("./client");
+    const requested: string[] = [];
+    server.use(http.get(`${window.location.origin}/v1/classes`, ({ request }) => { requested.push(request.url); return HttpResponse.json({ classes: [] }); }));
+    const { data } = await sameOrigin.createApiClient("ephemeral-token").GET("/v1/classes");
+    expect(data).toEqual({ classes: [] });
+    expect(requested).toEqual([`${window.location.origin}/v1/classes`]);
+  });
+
   it("uses a bearer token only when supplied in memory", () => {
     const client = createApiClient("ephemeral-token");
     expect(client).toBeDefined();
