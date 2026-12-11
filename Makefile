@@ -137,7 +137,8 @@ python-lock: ## Resolve every Python version into backend/constraints.txt after 
 		uv pip compile -q --universal --python-version 3.11 $(if $(filter 1,$(UPGRADE)),--upgrade) \
 			--extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
 			--no-emit-index-url --custom-compile-command "make python-lock" \
-			requirements.txt requirements-dev.txt requirements-inference.txt -o constraints.txt'
+			requirements.txt requirements-dev.txt requirements-inference.txt -o constraints.txt && \
+		chown "$$(stat -c %u:%g requirements.txt)" constraints.txt'
 
 # --- End-to-end: Playwright on this machine against the running stack ---
 
@@ -405,7 +406,8 @@ secret: env ## Put a generated AUTH_SECRET and POSTGRES_PASSWORD in .env where t
 	password="$$(value POSTGRES_PASSWORD .env)"; \
 	if [ -n "$$password" ] && [ "$$password" != "$$(value POSTGRES_PASSWORD .env.example)" ]; then echo "POSTGRES_PASSWORD: kept"; exit 0; fi; \
 	project="$$($(COMPOSE) config | sed -n 's/^name: //p')"; \
-	if [ -n "$$(docker volume ls -q --filter "name=^$${project}_db-data$$")" ]; then \
+	volumes="$$(docker volume ls -q --filter "name=^$${project}_db-data$$")"; \
+	if [ -n "$$volumes" ]; then \
 		echo "POSTGRES_PASSWORD: not changed. The database of $$project already exists with the current one and would stop opening: docs/OPERATIONS.md, section 2." >&2; exit 1; fi; \
 	put POSTGRES_PASSWORD "$$(openssl rand -hex 24)"
 

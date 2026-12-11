@@ -3,6 +3,8 @@
 # never secrets, names or texts. It ends with an error if something stops the service from working.
 # Usage: doctor.sh   (from the root of the clone, with the service up)
 set -uo pipefail
+# Numbers with a point in every language, and container paths untouched by Git Bash.
+export LC_ALL=C MSYS_NO_PATHCONV=1
 
 failed=0
 ok() { printf '  ok     %s\n' "$1"; }
@@ -10,6 +12,10 @@ note() { printf '  note   %s\n' "$1"; }
 bad() { printf '  ERROR  %s\n' "$1"; failed=1; }
 compose() { docker compose "$@" 2> /dev/null; }
 in_backend() { compose exec -T backend "$@" < /dev/null; }
+# Value of a setting as the service reads it.
+setting() {
+  compose exec -T "$1" python -c "from app.settings import Settings; print(Settings.from_env().$2)" < /dev/null | tr -d '\r'
+}
 
 echo "Machine"
 if ! memory=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || [ -z "$memory" ]; then
@@ -49,19 +55,20 @@ case "$address" in
   127.0.0.1:*) ok "published on $address: only this machine reaches it" ;;
   *) note "published on $address: check that only the platform reaches it" ;;
 esac
-if [ "$(in_backend printenv AUTH_DEV_ISSUER | tr -d '\r')" = true ]; then
-  note "the test token issuer is on: never with real classes"
-else
-  ok "the test token issuer is off"
-fi
+case "$(setting backend auth_dev_issuer)" in
+  True) note "the test token issuer is on: never with real classes" ;;
+  False) ok "the test token issuer is off" ;;
+  *) bad "the test token issuer cannot be checked: backend does not answer" ;;
+esac
 
 echo "Processing"
 if free=$(compose exec -T db df -Pk /var/lib/postgresql/data < /dev/null | awk 'NR == 2 { printf "%d", $4 / 1048576 }') \
   && [ -n "$free" ]; then
   if [ "$free" -lt 5 ]; then bad "only $free GiB free on the disk of Docker"; else ok "$free GiB free on the disk of Docker"; fi
+else
+  bad "the free disk cannot be read: db does not answer"
 fi
-pipeline=$(compose exec -T worker python -c "from app.settings import Settings; print(Settings.from_env().inference_pipeline)" < /dev/null | tr -d '\r')
-case "$pipeline" in
+case "$(setting worker inference_pipeline)" in
   models)
     if compose exec -T worker python -m app.inference.models check < /dev/null > /dev/null; then
       ok "the worker has its models"

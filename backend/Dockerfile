@@ -12,7 +12,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 # requirements*.txt say what is needed; constraints.txt, the version of everything that brings
-# (make python-lock). The check stops the build if something was installed at another version.
+# (run make python-lock also if pip finds conflicting versions here). The check stops the build
+# if something was installed at another version.
 COPY scripts/check-constraints.py /usr/local/lib/coteach/
 COPY requirements.txt constraints.txt ./
 RUN pip install -r requirements.txt -c constraints.txt \
