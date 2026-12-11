@@ -28,7 +28,7 @@ Cuando la base de datos no esté disponible durante una petición a `/v1`, la AP
 - **THEN** la API responde 503 `service_unavailable` con `retryable` verdadero, sin credenciales ni cadenas de conexión.
 
 #### Scenario: Envío de una clase con la base de datos caída
-- **WHEN** se envía una clase con un audio válido y la base de datos no está disponible
+- **WHEN** se envía una clase con un audio válido y la base de datos deja de estar disponible antes de confirmar el envío
 - **THEN** la API responde 503 `service_unavailable` con `retryable` verdadero y no conserva el audio recibido.
 
 #### Scenario: Base de datos recuperada
