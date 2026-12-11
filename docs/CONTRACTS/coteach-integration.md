@@ -24,7 +24,7 @@ Pon `INFERENCE_PIPELINE=fake` en `backend/.env`, que termina en segundos y sin m
 AUTH_SECRET=<el secreto del servicio> python3 backend/scripts/integration-client.py --audio clase.mp3 --poll-seconds 1
 ```
 
-Con `make up`, el secreto es el de `backend/.env`; con `make up-prod`, el del `.env` de la raíz. Si el servicio usa otro emisor u otra audiencia, pon también `AUTH_ISSUER` y `AUTH_AUDIENCE` delante. No los exportes en la shell: tendrían prioridad sobre los `.env` al levantar el servicio.
+Con `make up`, el secreto es el de `backend/.env`; con `make up-prod`, el del `.env` de la raíz. Si el servicio usa otro emisor u otra audiencia, pon también `AUTH_ISSUER` y `AUTH_AUDIENCE` delante. No exportes `AUTH_SECRET` en la shell: tendría prioridad sobre el `.env` de la raíz al levantar el servicio.
 
 El programa corrige el resumen y publica la clase, así que no lo uses con una clase real.
 
@@ -44,7 +44,7 @@ Cada petición lleva `Authorization: Bearer <token>`. La plataforma firma el tok
 }
 ```
 
-En Python, con PyJWT, es `jwt.encode(campos, secreto, algorithm="HS256")`; la función `sign_token` del cliente de ejemplo lo hace sin bibliotecas. Hay tres tipos de token:
+`exp` es la hora actual en segundos Unix más 900, es decir, 15 minutos; el del ejemplo es solo una muestra. En Python, con PyJWT, es `jwt.encode(campos, secreto, algorithm="HS256")`; la función `sign_token` del cliente de ejemplo lo hace sin bibliotecas. Hay tres tipos de token:
 
 | Quién | `role` | `sub` | Para qué |
 |---|---|---|---|
@@ -144,7 +144,7 @@ Todo error trae `error.code`, `error.retryable` y `request_id` ([lista completa]
 | `401` | Firmar otro token. Si sigue igual, revisar el secreto, el emisor, la audiencia y la hora del servidor |
 | `403` | No repetir: ese `role` no puede hacer esa operación |
 | `404` | Al pedir el resultado como alumno o como plataforma, puede que aún no esté publicado: esperar a que el estado sea `published`. En los demás casos, no repetir: la clase no existe o ese `sub` no la ve |
-| `409 result_not_ready` | Solo para la docente: el procesamiento no ha terminado: volver al paso 3 |
+| `409 result_not_ready` | Lo recibe la docente si el procesamiento no ha terminado: volver al paso 3 |
 | `409 result_version_conflict` | Alguien guardó antes, o se perdió la respuesta de una corrección que sí se guardó. Leer el resultado otra vez y decidir |
 | `409 result_already_published` | Ya no admite correcciones |
 | `409 idempotency_conflict` | Esa clave se usó con otro audio u otros datos |
