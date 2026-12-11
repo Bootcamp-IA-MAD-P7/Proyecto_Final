@@ -22,6 +22,10 @@ COMPOSE_PROD := docker compose -f compose.yaml -f compose.production.yaml
 # Public demo (ADR-0007): its own variables and project name, so it never touches the data of
 # `make up-prod`, not even on the same computer.
 COMPOSE_DEMO := COMPOSE_PROJECT_NAME=coteach-demo docker compose --env-file .env.demo -f compose.yaml -f compose.production.yaml -f compose.demo.yaml
+# Server without the web (ADR-0007): same .env, project name and data as `make up-prod`.
+COMPOSE_SERVER := $(COMPOSE_PROD) -f compose.server.yaml
+# Asked inside the container, so it works whatever address and port publish the API.
+API_READY := $(COMPOSE) exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')" < /dev/null > /dev/null 2>&1
 # `make models`, `models-check` and `measure-stages` use the development worker unless PROD=1, which
 # uses the worker image of `make up-prod`; that image has neither backend/.env nor scripts/ (#163).
 PROD ?=
@@ -50,7 +54,7 @@ CI_COMPOSE := $(COMPOSE)
 CI_COMPOSE_PROD := $(COMPOSE_PROD)
 endif
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e up-prod-e2e models models-check measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod env-demo up-demo down-demo demo-reset labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression ci-deployment-regression python-lock e2e e2e-install up-e2e up-prod-e2e models models-check measure-stages rehearse db-backup db-restore up down logs ps jobs doctor worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod secret up-server down-server env-demo up-demo down-demo demo-reset labels github-setup github-protect claude-skills
 
 # Commands are grouped by the `# --- Section ---` comments of this file.
 help: ## List every available command
@@ -98,7 +102,7 @@ lint: $(addsuffix -lint,$(SERVICES)) ## Run every service linter
 
 # --- CI: the same checks as the Servicios job, in Docker ---
 
-ci: env ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression ## Run every service lint and tests in its dev image, then build the production images
+ci: env ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression ci-deployment-regression ## Run every service lint and tests in its dev image, then build the production images
 	@if [ -z "$(SERVICES)" ]; then echo "No services yet."; exit 0; fi; \
 	for service in $(SERVICES); do \
 		$(CI_COMPOSE) --progress quiet run --rm --build $$service make lint test || exit 1; \
@@ -120,6 +124,20 @@ ci-startup-order-regression: env ## Verify worker and maintenance start after ba
 
 ci-cache-regression: env ## Verify the CI layer cache covers every built image and only applies with CI_CACHE=gha (#114)
 	@bash .github/scripts/test-ci-cache.sh
+
+ci-deployment-regression: env ## Verify what the demo and the server run and publish, and that they refuse the example password
+	@bash .github/scripts/test-deployment-config.sh
+
+# --- Python dependencies ---
+
+# uv keeps the versions of the current constraints.txt unless a requirement or UPGRADE=1 changes them.
+python-lock: ## Resolve every Python version into backend/constraints.txt after changing a requirements file (UPGRADE=1 updates the indirect ones)
+	MSYS_NO_PATHCONV=1 docker run --rm -v "$$(pwd -W 2>/dev/null || pwd)/backend:/backend" -w /backend python:3.11-slim sh -c '\
+		pip install -q --root-user-action=ignore --disable-pip-version-check uv==0.13.14 && \
+		uv pip compile -q --universal --python-version 3.11 $(if $(filter 1,$(UPGRADE)),--upgrade) \
+			--extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
+			--no-emit-index-url --custom-compile-command "make python-lock" \
+			requirements.txt requirements-dev.txt requirements-inference.txt -o constraints.txt'
 
 # --- End-to-end: Playwright on this machine against the running stack ---
 
@@ -208,7 +226,7 @@ REHEARSAL_DIR := rehearsals/$(or $(RUN),$(shell date -u +%Y-%m-%d))
 rehearse: ## Send every audio of AUDIO_DIR=<folder> as a class and add a numbers-only report to rehearsals/<RUN>/ (RUN=today, TIMEOUT_HOURS=12)
 	@set -euo pipefail; \
 	test -d "$(AUDIO_DIR)" || { echo "Usage: make rehearse AUDIO_DIR=<folder> [RUN=<name>] [TIMEOUT_HOURS=12]" >&2; exit 2; }; \
-	curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready" || { echo "The API is not ready: run make up-prod (or make up) first." >&2; exit 1; }; \
+	$(API_READY) || { echo "The API is not ready: run make up-prod, make up-server or make up first." >&2; exit 1; }; \
 	sql() { $(COMPOSE) exec -T db sh -c "exec psql -U \"\$$POSTGRES_USER\" -d \"\$$POSTGRES_DB\" -tAc \"$$1\""; }; \
 	active="$$(sql "SELECT count(*) FROM jobs WHERE state IN ('queued', 'retry_wait', 'normalizing', 'transcribing', 'diarizing', 'analyzing')")"; \
 	if [ "$$active" != "0" ]; then echo "$$active job(s) are still queued or in progress: wait until they finish, because the rehearsal restarts the worker." >&2; exit 1; fi; \
@@ -224,7 +242,8 @@ rehearse: ## Send every audio of AUDIO_DIR=<folder> as a class and add a numbers
 	$(COMPOSE) restart worker; \
 	since="$$(docker inspect -f '{{.State.StartedAt}}' "$$($(COMPOSE) ps -q worker)")"; \
 	status=0; \
-	in_worker -v "$$audio:/rehearse/audio:ro" worker python scripts/rehearse.py submit \
+	AUTH_SECRET="$$($(COMPOSE) exec -T backend printenv AUTH_SECRET < /dev/null | tr -d '\r')"; export AUTH_SECRET; \
+	in_worker -e AUTH_SECRET -v "$$audio:/rehearse/audio:ro" worker python scripts/rehearse.py submit \
 		--audio-dir /rehearse/audio --work /rehearse/out/.work --timeout-hours "$(or $(TIMEOUT_HOURS),12)" || status=$$?; \
 	if [ ! -f "$(REHEARSAL_DIR)/.work/batch.json" ]; then exit "$$(( status == 0 ? 1 : status ))"; fi; \
 	sql "SELECT pg_database_size(current_database())" > "$(REHEARSAL_DIR)/.work/db-after" || true; \
@@ -281,7 +300,7 @@ db-restore: ## Restore FILE=<custom PostgreSQL backup> after explicit confirmati
 		if [ "$$status" -eq 0 ]; then \
 			ready=0; \
 			for attempt in $$(seq 1 40); do \
-				if curl -fsS -o /dev/null "http://localhost:$${BACKEND_PORT:-8000}/ready"; then ready=1; break; fi; \
+				if $(API_READY); then ready=1; break; fi; \
 				sleep 1; \
 			done; \
 			if [ "$$ready" -ne 1 ]; then echo "Backend did not become ready after restore." >&2; status=1; fi; \
@@ -329,6 +348,12 @@ logs: ## Follow every service log in Docker
 ps: ## List the running containers
 	$(COMPOSE) ps
 
+jobs: ## Count the classes by the state of their job
+	@$(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "SELECT state, count(*) AS classes FROM jobs GROUP BY state ORDER BY state"'
+
+doctor: ## Check the running service: memory, containers, API, models, disk and failed jobs (read-only)
+	@bash deploy/doctor.sh
+
 # worker and maintenance share backend/, so make help does not list them under <service>-up, -down and -logs.
 worker-up: ## Run only the worker with Docker
 	$(COMPOSE) up -d --build worker
@@ -356,6 +381,42 @@ up-prod: ## Run everything with the production configuration
 down-prod: ## Stop the production configuration
 	$(COMPOSE_PROD) down
 
+# --- Docker: server without the web (ADR-0007) ---
+
+# $(call refuse_example_password,<compose command>,<file to change>)
+# It reads the value that Compose resolves, because the shell wins over the file.
+define refuse_example_password
+@set -euo pipefail; \
+	password="$$($(1) config | sed -nE 's/^ *POSTGRES_PASSWORD: "?([^"]*)"?$$/\1/p' | head -n 1)"; \
+	example="$$(sed -n 's/^POSTGRES_PASSWORD=//p' .env.example | tr -d '\r')"; \
+	if [ "$$password" = "$$example" ]; then echo "POSTGRES_PASSWORD is the one of .env.example: set another one in $(2)." >&2; exit 1; fi
+endef
+
+secret: env ## Put a generated AUTH_SECRET and POSTGRES_PASSWORD in .env where they are missing or are the example, without showing them
+	@set -euo pipefail; \
+	chmod 600 .env; \
+	value() { sed -n "s/^$$1=//p" "$$2" | tail -n 1 | tr -d '\r'; }; \
+	put() { \
+		if grep -q "^$$1=" .env; then sed -i "s/^$$1=.*/$$1=$$2/" .env; \
+		else [ -z "$$(tail -c 1 .env)" ] || echo >> .env; printf '%s=%s\n' "$$1" "$$2" >> .env; fi; \
+		echo "$$1: generated in .env"; \
+	}; \
+	if [ -n "$$(value AUTH_SECRET .env)" ]; then echo "AUTH_SECRET: kept"; else put AUTH_SECRET "$$(openssl rand -hex 32)"; fi; \
+	password="$$(value POSTGRES_PASSWORD .env)"; \
+	if [ -n "$$password" ] && [ "$$password" != "$$(value POSTGRES_PASSWORD .env.example)" ]; then echo "POSTGRES_PASSWORD: kept"; exit 0; fi; \
+	project="$$($(COMPOSE) config | sed -n 's/^name: //p')"; \
+	if [ -n "$$(docker volume ls -q --filter "name=^$${project}_db-data$$")" ]; then \
+		echo "POSTGRES_PASSWORD: not changed. The database of $$project already exists with the current one and would stop opening: docs/OPERATIONS.md, section 2." >&2; exit 1; fi; \
+	put POSTGRES_PASSWORD "$$(openssl rand -hex 24)"
+
+up-server: env ## Run the API, worker, maintenance and database without the web (first time: make secret)
+	$(call refuse_example_password,$(COMPOSE_SERVER),.env (make secret))
+	@# --remove-orphans also stops the web that make up-prod left running.
+	$(COMPOSE_SERVER) up -d --build --remove-orphans
+
+down-server: ## Stop the server configuration, keeping its data
+	$(COMPOSE_SERVER) down
+
 # --- Docker: public demo (docs/OPERATIONS.md, section 11) ---
 
 env-demo: ## Create .env.demo with its own secrets (DEMO_DOMAIN=<public name>, localhost by default)
@@ -371,11 +432,7 @@ env-demo: ## Create .env.demo with its own secrets (DEMO_DOMAIN=<public name>, l
 	echo "Created .env.demo"
 
 up-demo: env env-demo ## Run the public demo: web and API on one HTTPS address, simulated processing, no models
-	@# The value that Compose resolves, because the shell wins over .env.demo.
-	@set -euo pipefail; \
-	password="$$($(COMPOSE_DEMO) config | sed -nE 's/^ *POSTGRES_PASSWORD: "?([^"]*)"?$$/\1/p' | head -n 1)"; \
-	example="$$(sed -n 's/^POSTGRES_PASSWORD=//p' .env.example | tr -d '\r')"; \
-	if [ "$$password" = "$$example" ]; then echo "POSTGRES_PASSWORD of the demo is the one of .env.example: set another one in .env.demo." >&2; exit 1; fi
+	$(call refuse_example_password,$(COMPOSE_DEMO),.env.demo)
 	$(COMPOSE_DEMO) up -d --build
 	@# Compose does not see a change inside the Caddyfile.
 	$(COMPOSE_DEMO) up -d --no-deps --force-recreate caddy

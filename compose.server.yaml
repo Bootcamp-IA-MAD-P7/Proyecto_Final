@@ -1,0 +1,20 @@
+# Server without the web (ADR-0007): `make up-server` -> compose.yaml + compose.production.yaml +
+# this file. CoTeach uses the API from its own platform, so only backend, worker, maintenance and db
+# run. It shares the .env, the project name and the data of `make up-prod` on the same clone.
+
+services:
+  backend:
+    environment:
+      # Always off, whatever .env or backend/.env say: here the platform signs the tokens.
+      AUTH_DEV_ISSUER: "false"
+      # No browser calls the API: no CORS.
+      FRONTEND_ORIGIN: ""
+    # The only published port. By default only this machine reaches it.
+    ports: !override
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
+
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+
+  frontend: !reset null
