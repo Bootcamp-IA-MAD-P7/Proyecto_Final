@@ -1,6 +1,6 @@
 # ADR-0005: Local-only environment until a server is available
 
-- **Estado:** Aceptado
+- **Estado:** Reemplazado por [ADR-0007](0007-deployment-targets.md)
 - **Fecha:** 2026-11-24
 - **Decisores:** Glezino, por el equipo del proyecto
 - **Relacionado:** RNF-01, RNF-03; [ARCHITECTURE §9](../ARCHITECTURE.md#9-despliegue) y [§11](../ARCHITECTURE.md#11-preguntas-abiertas); [WORKFLOW §5](../../WORKFLOW.md#trabajo-por-capas); E1 del [ROADMAP](../ROADMAP.md).

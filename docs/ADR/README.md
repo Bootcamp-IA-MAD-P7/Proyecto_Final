@@ -24,5 +24,6 @@ Para decisiones locales y reversibles basta con el `design.md` del cambio de Ope
 | [ADR-0002](0002-durable-jobs.md) | Durable jobs in PostgreSQL | Aceptado |
 | [ADR-0003](0003-private-inference.md) | Private staged inference | Aceptado |
 | [ADR-0004](0004-access-and-retention.md) | Private storage and controlled publication | Aceptado |
-| [ADR-0005](0005-local-only-environment.md) | Local-only environment until a server is available | Aceptado |
+| [ADR-0005](0005-local-only-environment.md) | Local-only environment until a server is available | Reemplazado por ADR-0007 |
 | [ADR-0006](0006-select-qwen3-8b-for-pedagogical-analysis.md) | Select Qwen3-8B for pedagogical analysis | Aceptado |
+| [ADR-0007](0007-deployment-targets.md) | Public demo and CoTeach server as deployment targets | Aceptado |
