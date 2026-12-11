@@ -1,0 +1,64 @@
+# Public demo (ADR-0007): `make up-demo` -> compose.yaml + compose.production.yaml + this file, with
+# the variables of .env.demo and its own project name, so it never shares data with `make up-prod`.
+# The web and the API share one HTTPS address behind Caddy, the only service with published ports.
+# The worker simulates the processing (no models) and maintenance does not run, so the example classes
+# keep the state they were prepared with; `make demo-reset` deletes what the visitors uploaded.
+
+services:
+  backend:
+    environment:
+      # The demo has no real users or classes: anyone may enter with the synthetic users.
+      AUTH_DEV_ISSUER: "true"
+      # The users that the web offers, whatever backend/.env says.
+      AUTH_DEV_USERS: demo-teacher:teacher,demo-student:student,demo-other-student:student
+      # Same origin as the web: no CORS.
+      FRONTEND_ORIGIN: ""
+      # 25 MB; keep the limit of deploy/demo/Caddyfile above it, so that the API explains the error.
+      UPLOAD_MAX_BYTES: "26214400"
+    ports: !reset []
+
+  # The light image of the backend: the simulated pipeline needs no inference dependencies.
+  worker:
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    build: !reset null
+    pull_policy: never
+    environment:
+      INFERENCE_PIPELINE: fake
+      FAKE_STAGE_SECONDS: "4"
+
+  maintenance:
+    profiles: [not-in-demo]
+
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.demo}
+
+  frontend:
+    build:
+      args:
+        # Empty: the web calls the API on its own address.
+        VITE_API_URL: ""
+        VITE_DEMO_CONTENT: "true"
+        VITE_SIMULATED_PROCESSING: "true"
+    ports: !reset []
+
+  caddy:
+    image: caddy:2.11.7-alpine
+    restart: unless-stopped
+    environment:
+      DEMO_DOMAIN: ${DEMO_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/demo/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates: keep them between restarts, the issuer limits how many it gives.
+      - caddy-data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+
+volumes:
+  caddy-data:

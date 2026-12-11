@@ -239,10 +239,11 @@ El pie solo sube la versión. Si `X.Y.Z` es mayor que la que darían los tipos d
 
 - Docker se usa siempre que se pueda, para los servicios y para sus dependencias (base de datos, caché, colas…). Sin Docker solo se trabaja para iterar o probar en local; por ejemplo, SQLite en local y la imagen de PostgreSQL en Docker y en producción.
 - Cada servicio tiene un `Dockerfile` multietapa con al menos los objetivos `dev` y `prod`.
-- Con más de una imagen hay Docker Compose, en tres archivos con los nombres que usa Docker:
+- Con más de una imagen hay Docker Compose. Los tres primeros archivos llevan los nombres que usa Docker:
   - `compose.yaml`: la base común a todos los entornos.
   - `compose.override.yaml`: desarrollo. `docker compose up` lo combina con la base de forma automática.
   - `compose.production.yaml`: producción, con `docker compose -f compose.yaml -f compose.production.yaml up -d`.
+  - `compose.demo.yaml`: la demo pública, encima de la de producción, con `make up-demo` ([ADR-0007](docs/ADR/0007-deployment-targets.md)).
 
 ### Variables de entorno
 

@@ -1,0 +1,20 @@
+# Public demo (compose.demo.yaml): one HTTPS address for the web and the API. Caddy gets and renews
+# the certificate of DEMO_DOMAIN and redirects HTTP to HTTPS; for localhost it signs its own.
+{$DEMO_DOMAIN:localhost} {
+	encode gzip
+	# Only for those who have the link: search engines must not index the example classes.
+	header X-Robots-Tag "noindex, nofollow"
+
+	@api path /v1/* /dev/*
+	handle @api {
+		# Above UPLOAD_MAX_BYTES, so that the API answers with its own error first.
+		request_body {
+			max_size 30MB
+		}
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy frontend:8080
+	}
+}
