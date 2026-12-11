@@ -88,12 +88,16 @@ def send(
     request = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
         with _opener.open(request, timeout=300) as response:
-            return response.status, json.loads(response.read())
+            status, content = response.status, response.read()
     except urllib.error.HTTPError as error:
         try:
             return error.code, json.loads(error.read())
         except ValueError:  # An answer of a proxy, not of the API.
             return error.code, {}
+    try:
+        return status, json.loads(content)
+    except ValueError:  # Some other service, such as the web, answers at that address.
+        raise ApiError(status, "not_the_api", False, "-") from None
 
 
 class Client:
