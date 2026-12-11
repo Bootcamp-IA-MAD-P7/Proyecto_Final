@@ -70,6 +70,30 @@ def test_completes_a_class_from_the_audio_to_the_student(script, send, store):
     assert result["publication"]["mode"] == "teacher_approved"
 
 
+def test_a_wrong_secret_fails_before_sending_the_audio(script, send):
+    methods: list[str] = []
+
+    def recording(method, *rest):
+        methods.append(method)
+        return send(method, *rest)
+
+    def client_of(subject, role):
+        wrong = script.sign_token(
+            "another-secret-with-enough-length-for-hs256",
+            SETTINGS.auth_issuer,
+            SETTINGS.auth_audience,
+            subject,
+            role,
+        )
+        return script.Client("http://testserver", lambda: wrong, recording)
+
+    with pytest.raises(script.ApiError) as error:
+        script.run(client_of, b"synthetic", "odoo-class-1", "odoo-7", "odoo-8")
+
+    assert error.value.status == 401
+    assert methods == ["GET"]
+
+
 def test_repeats_a_retryable_error_and_gives_up_on_the_others(script):
     answers = [
         ConnectionRefusedError(),
@@ -130,7 +154,7 @@ def test_over_the_network_it_repeats_a_cut_answer_and_follows_no_redirect(script
             self.send_response(200)
             self.send_header("Content-Length", "100" if len(requests) == 1 else "2")
             self.end_headers()
-            self.wfile.write(b"{}")
+            self.wfile.write(b"<>" if self.path == "/web" else b"{}")
 
         def log_message(self, *_):
             pass
@@ -144,9 +168,11 @@ def test_over_the_network_it_repeats_a_cut_answer_and_follows_no_redirect(script
         assert client.call("GET", "/cut") == {}
         with pytest.raises(script.ApiError) as error:
             client.call("GET", "/moved")
+        with pytest.raises(script.ApiError, match="not_the_api"):
+            client.call("GET", "/web")
     finally:
         server.shutdown()
         server.server_close()
 
     assert error.value.status == 308
-    assert requests == ["/cut", "/cut", "/moved"]
+    assert requests == ["/cut", "/cut", "/moved", "/web"]
