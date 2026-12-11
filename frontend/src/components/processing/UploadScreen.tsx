@@ -41,7 +41,7 @@ export function UploadScreen() {
     <div className={[styles.surface, styles.uploadSurface].join(" ")}>
       <div className={styles.uploadMain}>
         <h2>Selecciona el audio</h2>
-        <p className={styles.copy}>La grabación se conserva solo durante el plazo configurado y después se elimina.</p>
+        <p className={styles.copy}>{isProcessingSimulated() ? "El archivo llega al servidor de la demo y se borra cuando el equipo la restablece." : "La grabación se conserva solo durante el plazo configurado y después se elimina."}</p>
         <form className={styles.uploadForm} onSubmit={(event) => { event.preventDefault(); submit.mutate(new FormData(event.currentTarget)); }}>
           {isProcessingSimulated() && <InlineNotice tone="warning">Esta demo simula el procesamiento: el resultado es siempre el mismo ejemplo y no sale de tu audio. No subas grabaciones de personas.</InlineNotice>}
           <FilePicker accept={acceptedAudio} name="audio" required />
@@ -55,8 +55,8 @@ export function UploadScreen() {
       </div>
       <aside className={styles.uploadSide}>
         <h3>Antes de enviar</h3>
-        <p>Selecciona una grabación de clase autorizada. Al terminar, recibirás el seguimiento de su procesamiento.</p>
-        <ul><li>El archivo se eliminará al finalizar su plazo de conservación</li></ul>
+        <p>{isProcessingSimulated() ? "Usa un audio sin voces reales, de al menos un minuto y hasta 25 MB." : "Selecciona una grabación de clase autorizada."} Al terminar, recibirás el seguimiento de su procesamiento.</p>
+        {!isProcessingSimulated() && <ul><li>El archivo se eliminará al finalizar su plazo de conservación</li></ul>}
       </aside>
     </div>
   </section>;

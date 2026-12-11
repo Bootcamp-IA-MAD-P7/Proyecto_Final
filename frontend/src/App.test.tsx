@@ -42,6 +42,8 @@ it.each([["true", 1], ["false", 0]])("warns before an upload only when the proce
     renderAuthenticatedApp(demoUsers[0], ["/upload"]);
     expect(await screen.findByRole("heading", { name: /sube una grabación/i })).toBeInTheDocument();
     expect(screen.queryAllByText(/esta demo simula el procesamiento/i)).toHaveLength(notices);
+    // The demo runs no maintenance, so it must not promise a deletion by deadline.
+    expect(screen.queryAllByText(/plazo/i)).toHaveLength(notices ? 0 : 2);
   } finally {
     vi.unstubAllEnvs();
   }
