@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Engine
@@ -13,6 +16,7 @@ from app.api.upload_limits import UploadSizeLimitMiddleware
 from app.contract import CONTRACT_VERSION
 from app.db import make_engine
 from app.jobs import JobStore, PostgresJobStore
+from app.logs import configure_logging
 from app.settings import Settings
 from app.storage import AudioProbe, AudioStorage, DiskAudioStorage, FfprobeAudioProbe
 
@@ -21,6 +25,13 @@ Contract between the CoTeach AI service and its consumers (the web and CoTeach).
 Rules that this document does not tell, such as authentication, visibility and compatibility,
 are in docs/CONTRACTS/coteach-ai-api.md.
 """
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """When the server starts, not on import: tests and the OpenAPI export keep their logs."""
+    configure_logging("api")
+    yield
 
 
 def create_app(
@@ -41,7 +52,12 @@ def create_app(
     if store is None and engine is not None:
         store = PostgresJobStore(engine)
 
-    app = FastAPI(title="CoTeach AI API", version=CONTRACT_VERSION, description=DESCRIPTION)
+    app = FastAPI(
+        title="CoTeach AI API",
+        version=CONTRACT_VERSION,
+        description=DESCRIPTION,
+        lifespan=lifespan,
+    )
     app.state.settings = settings
     app.state.engine = engine
     app.state.store = store
