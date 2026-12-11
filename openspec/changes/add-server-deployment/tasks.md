@@ -33,7 +33,7 @@
 - [ ] 2.1 Añadir `compose.server.yaml` y `API_BIND_ADDRESS`; verificar la configuración resuelta con y sin la variable, y con el emisor activado en `backend/.env`.
 - [ ] 2.2 Añadir `make up-server` y `make down-server`, con la comprobación de la contraseña, y `make secret`, `make jobs` y `make doctor`; adaptar `make db-restore` y `make rehearse` a `API_BIND_ADDRESS`; verificar cada uno.
 - [ ] 2.3 Fijar las dependencias indirectas de Python y usarlas en las imágenes; verificar con `make ci`.
-- [ ] 2.4 Añadir al CI una regresión de los servicios, puertos y emisor de las dos configuraciones nuevas.
+- [ ] 2.4 Añadir al CI una regresión de los servicios, los puertos, el emisor y el rechazo de la contraseña de ejemplo de las dos configuraciones nuevas.
 
 ## 3. Guía de integración para CoTeach (contrato) · #183
 
