@@ -43,6 +43,7 @@
 
 - **[`OperationalError` abarca más que una caída]** → También incluye bloqueos, falta de espacio o una contraseña incorrecta. Son fallos de la base que `/ready` también da por no disponible o que pueden resolverse repitiendo; el tipo queda en el registro.
 - **[La conexión se pierde justo al confirmar]** → La operación pudo guardarse. Repetir es seguro con `Idempotency-Key`, y una corrección repetida recibe 409 `result_version_conflict`, como ya explica la guía. Si ocurre al crear la clase, hoy se borra el audio aunque la clase quedara guardada y su trabajo falla: es un defecto previo y poco probable, fuera de este cambio.
+- **[La base se cuelga sin cerrar la conexión]** → Si el equipo de la base se pierde o se pausa, la petición en curso espera en lugar de recibir 503, como antes de este cambio. Necesita límites de tiempo en las conexiones abiertas y queda fuera de este cambio.
 - **[Menos detalle para depurar]** → El mensaje de la excepción ya no sale en los registros. Quedan el tipo y las líneas de código; en desarrollo, los tests muestran la excepción completa.
 
 ## Migration Plan
