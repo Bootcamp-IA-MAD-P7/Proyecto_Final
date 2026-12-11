@@ -27,6 +27,6 @@ Dos defectos de la API afectan a quien la integra, como la plataforma de CoTeach
 
 - Código: `backend/app/api/errors.py`, `backend/app/db/engine.py`, `backend/app/logs.py`, `backend/app/main.py` y `backend/scripts/integration-client.py`, con sus tests.
 - Contrato: [API de CoTeach AI](../../../docs/CONTRACTS/coteach-ai-api.md) y [guía de integración](../../../docs/CONTRACTS/coteach-integration.md), solo aclaraciones. No cambian rutas, campos ni códigos: sigue en 0.3.0 y `openapi.json` no cambia.
-- Documentación: `docs/OPERATIONS.md` (registros de la API).
+- Documentación: `docs/OPERATIONS.md` y `docs/ARCHITECTURE.md` (registros de la API).
 - ADR: no requiere ADR nuevo.
 - Requisito: RNF-01. Issue: #189, historia suelta.
