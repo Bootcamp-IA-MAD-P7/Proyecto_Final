@@ -17,6 +17,7 @@ import argparse
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import sys
@@ -28,7 +29,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-TOKEN_SECONDS = 300
+# Longer than the slowest upload: the API checks the token again once it has the whole audio.
+TOKEN_SECONDS = 900
 ATTEMPTS = 5
 FINISHED = {"ready_for_review", "published"}
 STOPPED = {"failed", "expired"}
@@ -52,16 +54,14 @@ def _base64url(data: bytes) -> str:
 
 
 def sign_token(secret: str, issuer: str, audience: str, subject: str, role: str) -> str:
-    """JWT signed with HS256. `subject` is the participant_id of the person."""
-    now = int(time.time())
+    """JWT signed with HS256. `subject` is the participant_id of the person, always as text."""
     header = {"alg": "HS256", "typ": "JWT"}
     claims = {
         "sub": subject,
         "role": role,
         "iss": issuer,
         "aud": audience,
-        "iat": now,
-        "exp": now + TOKEN_SECONDS,
+        "exp": int(time.time()) + TOKEN_SECONDS,
     }
     content = ".".join(_base64url(json.dumps(part).encode()) for part in (header, claims))
     signature = hmac.new(secret.encode(), content.encode(), hashlib.sha256).digest()
@@ -71,13 +71,23 @@ def sign_token(secret: str, issuer: str, audience: str, subject: str, role: str)
 # --- HTTP -------------------------------------------------------------------------------------
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an error: following it would send the token and lose the body of a POST."""
+
+    def redirect_request(self, *_: Any) -> None:
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def send(
     method: str, url: str, headers: dict[str, str], body: bytes | None
 ) -> tuple[int, dict[str, Any]]:
     """Status and JSON body of one request, also when the API answers with an error."""
     request = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=300) as response:
+        with _opener.open(request, timeout=300) as response:
             return response.status, json.loads(response.read())
     except urllib.error.HTTPError as error:
         try:
@@ -109,25 +119,28 @@ class Client:
         content_type: str = "application/json",
         headers: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        """Repeats only what is safe to repeat: no connection, or an error marked retryable."""
+        """Repeats a lost connection, an error marked retryable and, if it changes nothing to
+        repeat it, an unexpected error, such as the one of a database that is restarting."""
+        repeatable = method == "GET" or "Idempotency-Key" in (headers or {})
         for attempt in range(1, ATTEMPTS + 1):
             all_headers = {"Authorization": f"Bearer {self._token()}", **(headers or {})}
             if body is not None:
                 all_headers["Content-Type"] = content_type
             try:
                 status, answer = self._send(method, self._api + path, all_headers, body)
-            except OSError:  # Refused or lost connection: the API is starting or restarting.
+            except (OSError, http.client.HTTPException):  # Refused, lost or cut connection.
                 if attempt == ATTEMPTS:
                     raise
             else:
-                if status < 400:
+                if status < 300:
                     return answer
                 error = answer.get("error", {})
                 failure = ApiError(
                     status,
                     error.get("code", "unknown"),
                     # Without the error of the API, 502 to 504 come from a proxy in front of it.
-                    error.get("retryable", status in (502, 503, 504)),
+                    error.get("retryable", status in (502, 503, 504))
+                    or (repeatable and status == 500),
                     answer.get("request_id", "-"),
                 )
                 if not failure.retryable or attempt == ATTEMPTS:
@@ -184,7 +197,11 @@ def wait_for_result(
 
 
 def correct(client: Client, class_id: str, participants: list[str]) -> dict[str, Any]:
-    """Corrects the summary and says who each voice is, as the teacher would on a screen."""
+    """Corrects the summary and says who each voice is, as the teacher would on a screen.
+
+    The example gives the first voice to the first participant only to show the request: the order
+    does not tell who is who. In the platform, the teacher chooses.
+    """
     result = client.call("GET", f"/v1/classes/{class_id}/result")
     speakers = result["transcript"]["speakers"]
     analysis = result["analysis"]
@@ -220,6 +237,9 @@ def run(
 ) -> dict[str, Any]:
     """The whole journey of a class. Returns the result that the student receives."""
     platform = client_of("coteach-platform", "service")
+    # A small request first: with a wrong token, the API answers and closes while a long audio is
+    # still being sent, and the client would see a lost connection instead of the 401.
+    platform.call("GET", "/v1/classes")
     metadata = {
         "external_class_id": external_id,
         "participant_count": 2,
@@ -229,9 +249,10 @@ def run(
         ],
         "consent_reference": f"consent-{external_id}",
     }
+    print(f"Class of the platform: {external_id} (repeat it with --class-id if this stops)")
     accepted = submit(platform, audio, metadata, f"class-{external_id}")
     class_id = accepted["class_id"]
-    print(f"Submitted: {class_id}")
+    print(f"Submitted: {class_id}, {accepted['job_id']}")
     if wait_for_result(platform, accepted["job_id"], poll_seconds, sleep) == "published":
         print("Already published: there is nothing to review")
     else:
@@ -285,7 +306,7 @@ def main() -> None:
         )
     except ApiError as error:
         sys.exit(f"The API rejected the request: {error}")
-    except OSError as error:
+    except (OSError, http.client.HTTPException) as error:
         sys.exit(f"Could not read the audio or reach the API: {error}")
 
 
