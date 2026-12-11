@@ -11,9 +11,9 @@
 
 **Depende de:** —
 
-- [ ] 1.1 Añadir tests sobre PostgreSQL que fallen: conexión perdida al confirmar con la clase guardada y sin guardar, y la repetición de cada una con la misma clave.
-- [ ] 1.2 Señalar la confirmación dudosa desde `PostgresJobStore.create_class`, declararla en `JobStore` y conservar el audio en la ruta con respuesta `503`; verificar que pasan los tests de 1.1 y los que exigen no dejar audio en los demás fallos.
-- [ ] 1.3 Comprobar con un test que el mantenimiento elimina el audio de un envío sin confirmar que no se guardó y respeta el de uno guardado.
-- [ ] 1.4 Actualizar la recepción de una clase en `docs/ARCHITECTURE.md`; verificar que `openapi.json` no cambia.
-- [ ] 1.5 Ejecutar los tests con una base de datos propia de la prueba, sin tocar la demo en marcha, además de `make lint` y `openspec validate --all`; verificar que no hay regresiones.
+- [x] 1.1 Añadir tests sobre PostgreSQL que fallen: conexión perdida al confirmar con la clase guardada y sin guardar, y la repetición de cada una con la misma clave.
+- [x] 1.2 Señalar la confirmación dudosa desde `PostgresJobStore.create_class`, declararla en `JobStore` y conservar el audio en la ruta con respuesta `503`; verificar que pasan los tests de 1.1 y los que exigen no dejar audio en los demás fallos.
+- [x] 1.3 Comprobar con un test que el mantenimiento elimina el audio de un envío sin confirmar que no se guardó y respeta el de uno guardado.
+- [x] 1.4 Actualizar la recepción de una clase en `docs/ARCHITECTURE.md`; verificar que `openapi.json` no cambia.
+- [x] 1.5 Ejecutar los tests con una base de datos propia de la prueba, sin tocar la demo en marcha, además de `make lint` y `openspec validate --all`; verificar que no hay regresiones.
 - [ ] 1.6 Tras la revisión del PR, ejecutar `verify` del cambio, `sync` y `archive`; verificar que el commit de archive solo contiene el archivo del cambio.
