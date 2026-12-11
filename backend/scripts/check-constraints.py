@@ -25,7 +25,7 @@ def unpinned(constraints: str, installed: dict[str, str]) -> list[str]:
         if requirement.marker is None or requirement.marker.evaluate()
     }
     return sorted(
-        f"{name}=={version}"
+        f"{name}=={version} (expected {pinned.get(name, 'none')})"
         for name, version in installed.items()
         if name not in IMAGE_TOOLS
         and (name not in pinned or not pinned[name].contains(version, prereleases=True))
@@ -36,4 +36,8 @@ if __name__ == "__main__":
     found = {canonicalize_name(item.name): item.version for item in distributions()}
     wrong = unpinned(Path(sys.argv[1]).read_text(encoding="utf-8"), found)
     if wrong:
-        sys.exit("Not at the version of constraints.txt: " + ", ".join(wrong))
+        sys.exit(
+            "Not at the version of constraints.txt: "
+            + ", ".join(wrong)
+            + ". Run `make python-lock` and commit the result."
+        )

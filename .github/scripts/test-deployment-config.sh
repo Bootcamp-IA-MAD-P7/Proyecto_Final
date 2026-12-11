@@ -92,6 +92,9 @@ check_start() {
   if [ "$3" = refused ] && [[ "$output" != *POSTGRES_PASSWORD* ]]; then
     fail "$1 with the password '$2' must name POSTGRES_PASSWORD: $output"
   fi
+  if [ "$2" = "$example" ] && grep -qw -- "$example" <<< "$output"; then
+    fail "$1 must not show the password: $output"
+  fi
 }
 
 example=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env.example | tr -d '\r')
