@@ -10,13 +10,13 @@
 
 **Depende de:** —
 
-- [ ] 1.1 Escribir el ADR-0007, que reemplaza al ADR-0005, y actualizar el índice; verificar enlaces.
-- [ ] 1.2 Comprobar con un test que la web funciona con `VITE_API_URL` vacío, contra su propio origen.
-- [ ] 1.3 Añadir Caddy y `compose.demo.yaml`: un solo origen, sin más puertos publicados que los de Caddy, límite de tamaño de subida, worker en modo simulado con la imagen `prod`, contenido demostrativo activo y emisor de pruebas encendido; verificar que el worker arranca sin las dependencias de inferencia y la configuración resuelta.
-- [ ] 1.4 Avisar en la pantalla de subida, solo con el contenido demostrativo activo, de que el procesamiento es simulado y no se suban grabaciones de personas; verificar con un test.
-- [ ] 1.5 Añadir `make up-demo`, `make down-demo` y `make demo-reset FILE=<copia>`, con un proyecto de Compose propio y el rechazo de la contraseña de ejemplo; verificar el arranque, el rechazo, la restauración y que los volúmenes de `make up-prod` no cambian.
-- [ ] 1.6 Probar la demo completa en local con la copia de las ocho clases: los tres usuarios, una corrección, una subida simulada y el restablecimiento.
-- [ ] 1.7 Documentar en OPERATIONS el despliegue en Azure: crear la máquina con el crédito de estudiante, abrir solo 80 y 443, SSH limitado, copiar la base fuera de Git, encender, apagar y borrar.
+- [x] 1.1 Escribir el ADR-0007, que reemplaza al ADR-0005, y actualizar el índice; verificar enlaces.
+- [x] 1.2 Comprobar con un test que la web funciona con `VITE_API_URL` vacío, contra su propio origen.
+- [x] 1.3 Añadir Caddy y `compose.demo.yaml`: un solo origen, sin más puertos publicados que los de Caddy, límite de tamaño de subida, worker en modo simulado con la imagen `prod`, contenido demostrativo activo y emisor de pruebas encendido; verificar que el worker arranca sin las dependencias de inferencia y la configuración resuelta.
+- [x] 1.4 Avisar en la pantalla de subida, solo cuando el procesamiento es simulado, de que el procesamiento es simulado y no se suban grabaciones de personas; verificar con un test.
+- [x] 1.5 Añadir `make up-demo`, `make down-demo` y `make demo-reset FILE=<copia>`, con un proyecto de Compose propio y el rechazo de la contraseña de ejemplo; verificar el arranque, el rechazo, la restauración y que los volúmenes de `make up-prod` no cambian.
+- [x] 1.6 Probar la demo completa en local con la copia de las ocho clases: los tres usuarios, una corrección, una subida simulada y el restablecimiento.
+- [x] 1.7 Documentar en OPERATIONS el despliegue en Azure: crear la máquina con el crédito de estudiante, abrir solo 80 y 443, SSH limitado, copiar la base fuera de Git, encender, apagar y borrar.
 - [ ] 1.8 Desplegar en Azure con la persona y comprobar la dirección pública desde otro equipo.
 
 ## 2. Servicio sin web para un servidor (operación) · #182
