@@ -19,4 +19,4 @@
 - [x] 1.6 Actualizar `docs/CONTRACTS/coteach-ai-api.md` (errores), la tabla de errores de `docs/CONTRACTS/coteach-integration.md` y los registros en `docs/OPERATIONS.md` y `docs/ARCHITECTURE.md`; verificar que `openapi.json` no cambia.
 - [x] 1.7 Reproducir los pasos de la issue con una base de datos propia de la prueba, sin tocar la demo en marcha: parar la base, recibir `503`, encontrar su `request_id` en los registros y comprobar que la API se recupera al volver la base.
 - [x] 1.8 Ejecutar `make test`, `make lint` y `openspec validate --all`; verificar que no hay regresiones.
-- [ ] 1.9 Tras la revisión del PR, ejecutar `verify` del cambio, `sync` y `archive`; verificar que el commit de archive solo contiene el archivo del cambio.
+- [x] 1.9 Tras la revisión del PR, ejecutar `verify` del cambio, `sync` y `archive`; verificar que el commit de archive solo contiene el archivo del cambio.
