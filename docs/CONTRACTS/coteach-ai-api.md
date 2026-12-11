@@ -49,6 +49,8 @@ Un [JWT](https://www.rfc-editor.org/rfc/rfc7519) firmado con **HS256** y el secr
 
 - Todo error usa el sobre `ErrorResponse`: `error.code`, `error.message` seguro, `error.retryable` y `request_id`, que también va en la cabecera `X-Request-ID`. Nunca lleva trazas, tokens, audio, transcripciones ni datos de la petición.
 - Un fallo inesperado responde 500 `internal_error`, sin detalles.
+- Si la base de datos no está disponible, `/v1` responde 503 `service_unavailable`: la misma petición puede funcionar más tarde.
+- El servicio registra cada error 5xx con su `request_id`, para buscarlo en sus registros ([OPERATIONS](../OPERATIONS.md#7-diagnóstico)).
 - Solo los errores transitorios (`service_unavailable`) llevan `retryable=true`. Los 409 de corrección y aprobación piden releer el resultado y resolver, no repetir a ciegas.
 - En un 422 de metadatos de `POST /v1/classes`, `invalid_consent_reference` prevalece sobre `invalid_participants`, y ambos sobre `invalid_request`.
 - Un envío de `POST /v1/classes` con varios problemas recibe siempre el primero de este orden: 401 y 403; 413 `audio_too_large` si el cuerpo multipart declarado o recibido excede el límite temprano; 422 de metadatos; 413 `audio_too_large` del archivo; 415 `unsupported_audio`; 422 `invalid_audio_duration`; 409 `idempotency_conflict`.

@@ -237,10 +237,11 @@ Con la versión publicada, se actualiza como cualquier otra, con `make models PR
 | Logs del worker o de `maintenance` | `make worker-logs` / `make maintenance-logs` |
 | Modelos preparados | `make models-check PROD=1` |
 
-Los logs del worker y de `maintenance` son JSON, uno por línea, con marca de tiempo y sin audio, nombres, transcripciones ni tokens: esos se pueden compartir para pedir ayuda. Los de `backend`, `db` y `frontend` son texto, y `make logs` los mezcla todos. Los eventos que sirven para seguir una clase, por su `job_id`:
+Los logs del worker y de `maintenance` son JSON, uno por línea, con marca de tiempo y sin audio, nombres, transcripciones ni tokens: esos se pueden compartir para pedir ayuda. `backend` escribe igual sus errores, junto a las líneas de texto de cada petición. Los de `db` y `frontend` son texto, y `make logs` los mezcla todos. Los eventos que sirven para seguir una clase, por su `job_id`, o un error de la API, por su `request_id`:
 
 | Servicio | Evento | Qué indica |
 |---|---|---|
+| backend | `request failed` | Un error 5xx, con el `request_id` que recibió el cliente: `warning` si la base de datos no está disponible y `error` si es un fallo inesperado, con su tipo (`error_type`) y las líneas del código por las que pasó (`trace`) |
 | worker | `stage model` | Al arrancar, el modelo, la revisión y el dispositivo de cada etapa |
 | worker | `worker ready` | Ha arrancado; `count` son los trabajos a medias que ha devuelto a la cola |
 | worker | `job claimed` | Empieza un trabajo, con su intento |
