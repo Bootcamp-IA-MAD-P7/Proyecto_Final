@@ -1,6 +1,6 @@
 # Guía de operación
 
-Cómo se opera CoTeach-AI en el equipo de la demo o en el de CoTeach con la configuración de producción (`make up-prod`): ponerlo en marcha, preparar los modelos, purgar el audio, copiar y restaurar la base de datos, actualizarlo, diagnosticarlo, ensayarlo con un lote, preparar una demo y publicarla en Azure. La puesta en marcha para desarrollar está en el [README](../README.md#puesta-en-marcha); el diseño, las mediciones y las decisiones, en [ARCHITECTURE](ARCHITECTURE.md) y los [ADR](ADR/README.md). Esta guía enlaza a ellos en lugar de repetirlos.
+Cómo se opera CoTeach-AI en el equipo de la demo o en el de CoTeach con la configuración de producción (`make up-prod` o, sin la web, `make up-server`): ponerlo en marcha, preparar los modelos, purgar el audio, copiar y restaurar la base de datos, actualizarlo, diagnosticarlo, ensayarlo con un lote, preparar una demo y publicarla en Azure. La puesta en marcha para desarrollar está en el [README](../README.md#puesta-en-marcha); el diseño, las mediciones y las decisiones, en [ARCHITECTURE](ARCHITECTURE.md) y los [ADR](ADR/README.md). Esta guía enlaza a ellos en lugar de repetirlos.
 
 Todos los comandos se ejecutan en la raíz del clon, con Bash (en Windows, Git Bash). `make help` los lista todos.
 
@@ -58,7 +58,7 @@ Para el uso real, CoTeach solo necesita la API: `make up-server` levanta `backen
 
 - **Emisor de pruebas:** está siempre apagado, aunque un `.env` lo active. Los tokens los firma la plataforma ([guía de integración](CONTRACTS/coteach-integration.md)).
 - **Contraseña:** no arranca con la de ejemplo de la base de datos. La cambia `make secret`.
-- **Dirección:** la API solo responde dentro de la propia máquina. Para abrirla a otra, pon en `API_BIND_ADDRESS`, en el `.env` de la raíz, la dirección de esta máquina en una red privada. Va sin cifrar: no la publiques en internet.
+- **Dirección:** la API solo responde dentro de la propia máquina. Para abrirla a otra, pon en `API_BIND_ADDRESS`, en el `.env` de la raíz, la dirección de esta máquina en una red privada. Va sin cifrar: no la publiques en internet. Con otra dirección, los `curl` de esta guía a `localhost` no responden: usa esa dirección o `make doctor`.
 - **Reinicios:** los cuatro servicios vuelven a arrancar solos con Docker.
 
 ```sh
@@ -75,6 +75,7 @@ Usa siempre `make up-server` y `make down-server` en lugar de `make up-prod` y `
 PostgreSQL solo lee `POSTGRES_PASSWORD` al crear la base. En una que ya existe hay que cambiarla dentro y en el `.env` a la vez. Con el servicio levantado:
 
 ```sh
+grep -q '^POSTGRES_PASSWORD=' .env || echo 'POSTGRES_PASSWORD=' >> .env
 password="$(openssl rand -hex 24)"
 echo "ALTER USER CURRENT_USER PASSWORD '$password'" | docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   && sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$password/" .env
@@ -331,7 +332,7 @@ make measure-stages PROD=1 AUDIO="../audio/clase 1.ogg" OUT=../resultados REUSE=
 - **Análisis:** probado con pocas clases; sus valores pueden necesitar ajuste ([fallos del análisis](#fallos-del-análisis)).
 - **Audio admitido:** formatos, tamaño (150 MB) y duración (de 1 minuto a 2 horas) están en el [contrato de la API](CONTRACTS/coteach-ai-api.md).
 - **Voces:** la diarización busca como máximo tantas voces como participantes tiene la clase.
-- **Red:** con `make up-prod`, la API y la web solo escuchan en `127.0.0.1`, sin TLS ni dominio. Solo la [demo pública](#11-demo-pública-en-azure) tiene dirección HTTPS, y no procesa audio de verdad ([ADR-0007](ADR/0007-deployment-targets.md)).
+- **Red:** con `make up-prod`, la API y la web solo escuchan en `127.0.0.1`, sin TLS ni dominio. Con `make up-server`, la API escucha en `API_BIND_ADDRESS`, también sin TLS. Solo la [demo pública](#11-demo-pública-en-azure) tiene dirección HTTPS, y no procesa audio de verdad ([ADR-0007](ADR/0007-deployment-targets.md)).
 - **Identidad:** el emisor de pruebas es solo para demos; la integración con el de CoTeach sigue pendiente.
 - **Copias:** manuales, sin cifrar y sin audio ([§5](#5-copia-y-restauración)).
 - **Calidad:** no hay umbrales de calidad acordados para la transcripción ni el repaso ([PRD §14](PRD.md#14-preguntas-abiertas)); la revisión docente es la garantía.
