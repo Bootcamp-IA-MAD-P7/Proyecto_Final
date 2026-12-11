@@ -316,17 +316,19 @@ def test_postgres_keeps_class_audio_and_job_together(pg, audio_storage, probe):
 def lose_commit(pg) -> Iterator[Callable[[bool], PostgresJobStore]]:
     """Store on PostgreSQL that loses the connection in its first commit.
 
-    The argument says whether PostgreSQL had already applied that commit.
+    `applied` says whether PostgreSQL had already applied that commit, and `closed`, whether the
+    connection is really lost or still open after the error, such as after a timeout.
     """
     engine = make_engine(pg.url.render_as_string(hide_password=False))
     commit = engine.dialect.do_commit
 
-    def store(applied: bool) -> PostgresJobStore:
+    def store(applied: bool, closed: bool = True) -> PostgresJobStore:
         def lost(connection) -> None:
             engine.dialect.do_commit = commit
             if applied:
                 commit(connection)
-            connection.driver_connection.close()
+            if closed:
+                connection.driver_connection.close()
             raise psycopg.OperationalError("server closed the connection unexpectedly")
 
         # Connected before, so the first commit is the one of the class.
@@ -370,6 +372,17 @@ def test_maintenance_removes_the_unconfirmed_audio_only_without_its_class(
 
     assert set(committed(audio_storage)) == store.stored_audio_keys()
     assert len(committed(audio_storage)) == (1 if applied else 0)
+
+
+def test_the_connection_of_an_unconfirmed_class_is_not_reused(lose_commit, audio_storage, probe):
+    """Still open, it would keep its transaction and the lock of the Idempotency-Key."""
+    client = app_client(lose_commit(False, closed=False), audio_storage, probe)
+
+    first = submit(client, METADATA, files=audio(), headers=with_key("key-1"))
+    again = submit(client, METADATA, files=audio(), headers=with_key("key-1"))
+
+    assert_error(first, 503, "service_unavailable", True)
+    assert again.status_code == 202
 
 
 def test_an_unconfirmed_class_is_named_in_the_logs(lose_commit, audio_storage, probe, caplog):

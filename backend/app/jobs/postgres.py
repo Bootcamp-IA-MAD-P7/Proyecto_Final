@@ -100,7 +100,8 @@ class PostgresJobStore:
                 try:
                     connection.commit()
                 except Exception as error:
-                    # PostgreSQL may have applied it before the connection was lost.
+                    # PostgreSQL may have applied it; an open connection would keep the transaction.
+                    connection.invalidate()
                     raise ClassNotConfirmedError(stored.class_id) from error
         except IntegrityError as error:
             constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
