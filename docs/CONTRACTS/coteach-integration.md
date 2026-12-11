@@ -140,7 +140,7 @@ Todo error trae `error.code`, `error.retryable` y `request_id` ([lista completa]
 
 | Respuesta | Qué hacer |
 |---|---|
-| Sin conexión, o `503` con `retryable: true` | Repetir con esperas cada vez mayores. El envío de una clase, siempre con la misma `Idempotency-Key`. Si se corta siempre durante el envío, puede ser un `401` o un `413` (paso 2) |
+| Sin conexión, o `503` con `retryable: true`, como durante un reinicio de la base de datos | Repetir con esperas cada vez mayores. El envío de una clase, siempre con la misma `Idempotency-Key`. Si se corta siempre durante el envío, puede ser un `401` o un `413` (paso 2) |
 | `401` | Firmar otro token. Si sigue igual, revisar el secreto, el emisor, la audiencia y la hora del servidor |
 | `403` | No repetir: ese `role` no puede hacer esa operación |
 | `404` | Al pedir el resultado como alumno o como plataforma, puede que aún no esté publicado: esperar a que el estado sea `published`. En los demás casos, no repetir: la clase no existe o ese `sub` no la ve |
@@ -149,7 +149,7 @@ Todo error trae `error.code`, `error.retryable` y `request_id` ([lista completa]
 | `409 result_already_published` | Ya no admite correcciones |
 | `409 idempotency_conflict` | Esa clave se usó con otro audio u otros datos |
 | `413`, `415`, `422` | No repetir: corregir el audio o los datos |
-| `500` | Puede ser pasajero, como un reinicio de la base de datos. Repetir unas pocas veces solo las consultas y el envío con su `Idempotency-Key`. Si sigue, buscar la hora y la ruta de la petición en los registros (`make logs`) |
+| `500` | No repetir: es un fallo del servicio. Guardar el `request_id` y buscarlo en los registros del servidor (`make logs`) |
 
 ## Pendiente de acordar
 

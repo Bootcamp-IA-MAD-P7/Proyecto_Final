@@ -214,7 +214,7 @@ En cada nueva medición (otro equipo, GPU o modelo), medir segundos de cómputo 
 - Evaluación IA separada del CI habitual: corpus autorizado y simulado, sin audio real en repositorio ni artefactos públicos. Cubrir silencio, ruido, solapamientos, nombres, idiomas y cambios de idioma. Anotar transcripción/hablantes de referencia y contenidos pedagógicos esperados con CoTeach.
 - Medir WER/CER según idioma, DER para diarización, atribución de hablante y revisión humana de errores, omisiones y afirmaciones inventadas. Umbrales y lenguas de aceptación pendientes; un JSON válido no prueba calidad pedagógica.
 - CI: los jobs Convenciones, OpenSpec, Servicios y Versión prevista. Servicios ejecuta `make ci`: linters, pruebas y construcción de las imágenes, con dobles en lugar de los modelos.
-- Observabilidad. Actual: logs en JSON del worker y de maintenance, con el trabajo, la etapa y el error, y de texto en la API; `/health` dice si la API está viva y `/ready`, si además tiene base de datos. Objetivo: métricas de cola, latencia por etapa, reintentos, memoria y fallos de purga.
+- Observabilidad. Actual: logs en JSON del worker y de maintenance, con el trabajo, la etapa y el error, y de los errores 5xx de la API, con su `request_id`; las peticiones de la API van en texto; `/health` dice si la API está viva y `/ready`, si además tiene base de datos. Objetivo: métricas de cola, latencia por etapa, reintentos, memoria y fallos de purga.
 
 ## 9. Despliegue
 
