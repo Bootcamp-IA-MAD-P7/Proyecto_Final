@@ -19,6 +19,9 @@ export BACKEND_PORT FRONTEND_PORT
 
 COMPOSE := docker compose
 COMPOSE_PROD := docker compose -f compose.yaml -f compose.production.yaml
+# Public demo (ADR-0007): its own variables and project name, so it never touches the data of
+# `make up-prod`, not even on the same computer.
+COMPOSE_DEMO := COMPOSE_PROJECT_NAME=coteach-demo docker compose --env-file .env.demo -f compose.yaml -f compose.production.yaml -f compose.demo.yaml
 # `make models`, `models-check` and `measure-stages` use the development worker unless PROD=1, which
 # uses the worker image of `make up-prod`; that image has neither backend/.env nor scripts/ (#163).
 PROD ?=
@@ -47,7 +50,7 @@ CI_COMPOSE := $(COMPOSE)
 CI_COMPOSE_PROD := $(COMPOSE_PROD)
 endif
 
-.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e up-prod-e2e models models-check measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod labels github-setup github-protect claude-skills
+.PHONY: help setup env hooks install dev test lint ci ci-production-build ci-auth-secret-regression ci-version-regression ci-startup-order-regression ci-cache-regression e2e e2e-install up-e2e up-prod-e2e models models-check measure-stages rehearse db-backup db-restore up down logs ps worker-up worker-down worker-logs maintenance-up maintenance-down maintenance-logs up-prod down-prod env-demo up-demo down-demo demo-reset labels github-setup github-protect claude-skills
 
 help: ## List every available command
 	@echo "Usage: make <command>"
@@ -351,6 +354,39 @@ up-prod: ## Run everything with the production configuration
 
 down-prod: ## Stop the production configuration
 	$(COMPOSE_PROD) down
+
+# --- Docker: public demo (docs/OPERATIONS.md, section 11) ---
+
+env-demo: ## Create .env.demo with its own secrets (DEMO_DOMAIN=<public name>, localhost by default)
+	@if [ -f .env.demo ]; then echo "Using the existing .env.demo."; exit 0; fi; \
+	umask 077; \
+	{ echo "# Variables of make up-demo, created by make env-demo. Never version this file."; \
+	  echo "# Public name of the machine; Caddy gets its certificate. For localhost it signs its own."; \
+	  echo "DEMO_DOMAIN=$(or $(DEMO_DOMAIN),localhost)"; \
+	  echo "POSTGRES_PASSWORD=$$(openssl rand -hex 24)"; \
+	  echo "AUTH_SECRET=$$(openssl rand -hex 32)"; } > .env.demo; \
+	echo "Created .env.demo"
+
+up-demo: env env-demo ## Run the public demo: web and API on one HTTPS address, simulated processing, no models
+	@password="$$(sed -n 's/^POSTGRES_PASSWORD=//p' .env.demo | tr -d '\r')"; \
+	example="$$(sed -n 's/^POSTGRES_PASSWORD=//p' .env.example | tr -d '\r')"; \
+	if [ "$$password" = "$$example" ]; then echo "POSTGRES_PASSWORD in .env.demo is the one of .env.example: set another one." >&2; exit 1; fi
+	$(COMPOSE_DEMO) up -d --build
+
+down-demo: ## Stop the public demo, keeping its data
+	$(COMPOSE_DEMO) down
+
+demo-reset: ## Return the public demo to FILE=<backup> and delete its uploads (only the data of make up-demo)
+	@set -euo pipefail; \
+	file="$(FILE)"; \
+	if [ ! -f "$$file" ] || [ ! -r "$$file" ]; then echo "Usage: make demo-reset FILE=<custom PostgreSQL backup>" >&2; exit 2; fi; \
+	if [ -z "$$($(COMPOSE_DEMO) ps -q db)" ]; then echo "The demo is not running: run make up-demo first." >&2; exit 1; fi; \
+	if ! $(COMPOSE_DEMO) exec -T db pg_restore --list < "$$file" > /dev/null; then echo "Backup file could not be validated by PostgreSQL." >&2; exit 2; fi; \
+	trap '$(COMPOSE_DEMO) up -d --no-build' EXIT; \
+	$(COMPOSE_DEMO) stop backend worker; \
+	$(COMPOSE_DEMO) exec -T db sh -c 'exec pg_restore --clean --if-exists --exit-on-error --single-transaction --no-owner --no-privileges --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"' < "$$file"; \
+	$(COMPOSE_DEMO) run --rm --no-deps -T backend python -m app.storage.clear; \
+	echo "Demo restored from $$file; its uploads were deleted."
 
 # --- GitHub (gh with admin rights on the repository) ---
 
