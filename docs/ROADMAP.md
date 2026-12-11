@@ -71,3 +71,14 @@ Primero, un esqueleto que se levanta en local con Docker, con el contrato v0.1, 
 - **Requisitos:** RF-01, RF-02, RF-03, RF-04, RF-05, RNF-01 y RNF-03.
 - **Depende de:** las capacidades web integradas de E1 a E5; no amplía E5 ni E6.
 - **Funcionalidades:** [`change-frontend-persimmon-experience`](../openspec/changes/change-frontend-persimmon-experience/)
+
+## Hito 3 — Despliegue
+
+**Resultado:** el público puede ver el proyecto en una dirección pública y CoTeach puede instalar el servicio en su servidor y usarlo desde su plataforma.
+
+### E9 — Demo pública y servicio en el servidor de CoTeach · Issue: [#180](https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final/issues/180)
+
+- **Resultado:** una demo pública con clases de ejemplo y procesamiento simulado, y el servicio sin la web instalable en un servidor, con sus guías de despliegue y de integración, ensayado en una máquina limpia.
+- **Requisitos:** RF-04, RNF-01 y RNF-03.
+- **Depende de:** E6, porque despliega el flujo completo que se ensayó, y E8, porque la demo enseña su interfaz.
+- **Funcionalidades:** [`add-server-deployment`](../openspec/changes/add-server-deployment/)
