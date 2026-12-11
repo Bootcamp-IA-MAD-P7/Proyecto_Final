@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
-      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set to a non-development secret before make up-prod}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set to a non-development secret (make secret)}
       # Off in production; set AUTH_DEV_ISSUER=true in .env only for a local demo (spec api-access).
       AUTH_DEV_ISSUER: ${AUTH_DEV_ISSUER:-false}
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-8080}
@@ -47,7 +47,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
-      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set to a non-development secret before make up-prod}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set to a non-development secret (make secret)}
     volumes:
       - audio-data:${AUDIO_STORAGE_DIR:-/app/data/audio}
       - models-data:${MODELS_DIR:-/app/data/models}
@@ -61,7 +61,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
-      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set to a non-development secret before make up-prod}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set to a non-development secret (make secret)}
     volumes:
       - audio-data:${AUDIO_STORAGE_DIR:-/app/data/audio}
     depends_on:
