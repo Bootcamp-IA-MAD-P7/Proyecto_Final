@@ -16,4 +16,4 @@
 - [x] 1.3 Comprobar con un test que el mantenimiento elimina el audio de un envío sin confirmar que no se guardó y respeta el de uno guardado.
 - [x] 1.4 Actualizar la recepción de una clase en `docs/ARCHITECTURE.md`; verificar que `openapi.json` no cambia.
 - [x] 1.5 Ejecutar los tests con una base de datos propia de la prueba, sin tocar la demo en marcha, además de `make lint` y `openspec validate --all`; verificar que no hay regresiones.
-- [ ] 1.6 Tras la revisión del PR, ejecutar `verify` del cambio, `sync` y `archive`; verificar que el commit de archive solo contiene el archivo del cambio.
+- [x] 1.6 Tras la revisión del PR, ejecutar `verify` del cambio, `sync` y `archive`; verificar que el commit de archive solo contiene el archivo del cambio.
