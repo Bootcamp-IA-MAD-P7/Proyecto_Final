@@ -312,4 +312,4 @@ El producto no requiere entregar la transcripción ni el repaso durante la clase
 - Tras purgar el audio a los 14 días, ¿las referencias temporales apuntan solo a la transcripción? **Bloquea:** RF-07 y el contrato de resultados.
 - ¿Qué umbrales mínimos de calidad (WER, DER, revisión humana del repaso) o qué protocolo de evaluación se aceptan para la demo? **Bloquea:** criterios de aceptación de calidad de RF-02 y RF-03.
 - ¿Se pueden usar las tres grabaciones reales en una demostración pública, y nos podéis dar el resultado esperado de alguna? **Bloquea:** datos de evaluación y demo.
-- ¿Qué licencia se aplica al código? **Bloquea:** que CoTeach u otras personas puedan reutilizarlo con garantías.
+- ¿Qué licencia se aplica al código? **Bloquea:** el primer código publicado.

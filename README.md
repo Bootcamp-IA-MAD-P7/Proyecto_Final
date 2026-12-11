@@ -45,7 +45,7 @@ make env   # crea los .env a partir de sus ejemplos
 Elige cómo se procesan las clases:
 
 - **Sin modelos**, para trabajar en la web o en la API: pon `INFERENCE_PIPELINE=fake` en `backend/.env`. El worker devuelve siempre el mismo resultado de ejemplo en unos segundos.
-- **Con los modelos reales:** descárgalos una vez con `make models`. Necesita un token de Hugging Face y al menos 8 GB de memoria para Docker ([requisitos](docs/OPERATIONS.md#1-requisitos-del-equipo) y [modelos](docs/OPERATIONS.md#3-modelos-de-inferencia)).
+- **Con los modelos reales:** descárgalos una vez con `make models` (sin `PROD=1`, que es para la configuración de producción). Necesita un token de Hugging Face y al menos 8 GB de memoria para Docker ([requisitos](docs/OPERATIONS.md#1-requisitos-del-equipo) y [modelos](docs/OPERATIONS.md#3-modelos-de-inferencia)).
 
 Y levántalo:
 
@@ -73,7 +73,7 @@ La primera vez construye las imágenes y tarda varios minutos. Después, la web 
   export PATH="<carpeta-que-contiene-make.exe>:$PATH"
   ```
 
-- **Python 3.11**, con un entorno virtual activo, y **Node.js 24**, para ejecutar las pruebas y los linters fuera de Docker.
+- **Python 3.11**, con un entorno virtual activo, **FFmpeg** y **Node.js 24**, para ejecutar las pruebas y los linters fuera de Docker. En Windows, el entorno virtual no trae `python3`: añade `PYTHON=python` a los comandos, por ejemplo `make setup PYTHON=python`.
 - **GitHub CLI** 2.94 o superior, con la sesión iniciada (`gh auth login`) y permiso de escritura en Issues, etiquetas y PRs.
 - **OpenSpec**, en la versión fijada en `.github/workflows/ci.yml` (`OPENSPEC_VERSION`). La primera vez en cada equipo, elige también el perfil con las etapas que usa este flujo:
 
@@ -83,14 +83,16 @@ La primera vez construye las imágenes y tarda varios minutos. Después, la web 
   openspec config set workflows '["propose","explore","apply","update","verify","sync","archive"]'
   ```
 
-Con las herramientas instaladas, prepara el clon y comprueba que todo pasa:
+Con las herramientas instaladas, prepara el clon y pasa las comprobaciones:
 
 ```sh
 make setup   # hooks de git, archivos .env y dependencias de cada servicio
 make test    # pruebas de cada servicio
 make lint    # linters y tipos
-make ci      # lo mismo que el CI, en Docker
+make ci      # lo mismo que el job Servicios del CI, en Docker
 ```
+
+Sin FFmpeg o sin una base de datos en `TEST_DATABASE_URL` (`backend/.env`), `make test` salta las pruebas que los necesitan. `make ci` las ejecuta todas.
 
 ### Prueba de extremo a extremo
 

@@ -12,7 +12,7 @@ Este inventario documenta los activos que puede reutilizar el frontend de CoTeac
 | Subida y procesamiento | CTA de biblioteca y estados existentes | `mockup-modals.html`, `mockup-lesson.html` | No añade metadatos, consentimiento, clase en vivo ni porcentajes sin API. |
 | Revisión y publicación | Transcripción, análisis y editor existentes | `mockup-transcript.html`, `mockup-debrief.html`, `mockup-modals.html` | Conserva el flujo de revisión y publicación de E5. |
 
-Los originales permanecen en [`mockups/`](mockups/). Las referencias Persimmon externas se conservan fuera del repositorio; sus cuatro PNG se usan para contraste visual externo y no se versionan en este repositorio.
+Los originales permanecen en [`mockups/`](mockups/). Las referencias Persimmon externas se conservan fuera del repositorio; sus cuatro PNG se usan solo para contraste visual.
 
 ## Aprobación visual de fundamentos
 
