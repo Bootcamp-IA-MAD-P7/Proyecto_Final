@@ -44,7 +44,7 @@ class ApiError(Exception):
 def error_response(
     request: Request, error: ApiError, cause: Exception | None = None
 ) -> JSONResponse:
-    """Envelope of an error. `cause` is the exception nobody expected, only for the logs."""
+    """Envelope of an error. `cause` is the exception behind it, only for the logs."""
     body = {
         "error": {"code": error.code, "message": error.message, "retryable": error.retryable},
         "request_id": request_id(request),
@@ -134,7 +134,8 @@ def install_error_handling(app: FastAPI) -> None:
 
     @app.exception_handler(ApiError)
     async def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
-        return error_response(request, exc)
+        cause = exc.__cause__ if isinstance(exc.__cause__, Exception) else None
+        return error_response(request, exc, cause)
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(request: Request, exc: RequestValidationError):

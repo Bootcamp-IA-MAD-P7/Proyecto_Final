@@ -11,6 +11,7 @@ from app.jobs.review import (
 from app.jobs.store import (
     IN_PROGRESS_STATES,
     AudioAsset,
+    ClassNotConfirmedError,
     Idempotency,
     IdempotencyKeyTakenError,
     InvalidJobTransitionError,
@@ -23,6 +24,7 @@ from app.jobs.store import (
 __all__ = [
     "IN_PROGRESS_STATES",
     "AudioAsset",
+    "ClassNotConfirmedError",
     "Idempotency",
     "IdempotencyKeyTakenError",
     "InMemoryJobStore",

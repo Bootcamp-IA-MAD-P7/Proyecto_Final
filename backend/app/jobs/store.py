@@ -112,6 +112,13 @@ class IdempotencyKeyTakenError(Exception):
     """Another submission saved the same submitted_by and Idempotency-Key first."""
 
 
+class ClassNotConfirmedError(Exception):
+    """The commit of a class failed, so nobody knows whether the class was saved.
+
+    Its audio must stay: if the class exists, its job needs it; if not, maintenance removes it.
+    """
+
+
 class JobNotFoundError(LookupError):
     """No job with that job_id."""
 
@@ -132,7 +139,8 @@ class JobStore(Protocol):
         """Create the class, its audio and its job in `queued`, in a single transaction.
 
         Raises IdempotencyKeyTakenError, creating nothing, when `submitted_by` already used the
-        key of `idempotency`.
+        key of `idempotency`, and ClassNotConfirmedError when the commit itself fails. Any other
+        error creates nothing.
         """
         ...
 
