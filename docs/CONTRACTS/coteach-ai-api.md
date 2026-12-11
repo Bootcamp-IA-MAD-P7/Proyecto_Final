@@ -32,11 +32,11 @@ Un [JWT](https://www.rfc-editor.org/rfc/rfc7519) firmado con **HS256** y el secr
 
 | Campo | Obligatorio | Valor |
 |---|---|---|
-| `sub` | Sí | Quién actúa. Para una persona, el mismo valor que su `participant_id` en las clases, con su mismo formato |
+| `sub` | Sí | Quién actúa. Para una persona, el mismo valor que su `participant_id` en las clases, con su mismo formato. Siempre texto: un número, como `42`, se rechaza |
 | `role` | Sí | `teacher`, `student` o `service` |
 | `iss` | Sí | El `AUTH_ISSUER` del servicio |
 | `aud` | Sí | El `AUTH_AUDIENCE` del servicio |
-| `exp` | Sí | Cuándo caduca, en segundos Unix. Se recomiendan pocos minutos |
+| `exp` | Sí | Cuándo caduca, en segundos Unix. Se recomiendan unos 15 minutos: al enviar una clase tiene que seguir vigente cuando termina la subida |
 | `iat` | No | Cuándo se firmó. Si va, no puede estar en el futuro |
 
 - **Roles:** `service` envía clases y ve las que envió; de su resultado, solo lo publicado. `teacher` envía, ve, corrige y aprueba las clases que envió o imparte. `student` lee lo publicado de las clases en las que participa.
