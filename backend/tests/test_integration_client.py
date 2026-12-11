@@ -1,0 +1,94 @@
+"""Example client of the integration guide (scripts/integration-client.py) against the real API."""
+
+from __future__ import annotations
+
+import importlib.util
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from app.auth.principal import Principal, Role
+from app.auth.tokens import verify_token
+from app.inference.fake import FakePipeline
+from app.worker import Worker
+from tests.conftest import SETTINGS
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "integration-client.py"
+
+
+@pytest.fixture(scope="module")
+def script():
+    spec = importlib.util.spec_from_file_location("integration_client", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def sign(script, subject: str, role: str) -> str:
+    return script.sign_token(
+        SETTINGS.auth_secret, SETTINGS.auth_issuer, SETTINGS.auth_audience, subject, role
+    )
+
+
+@pytest.fixture
+def send(client):
+    """Sends the requests of the script to the API of the tests instead of the network."""
+
+    def send(method, url, headers, body):
+        response = client.request(method, url, headers=headers, content=body)
+        return response.status_code, response.json()
+
+    return send
+
+
+def test_the_service_accepts_the_token_signed_by_hand(script):
+    token = sign(script, "odoo-7", "teacher")
+
+    assert verify_token(SETTINGS, token) == Principal("odoo-7", Role.TEACHER)
+
+
+def test_completes_a_class_from_the_audio_to_the_student(script, send, store):
+    worker = Worker(store, FakePipeline(), timedelta(hours=24))
+
+    result = script.run(
+        lambda subject, role: script.Client(
+            "http://testserver", lambda: sign(script, subject, role), send
+        ),
+        audio=b"synthetic",
+        external_id="odoo-class-1",
+        teacher="odoo-7",
+        student="odoo-8",
+        sleep=lambda _: worker.run_once(),
+    )
+
+    assert result["result_version"] == 2
+    assert result["analysis"]["general_summary"].startswith("[Revisado] ")
+    assert result["transcript"]["speakers"][0]["participant_id"] == "odoo-7"
+    assert result["publication"]["mode"] == "teacher_approved"
+
+
+def test_repeats_a_retryable_error_and_gives_up_on_the_others(script):
+    answers = [
+        ConnectionRefusedError(),
+        (503, {"error": {"code": "service_unavailable", "retryable": True}}),
+        (502, {}),
+        (200, {"state": "queued"}),
+        (409, {"error": {"code": "result_version_conflict", "retryable": False}}),
+    ]
+    waits: list[float] = []
+
+    def send(*_):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    client = script.Client("http://testserver", lambda: "token", send, waits.append)
+
+    assert client.call("GET", "/v1/jobs/job-1") == {"state": "queued"}
+    assert waits == [2, 4, 8]
+    with pytest.raises(script.ApiError) as error:
+        client.call("GET", "/v1/jobs/job-1")
+    assert error.value.code == "result_version_conflict"
+    assert not answers
