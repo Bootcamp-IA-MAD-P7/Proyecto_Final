@@ -41,7 +41,7 @@
 
 - **[Una consulta legítima de más de 10 segundos recibe 503]** → No se espera ninguna en la API. El registro del `503` indica el tipo y el lugar, así que se vería.
 - **[El límite vence al confirmar]** → La operación pudo guardarse, igual que cuando la conexión se pierde. Al crear una clase, eso puede dejarla sin audio: es el defecto de #195, que se corrige aparte.
-- **[Muchas peticiones a la vez con la base colgada]** → Las que esperan una conexión libre del *pool* tienen además su límite actual de 30 segundos, que también acaba en `503`. Al vencer la primera comprobación se descartan las demás conexiones abiertas, y las siguientes peticiones fallan en unos 3 segundos.
+- **[Muchas peticiones a la vez con la base colgada]** → Las que esperan una conexión libre del *pool* tienen además su límite actual de 30 segundos, que también acaba en `503`. Al vencer la primera comprobación se descartan las demás conexiones abiertas y una petición suelta falla en unos 3 segundos; en una ráfaga mayor que el *pool*, los `503` llegan escalonados dentro de ese límite.
 - **[La consulta puede seguir en el servidor]** → Si vuelve, PostgreSQL la termina al ver la conexión cerrada y deshace lo que no estuviera confirmado.
 
 ## Migration Plan
