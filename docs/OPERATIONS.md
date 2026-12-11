@@ -1,6 +1,6 @@
 # Guía de operación
 
-Cómo se opera CoTeach-AI en el equipo de la demo o en el de CoTeach con la configuración de producción (`make up-prod`): ponerlo en marcha, preparar los modelos, purgar el audio, copiar y restaurar la base de datos, actualizarlo, diagnosticarlo, ensayarlo con un lote y preparar una demo. La puesta en marcha para desarrollar está en el [README](../README.md#puesta-en-marcha); el diseño, las mediciones y las decisiones, en [ARCHITECTURE](ARCHITECTURE.md) y los [ADR](ADR/README.md). Esta guía enlaza a ellos en lugar de repetirlos.
+Cómo se opera CoTeach-AI en el equipo de la demo o en el de CoTeach con la configuración de producción (`make up-prod`): ponerlo en marcha, preparar los modelos, purgar el audio, copiar y restaurar la base de datos, actualizarlo, diagnosticarlo, ensayarlo con un lote, preparar una demo y publicarla en Azure. La puesta en marcha para desarrollar está en el [README](../README.md#puesta-en-marcha); el diseño, las mediciones y las decisiones, en [ARCHITECTURE](ARCHITECTURE.md) y los [ADR](ADR/README.md). Esta guía enlaza a ellos en lugar de repetirlos.
 
 Todos los comandos se ejecutan en la raíz del clon, con Bash (en Windows, Git Bash). `make help` los lista todos.
 
@@ -298,7 +298,7 @@ make measure-stages PROD=1 AUDIO="../audio/clase 1.ogg" OUT=../resultados REUSE=
 - **Análisis:** probado con pocas clases; sus valores pueden necesitar ajuste ([fallos del análisis](#fallos-del-análisis)).
 - **Audio admitido:** formatos, tamaño (150 MB) y duración (de 1 minuto a 2 horas) están en el [contrato de la API](CONTRACTS/coteach-ai-api.md).
 - **Voces:** la diarización busca como máximo tantas voces como participantes tiene la clase.
-- **Solo en local:** no hay servidor, TLS ni dominio; la API y la web solo escuchan en `127.0.0.1` ([ADR-0005](ADR/0005-local-only-environment.md)).
+- **Red:** con `make up-prod`, la API y la web solo escuchan en `127.0.0.1`, sin TLS ni dominio. Solo la [demo pública](#11-demo-pública-en-azure) tiene dirección HTTPS, y no procesa audio de verdad ([ADR-0007](ADR/0007-deployment-targets.md)).
 - **Identidad:** el emisor de pruebas es solo para demos; la integración con el de CoTeach sigue pendiente.
 - **Copias:** manuales, sin cifrar y sin audio ([§5](#5-copia-y-restauración)).
 - **Calidad:** no hay umbrales de calidad acordados para la transcripción ni el repaso ([PRD §14](PRD.md#14-preguntas-abiertas)); la revisión docente es la garantía.
@@ -324,3 +324,57 @@ En el equipo que procesa (el de referencia u otro con memoria suficiente), con l
 - **Fechas:** si la copia se restaura después del plazo de revisión de sus clases, se publican al arrancar. Por eso el plazo se alarga en el paso 1.
 
 Al terminar, borra la copia y los datos de demo que no vayas a conservar ([§4](#4-purga-del-audio)).
+
+## 11. Demo pública en Azure
+
+Una máquina virtual con la web, la API y las clases de ejemplo, en una dirección HTTPS que cualquiera puede abrir ([ADR-0007](ADR/0007-deployment-targets.md)). No lleva modelos: cada subida pasa por las etapas en unos segundos y termina con el mismo resultado de ejemplo. Cualquiera puede entrar con los usuarios de prueba y cambiar las clases, así que aquí nunca van clases reales, y la máquina se enciende solo para las presentaciones.
+
+### Probarla antes en local
+
+Usa su propio proyecto de Compose (`coteach-demo`), con sus volúmenes: no toca los datos de `make up-prod` y los dos pueden estar levantados a la vez. Necesita libres los puertos 80 y 443.
+
+```sh
+make up-demo
+make demo-reset FILE=backups/<copia>.dump
+```
+
+La copia se prepara como en la [demo local](#preparar). La web queda en `https://localhost`; el navegador avisa del certificado, que en local lo firma la propia demo. `make down-demo` la para y conserva sus datos.
+
+### Crear la máquina
+
+En el [portal de Azure](https://portal.azure.com), con una suscripción que tenga crédito, como [Azure for Students](https://azure.microsoft.com/free/students):
+
+1. Crea una máquina virtual con **Ubuntu Server 24.04 LTS (x64)** y unos 4 GB de memoria, por ejemplo `Standard_B2s`. Si la suscripción no permite esa región o ese tamaño, elige otros parecidos. Sin modelos, los contenedores usan unos 200 MB; el resto es para construir las imágenes.
+2. Entra con **clave SSH**, no con contraseña.
+3. En la red, abre los puertos **80** y **443** a todo el mundo, y el **22** solo a tu dirección IP. Ninguno más.
+4. Cuando esté creada, ponle un **nombre DNS** a su dirección IP pública. Quedará algo como `coteach-demo.spaincentral.cloudapp.azure.com`.
+5. Programa el **apagado automático** diario, por si se te olvida apagarla.
+
+### Desplegar
+
+1. Entra por SSH e instala Git, `make`, `curl`, `openssl` y Docker con Compose, siguiendo la [guía de Docker para Ubuntu](https://docs.docker.com/engine/install/ubuntu/). Añade tu usuario al grupo `docker` y vuelve a entrar.
+2. Clona la versión que vas a enseñar y levántala con el nombre DNS de la máquina. La primera vez crea `.env.demo` con sus propios secretos; no lo copies a ningún archivo versionado:
+
+   ```sh
+   git clone https://github.com/Bootcamp-IA-MAD-P7/Proyecto_Final.git coteach-ai
+   cd coteach-ai
+   git switch --detach vX.Y.Z
+   make up-demo DEMO_DOMAIN=<nombre DNS>
+   ```
+
+3. Desde tu equipo, lleva la copia de la base de datos, que no está en Git:
+
+   ```sh
+   scp backups/<copia>.dump <usuario>@<nombre DNS>:coteach-ai/
+   ```
+
+4. En la máquina, carga la copia: `make demo-reset FILE=<copia>.dump`.
+5. Desde otro equipo, abre `https://<nombre DNS>`, entra con los tres usuarios de prueba y sube un audio de al menos un minuto que no sea de una persona. Si el certificado no es válido, comprueba que los puertos 80 y 443 están abiertos y que el nombre DNS coincide con el de `.env.demo`.
+
+### Encender, restablecer y apagar
+
+- **Antes de una presentación:** enciende la máquina en el portal. Los servicios arrancan solos.
+- **Después:** ejecuta `make demo-reset FILE=<copia>.dump`, que devuelve las clases a su estado inicial y borra los audios que se hayan subido. No pide confirmación y solo afecta a la demo.
+- **Para dejar de pagar el cálculo:** detén la máquina **desde el portal** hasta que aparezca como *desasignada*. Apagarla desde dentro sigue cobrando. El disco y la dirección IP cuestan aunque esté detenida.
+- **Para actualizarla:** `git fetch --tags`, `git switch --detach vX.Y.Z` y `make up-demo`.
+- **Cuando ya no haga falta:** borra el grupo de recursos entero en el portal, para que no quede nada cobrando.
