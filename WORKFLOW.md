@@ -51,7 +51,7 @@ Cada dato tiene un único documento dueño; los demás lo enlazan en lugar de co
 | `compose*.yaml` y `.env.example` | Servicios y variables de cada entorno |
 | [`docs/PRD.md`](docs/PRD.md) | Visión, objetivos (`OBJ`), alcance, requisitos (`RF`, `RNF`, `RD`), glosario y decisiones de producto (`DEC`) |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Stack, componentes, datos, operación, calidad y despliegue (actual y objetivo) |
-| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Operación del servicio con `make up-prod` en el equipo de la demo o de CoTeach: requisitos, puesta en marcha, modelos, purga, copia y restauración, actualización, diagnóstico, ensayo por lotes, límites y demo local |
+| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Operación del servicio con `make up-prod` o `make up-server` en el equipo de la demo o de CoTeach: requisitos, puesta en marcha, modelos, purga, copia y restauración, actualización, diagnóstico, ensayo por lotes, límites y demo local |
 | [`docs/ADR/`](docs/ADR/README.md) | Razonamiento de las decisiones técnicas significativas |
 | [`docs/CONTRACTS/`](docs/CONTRACTS/README.md) | Interfaces estables entre componentes y su versionado |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Hitos, épicas, los cambios de OpenSpec de cada épica y las dependencias entre ellas |
