@@ -1,6 +1,6 @@
 # API de CoTeach AI
 
-- **Estado:** Propuesto
+- **Estado:** Vigente
 - **Versión:** 0.3.0
 - **Productor → consumidores:** backend (componente api) → frontend y CoTeach
 - **Artefacto ejecutable:** [`backend/openapi.json`](../../backend/openapi.json)
@@ -58,7 +58,7 @@ Estabiliza el intercambio entre el servicio y quien lo usa: comprobar que está 
 - **Reglas de la clase** (`invalid_review_changes`): cada voz asignada existe en la transcripción resultante, cada participante asignado es de la clase, una voz no se asigna dos veces en la misma petición, no hay más voces que participantes y los segmentos siguen en orden y sin solaparse. Varias voces sí pueden ir al mismo participante.
 - **Concurrencia optimista:** la corrección y la aprobación llevan `expected_result_version`, la versión leída. Si ya no es la vigente, 409 `result_version_conflict`: el cliente relee el resultado y resuelve, sin sobrescribir.
 - **Transiciones de la revisión:** `pending` (versión de la IA) → `in_review` (tras la primera corrección) → `approved` (al aprobar). Se puede aprobar desde `pending` o `in_review`.
-- **Plazo:** `review.review_due_at` se fija cuando termina el trabajo, con la duración configurada en ese momento (`REVIEW_PERIOD_HOURS`, 24 h por defecto, PRD DEC-05 pendiente de Lay); cambiarla solo afecta a los resultados nuevos. El contrato no fija el plazo.
+- **Plazo:** `review.review_due_at` se fija cuando termina el trabajo, con la duración configurada en ese momento (`REVIEW_PERIOD_HOURS`, 24 h por defecto, PRD DEC-05 pendiente de CoTeach); cambiarla solo afecta a los resultados nuevos. El contrato no fija el plazo.
 - **Publicación por la docente:** aprobar publica la versión vigente con el modo `teacher_approved`, la revisión pasa a `approved` y el trabajo a `published`. Es idempotente: aprobar otra vez la versión ya publicada devuelve esa misma publicación sin cambiarla.
 - **Publicación automática:** al vencer el plazo, el servicio publica la versión vigente sin publicar con el modo `automatic`, haya correcciones o no, y deja la revisión como estaba (`pending` o `in_review`). Cada resultado se publica una sola vez, aunque el servicio estuviera parado al vencer el plazo o la docente apruebe a la vez (regla provisional, PRD DEC-07).
 - **Resultado publicado cerrado:** una vez publicado, la corrección responde 409 `result_already_published` y no crea versión. La versión vigente y la publicada coinciden siempre, y el alumnado recibe exactamente esa (regla provisional, PRD DEC-08).

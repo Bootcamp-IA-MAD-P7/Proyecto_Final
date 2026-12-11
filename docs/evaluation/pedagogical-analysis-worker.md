@@ -14,7 +14,7 @@ documentadas son sintéticas.
 | Revisión del repositorio de pesos | `7c41481f57cb95916b40956ab2f0b139b296d974` |
 | SHA-256 del GGUF | `d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785` |
 | Runtime | llama.cpp `b9879` (`72874f559c598b8f89fbb24864868337cf5afb4c`) |
-| Perfil | pedagógico v2; su huella SHA-256 se calcula y conserva en el evaluador y en las evidencias privadas |
+| Perfil | `PROMPT_PROFILE_VERSION` de `backend/app/inference/pedagogical_prompt.py` (hoy, `pedagogical-analysis-v4`); su huella SHA-256 se calcula y conserva en el evaluador y en las evidencias privadas |
 | Razonamiento extendido | desactivado (`--reasoning off`) |
 
 La selección de este candidato, sus alternativas y las limitaciones observadas
