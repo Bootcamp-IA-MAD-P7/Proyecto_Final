@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 
 from sqlalchemy import Engine, create_engine, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +19,17 @@ def make_engine(database_url: str) -> Engine:
         pool_pre_ping=True,
         connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
     )
+
+
+def is_database_unavailable(error: BaseException) -> bool:
+    """The database is down or cannot attend now, so the same operation may work later.
+
+    OperationalError covers what does not depend on the query: refused or lost connections,
+    restarts, locks and exhausted resources.
+    """
+    if isinstance(error, (OperationalError, InterfaceError, PoolTimeoutError)):
+        return True
+    return isinstance(error, DBAPIError) and error.connection_invalidated
 
 
 def database_available(engine: Engine | None) -> bool:
