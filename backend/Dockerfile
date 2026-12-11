@@ -11,8 +11,12 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+# requirements*.txt say what is needed; constraints.txt, the version of everything that brings
+# (make python-lock). The check stops the build if something was installed at another version.
+COPY scripts/check-constraints.py /usr/local/lib/coteach/
+COPY requirements.txt constraints.txt ./
+RUN pip install -r requirements.txt -c constraints.txt \
+    && python /usr/local/lib/coteach/check-constraints.py constraints.txt
 
 # Development: make, test and lint tools; the source is mounted by compose.override.yaml.
 FROM base AS dev
@@ -21,7 +25,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends make \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements-dev.txt .
-RUN pip install -r requirements-dev.txt
+RUN pip install -r requirements-dev.txt -c constraints.txt \
+    && python /usr/local/lib/coteach/check-constraints.py constraints.txt
 COPY . .
 EXPOSE 8000
 CMD ["make", "dev"]
@@ -60,7 +65,9 @@ RUN mkdir -p /src/llama.cpp \
 # PyTorch comes from its CPU index: the worker runs on CPU and the CUDA wheels are much larger.
 FROM base AS inference
 COPY requirements-inference.txt .
-RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-inference.txt
+RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+        -r requirements-inference.txt -c constraints.txt \
+    && python /usr/local/lib/coteach/check-constraints.py constraints.txt
 COPY --from=llama-builder /src/llama.cpp/build/bin/llama-server /usr/local/bin/llama-server
 COPY --from=llama-builder /src/llama.cpp/build/bin/*.so /usr/local/lib/
 COPY --from=llama-builder /src/llama.cpp/REVISION /usr/local/share/coteach/llama.cpp-revision
@@ -74,7 +81,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends make espeak-ng \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements-dev.txt .
-RUN pip install -r requirements-dev.txt
+RUN pip install -r requirements-dev.txt -c constraints.txt \
+    && python /usr/local/lib/coteach/check-constraints.py constraints.txt
 COPY . .
 CMD ["python", "-m", "app.worker"]
 
