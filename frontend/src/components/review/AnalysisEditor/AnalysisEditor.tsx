@@ -31,7 +31,7 @@ export function AnalysisEditor({ analysis, onChange }: AnalysisEditorProps) {
   const updateItem = (itemId: string, change: Partial<Analysis["items"][number]>) =>
     onChange({ ...analysis, items: analysis.items.map((item) => item.item_id === itemId ? { ...item, ...change } : item) });
 
-  return <Card aria-labelledby="analysis-editor-title" className={styles.panel}>
+  return <Card aria-labelledby="analysis-editor-title" className={[styles.panel, "result-scroll-region"].join(" ")} tabIndex={0}>
     <h2 id="analysis-editor-title"><Icon name="check" />Corregir el repaso pedagógico</h2>
     <div className={styles.field}>
       <label htmlFor="analysis-summary">Resumen de la clase</label>

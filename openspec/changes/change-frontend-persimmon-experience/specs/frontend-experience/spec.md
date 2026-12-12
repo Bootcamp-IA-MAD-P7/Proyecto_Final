@@ -48,6 +48,14 @@ La interfaz web SHALL conservar una experiencia utilizable con teclado y lector 
 - **WHEN** la interfaz se muestra con ancho móvil
 - **THEN** los paneles y la navegación se reorganizan en una columna sin ocultar acciones ni información disponibles.
 
+#### Scenario: Resultado extenso en escritorio
+- **WHEN** una persona consulta o corrige una transcripción y un repaso pedagógico extensos con ancho de escritorio
+- **THEN** ambos paneles disponen de scroll vertical independiente, alcanzable con teclado, y las acciones docentes permanecen fuera de esas regiones.
+
+#### Scenario: Resultado en tableta o móvil
+- **WHEN** una persona consulta o corrige un resultado en tableta o móvil
+- **THEN** la página conserva un único scroll natural sin regiones desplazables anidadas.
+
 ### Requirement: Navegación visual acorde con el rol sin autorización cliente
 La interfaz SHALL mostrar las rutas funcionales disponibles para profesorado y alumnado sin decidir permisos en cliente. Cuando una referencia incluya destinos futuros, SHALL representarlos como elementos demostrativos no navegables, identificados y sin acciones, dejando siempre a la API la decisión de acceso y permisos (RNF-01).
 
