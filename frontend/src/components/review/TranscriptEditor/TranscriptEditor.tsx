@@ -31,7 +31,7 @@ export function TranscriptEditor({ transcript, participants, segmentTexts, assig
     return participant ? formatParticipant(participant) : participantId ?? voiceLabel.get(speakerId) ?? speakerId;
   };
 
-  return <Card aria-labelledby="transcript-editor-title" className={styles.panel}>
+  return <Card aria-labelledby="transcript-editor-title" className={[styles.panel, "result-scroll-region"].join(" ")} tabIndex={0}>
     <h2 id="transcript-editor-title"><Icon name="document" />Corregir la transcripción</h2>
     {transcript.speakers.length === 0
       ? <p className={styles.empty}>No se ha detectado voz en esta grabación.</p>

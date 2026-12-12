@@ -26,7 +26,7 @@ function CategorySection({ category, items }: { category: AnalysisCategory; item
 export function AnalysisPanel({ analysis }: AnalysisPanelProps) {
   const isEmpty = !analysis.general_summary.trim() && analysis.items.length === 0;
 
-  return <Card aria-labelledby="analysis-title" className={styles.panel}>
+  return <Card aria-labelledby="analysis-title" className={[styles.panel, "result-scroll-region"].join(" ")} tabIndex={0}>
     <h2 id="analysis-title"><Icon name="check" />Repaso pedagógico</h2>
     {isEmpty && <p className={styles.allEmpty}>El repaso pedagógico todavía no contiene elementos para esta clase.</p>}
     <section className={styles.summary} aria-labelledby="analysis-summary-title">

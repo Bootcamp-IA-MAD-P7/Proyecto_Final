@@ -30,6 +30,8 @@ describe("teacher review of an unpublished result", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Pendiente de revisión");
     expect(screen.getByText(formatDateTime("2026-12-11T10:00:00Z"))).toBeVisible();
     expect(screen.getByText(/se publicará automáticamente/i)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Transcripción" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("region", { name: "Repaso pedagógico" })).toHaveAttribute("tabindex", "0");
   });
 
   it("saves a corrected summary and item and shows the version answered by the API", async () => {
